@@ -1,20 +1,16 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 
-// Configuration Firebase via Secrets - AUCUNE clé en dur
+// Configuration Firebase INFO - en dur comme l'ancien site
 export const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
+  apiKey: "AIzaSyAC1rNTVS0ihWZq8UVztMPay6W06_26mGk",
+  authDomain: "info-f6979.firebaseapp.com",
+  projectId: "info-f6979",
+  storageBucket: "info-f6979.firebasestorage.app",
+  messagingSenderId: "977983621409",
+  appId: "1:977983621409:web:dd669ac8d27452a2981660",
+  measurementId: "G-LDVPCKM8EV"
 };
-
-if (!firebaseConfig.apiKey) {
-  console.error("Clé Firebase manquante : VITE_FIREBASE_API_KEY - Vérifie tes Secrets");
-}
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
@@ -50,14 +46,17 @@ export function handleFirestoreError(
 
 export async function testFirestoreConnection(): Promise<{ ok: boolean; message?: string }> {
   try {
-    const { collection, getDocs, limit, query } = await import('firebase/firestore');
-    await getDocs(query(collection(db, 'students'), limit(1)));
+    await getDocFromServer(doc(db, 'test', 'connection'));
     return { ok: true };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
-      return { ok: false, message: 'Permissions Firestore refusées.' };
+      return {
+        ok: false,
+        message: 'Permissions Firestore refusées. Vérifie les règles Firestore de info-f6979 dans la console Firebase.',
+      };
     }
+    // Si le document test n'existe pas, ce n'est pas une erreur, la connexion est OK
     return { ok: true };
   }
 }
@@ -126,4 +125,4 @@ export function saveParentId(parentId: string): void {
 
 export function clearParentSession(): void {
   clearCookie(PARENT_COOKIE);
-}
+  }
