@@ -176,9 +176,22 @@ test('level, target group, and ROBOTIX badge names localize cleanly across AR, F
   assert.equal(formatLevelForLang('2APIC', 'en'), '2APIC');
   assert.equal(formatLevelForLang('3APIC', 'en'), '3APIC');
 
-  assert.equal(formatLevelForLang('1APIC', 'ar'), 'الأولى إعدادي');
-  assert.equal(formatLevelForLang('2APIC', 'ar'), 'الثانية إعدادي');
-  assert.equal(formatLevelForLang('3APIC', 'ar'), 'الثالثة إعدادي');
+  assert.equal(formatLevelForLang('1APIC', 'ar'), '1APIC');
+  assert.equal(formatLevelForLang('2APIC', 'ar'), '2APIC');
+  assert.equal(formatLevelForLang('3APIC', 'ar'), '3APIC');
+
+  assert.ok(TRANSLATIONS.ar.idWelcomeBadge.includes('Informatique collège'));
+  assert.ok(TRANSLATIONS.fr.idWelcomeBadge.includes('Informatique collège'));
+  assert.ok(TRANSLATIONS.en.idWelcomeBadge.includes('Informatique collège'));
+  assert.ok(TRANSLATIONS.ar.homeWelcomeGuest.includes('Informatique collège'));
+  assert.ok(TRANSLATIONS.fr.homeWelcomeGuest.includes('Informatique collège'));
+  assert.ok(TRANSLATIONS.en.homeWelcomeGuest.includes('Informatique collège'));
+  assert.ok(TRANSLATIONS.ar.idFeatureLevels.includes('1APIC'));
+  assert.ok(TRANSLATIONS.ar.idFeatureLevels.includes('2APIC'));
+  assert.ok(TRANSLATIONS.ar.idFeatureLevels.includes('3APIC'));
+  assert.doesNotMatch(TRANSLATIONS.ar.idTopSubtitle, /الأولى|الثانية|الثالثة/);
+  assert.doesNotMatch(TRANSLATIONS.ar.idFeatureLevels, /الأولى|الثانية|الثالثة/);
+  assert.doesNotMatch(TRANSLATIONS.ar.idClassRequiredError, /الأولى|الثانية|الثالثة/);
 
   assert.equal(formatTargetGroupForLang('Tous', 'ar'), 'جميع الأفواج');
   assert.equal(formatTargetGroupForLang('Tous', 'en'), 'All groups');

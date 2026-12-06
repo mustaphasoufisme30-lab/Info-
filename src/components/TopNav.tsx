@@ -57,15 +57,15 @@ export function TopNav({
   return (
     <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
       <div className="max-w-6xl mx-auto px-2.5 sm:px-6 h-16 flex items-center justify-between gap-1.5 sm:gap-3">
-        {/* Zone 1: Brand wordmark ALWAYS ROBOTIX in Latin */}
+        {/* Zone 1: Brand wordmark */}
         <button
           type="button"
           onClick={() => onSelectTab('accueil')}
-          className="text-base sm:text-xl font-extrabold tracking-tight text-blue-600 hover:text-blue-700 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1 sm:gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg px-1"
+          className="text-sm sm:text-lg lg:text-xl font-extrabold tracking-tight text-blue-600 hover:text-blue-700 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1 sm:gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg px-1"
           dir="ltr"
         >
           <span aria-hidden="true">🤖</span>
-          <span className="robotix-logo-brand">ROBOTIX</span>
+          <span className="robotix-logo-brand">Informatique collège</span>
         </button>
 
         {/* Zone 2: 5 primary navigation tabs */}

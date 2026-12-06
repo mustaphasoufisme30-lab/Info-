@@ -247,13 +247,13 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     footerSchoolFallback: 'الإعدادية بالمغرب',
     footerCopyright: 'الروبوتيك وسكراتش · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
 
-    idTopSubtitle: '🇲🇦 الروبوتيك وسكراتش · الأولى، الثانية والثالثة إعدادي',
-    idWelcomeBadge: '👋 مرحباً بك في ROBOTIX !',
+    idTopSubtitle: '🇲🇦 الروبوتيك وسكراتش · 1APIC · 2APIC · 3APIC',
+    idWelcomeBadge: '👋 مرحباً بك في Informatique collège !',
     idHeroTitle: 'هل أنت مستعد لبرمجة الروبوتات واللعب بسكراتش؟ 🚀',
     idHeroBodyPrefix: 'قبل اكتشاف دروسك والاختبارات وورشات الإبداع، سجل دخولك بواسطة ',
     idHeroBodyCode: 'رمز المدرسة',
     idHeroBodySuffix: ' الذي أعطاك إياه أستاذك.',
-    idFeatureLevels: '📚 الأولى · الثانية · الثالثة إعدادي',
+    idFeatureLevels: '📚 1APIC · 2APIC · 3APIC',
     idFeatureBadges: '🏅 الشارات والنقاط',
     idFeatureAteliers: '🔧 معرض الورشات',
     idFormTitle: '🔑 تسجيل التلميذ',
@@ -270,7 +270,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     idFirstNameArLabel: '🙂 الاسم الشخصي بالعربية',
     idClassLabel: '🎒 القسم / المستوى',
     idClassPlaceholder: '-- اختر القسم --',
-    idClassRequiredError: 'يرجى اختيار القسم (الأولى إعدادي، الثانية إعدادي أو الثالثة إعدادي)',
+    idClassRequiredError: 'يرجى اختيار القسم (1APIC، 2APIC أو 3APIC)',
     idGroupLabel: '👥 الفوج',
     idAvatarLabel: '🎭 اختر صورتك الرمزية',
     idGirl: 'بنت',
@@ -290,8 +290,8 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     idPendingWait: 'في انتظار موافقة الأستاذ مباشرة…',
     idPendingReset: 'تعديل معلوماتي أو تغيير التلميذ',
 
-    homeDefaultSchool: '🇲🇦 إعدادية ROBOTIX',
-    homeWelcomeGuest: 'مرحباً بك في مختبر ROBOTIX ! 🤖',
+    homeDefaultSchool: '🇲🇦 إعدادية Informatique collège',
+    homeWelcomeGuest: 'مرحباً بك في Informatique collège ! 🤖',
     homeWelcomeStudent: (prenom, emoji) => `مرحباً ${prenom} ${emoji} ! هل أنت مستعد لمهمة جديدة؟`,
     homeSubtitle: 'اكتشف أسرار الروبوتيك وبرمجة سكراتش، أنجز التحديات لتربح الميداليات 🥇 وشارك اختراعاتك في معرض الورشات!',
     homeBtnLessons: 'استكشاف دروسي',
@@ -433,7 +433,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     footerCopyright: 'Robotique & Scratch · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
 
     idTopSubtitle: '🇲🇦 Robotique & Scratch · 1APIC · 2APIC · 3APIC',
-    idWelcomeBadge: '👋 Bienvenue sur ROBOTIX !',
+    idWelcomeBadge: '👋 Bienvenue sur Informatique collège !',
     idHeroTitle: 'Prêt à programmer des robots et jouer avec Scratch ? 🚀',
     idHeroBodyPrefix: 'Avant de découvrir tes leçons, quiz et ateliers créatifs, identifie-toi avec le ',
     idHeroBodyCode: 'Code École',
@@ -475,8 +475,8 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     idPendingWait: 'En attente de validation en temps réel par le Professeur…',
     idPendingReset: "Modifier mes informations ou changer d'élève",
 
-    homeDefaultSchool: '🇲🇦 Collège ROBOTIX',
-    homeWelcomeGuest: 'Bienvenue dans ton laboratoire ROBOTIX ! 🤖',
+    homeDefaultSchool: '🇲🇦 Informatique collège',
+    homeWelcomeGuest: 'Bienvenue sur Informatique collège ! 🤖',
     homeWelcomeStudent: (prenom, emoji) =>
       `Bonjour ${prenom} ${emoji} ! Prêt pour une nouvelle mission ?`,
     homeSubtitle:
@@ -620,7 +620,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     footerCopyright: 'Robotics & Scratch · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
 
     idTopSubtitle: '🇲🇦 Robotics & Scratch · 1APIC · 2APIC · 3APIC',
-    idWelcomeBadge: '👋 Welcome to ROBOTIX!',
+    idWelcomeBadge: '👋 Welcome to Informatique collège!',
     idHeroTitle: 'Ready to code robots and build with Scratch? 🚀',
     idHeroBodyPrefix: 'Before exploring your lessons, quizzes, and creative workshops, sign in with the ',
     idHeroBodyCode: 'School Code',
@@ -662,8 +662,8 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     idPendingWait: 'Waiting for real-time approval from your Teacher…',
     idPendingReset: 'Edit my info or switch student',
 
-    homeDefaultSchool: '🇲🇦 ROBOTIX Middle School',
-    homeWelcomeGuest: 'Welcome to your ROBOTIX Lab! 🤖',
+    homeDefaultSchool: '🇲🇦 Informatique collège',
+    homeWelcomeGuest: 'Welcome to Informatique collège! 🤖',
     homeWelcomeStudent: (prenom, emoji) =>
       `Hello ${prenom} ${emoji}! Ready for a new mission?`,
     homeSubtitle:
@@ -794,9 +794,9 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
 export function formatLevelForLang(classe: NiveauClasse, lang: AppLang): string {
   if (lang === 'ar') {
     const map: Record<NiveauClasse, string> = {
-      '1APIC': 'الأولى إعدادي',
-      '2APIC': 'الثانية إعدادي',
-      '3APIC': 'الثالثة إعدادي',
+      '1APIC': '1APIC',
+      '2APIC': '2APIC',
+      '3APIC': '3APIC',
     };
     return map[classe] ?? classe;
   }

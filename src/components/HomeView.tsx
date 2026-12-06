@@ -104,7 +104,7 @@ export function HomeView({
           {!heroErr ? (
             <img
               src="/src/assets/images/hero_robotix_classroom_1796152914851.jpg"
-              alt="ROBOTIX"
+              alt="Informatique collège"
               referrerPolicy="no-referrer"
               onError={() => setHeroErr(true)}
               className="w-full h-full object-cover"
@@ -112,7 +112,7 @@ export function HomeView({
           ) : (
             <div className="p-8 text-center">
               <div className="text-6xl mb-2">🤖🧩</div>
-              <p className="robotix-logo-brand font-bold text-blue-700">ROBOTIX</p>
+              <p className="robotix-logo-brand font-bold text-blue-700">Informatique collège</p>
             </div>
           )}
         </div>

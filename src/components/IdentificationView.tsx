@@ -182,11 +182,11 @@ export function IdentificationView({
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-2.5 sm:px-6 h-16 flex items-center justify-between gap-1.5 sm:gap-4">
           <div
-            className="text-base sm:text-xl font-extrabold tracking-tight text-blue-600 flex items-center gap-1 sm:gap-2 whitespace-nowrap shrink-0"
+            className="text-sm sm:text-xl font-extrabold tracking-tight text-blue-600 flex items-center gap-1 sm:gap-2 whitespace-nowrap shrink-0"
             dir="ltr"
           >
             <span aria-hidden="true">🤖</span>
-            <span className="robotix-logo-brand">ROBOTIX</span>
+            <span className="robotix-logo-brand">Informatique collège</span>
           </div>
           <div className="hidden lg:block text-sm text-slate-500 truncate">
             {primarySchool ? `🏫 ${primarySchool.nomEcole}` : t.idTopSubtitle}
@@ -244,7 +244,7 @@ export function IdentificationView({
               {!imgError ? (
                 <img
                   src="/src/assets/images/identification_robot_mascot_1796152916359.jpg"
-                  alt="ROBOTIX"
+                  alt="Informatique collège"
                   referrerPolicy="no-referrer"
                   onError={() => setImgError(true)}
                   className="w-full h-full object-cover"
@@ -252,7 +252,7 @@ export function IdentificationView({
               ) : (
                 <div className="text-center p-6">
                   <div className="text-6xl mb-2">🤖</div>
-                  <p className="robotix-logo-brand font-bold text-blue-700">ROBOTIX</p>
+                  <p className="robotix-logo-brand font-bold text-blue-700">Informatique collège</p>
                 </div>
               )}
             </div>
