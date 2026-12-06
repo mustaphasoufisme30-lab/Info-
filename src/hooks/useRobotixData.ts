@@ -1,0 +1,1024 @@
+import { useEffect, useState, useCallback } from 'react';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import {
+  db,
+  handleFirestoreError,
+  OperationType,
+  testFirestoreConnection,
+} from '../firebase';
+import type {
+  Atelier,
+  AvatarKey,
+  Exercise,
+  ExerciseQuestion,
+  GroupeClasse,
+  Lesson,
+  NiveauClasse,
+  ParentAccount,
+  PublicationStatut,
+  Result,
+  School,
+  ScratchDifficulty,
+  ScratchExercise,
+  ScratchFeedbackStatus,
+  ScratchProject,
+  Student,
+  StudentRequest,
+  TargetGroupe,
+} from '../types';
+import {
+  generateStudentCode,
+  mergeStudentBadges,
+  normalizeTargetGroup,
+} from '../utils/robotixLogic';
+
+export interface RobotixDataState {
+  schools: School[];
+  requests: StudentRequest[];
+  students: Student[];
+  parents: ParentAccount[];
+  lessons: Lesson[];
+  exercises: Exercise[];
+  results: Result[];
+  ateliers: Atelier[];
+  scratchExercises: ScratchExercise[];
+  scratchProjects: ScratchProject[];
+  loading: boolean;
+  firestoreWarning: string | null;
+}
+
+export function useRobotixData() {
+  const [schools, setSchools] = useState<School[]>([]);
+  const [requests, setRequests] = useState<StudentRequest[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [parents, setParents] = useState<ParentAccount[]>([]);
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [results, setResults] = useState<Result[]>([]);
+  const [ateliers, setAteliers] = useState<Atelier[]>([]);
+  const [scratchExercises, setScratchExercises] = useState<ScratchExercise[]>([]);
+  const [scratchProjects, setScratchProjects] = useState<ScratchProject[]>([]);
+  const [loadedFlags, setLoadedFlags] = useState({
+    schools: false,
+    students: false,
+    requests: false,
+  });
+  const [firestoreWarning, setFirestoreWarning] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    testFirestoreConnection().then((res) => {
+      if (active && !res.ok && res.message) {
+        setFirestoreWarning(res.message);
+      }
+    });
+
+    const handleSnapError = (colName: string) => (err: unknown) => {
+      const info = handleFirestoreError(err, OperationType.LIST, colName);
+      if (active && info.error.toLowerCase().includes('permission')) {
+        setFirestoreWarning(
+          'Accès Firestore refusé par les règles de sécurité du projet robotix-68abe. Active les règles de lecture/écriture Firestore dans ta console Firebase.'
+        );
+      }
+    };
+
+    const unsubSchools = onSnapshot(
+      collection(db, 'schools'),
+      (snap) => {
+        setSchools(
+          snap.docs.map((d) => ({
+            id: d.id,
+            nomEcole: String(d.data().nomEcole ?? ''),
+            codeEcole: String(d.data().codeEcole ?? ''),
+            codeProf:
+              typeof d.data().codeProf === 'string' && d.data().codeProf.trim()
+                ? d.data().codeProf.trim()
+                : undefined,
+          }))
+        );
+        setLoadedFlags((prev) => ({ ...prev, schools: true }));
+      },
+      handleSnapError('schools')
+    );
+
+    const unsubRequests = onSnapshot(
+      collection(db, 'requests'),
+      (snap) => {
+        const list: StudentRequest[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            nom: String(data.nom ?? ''),
+            prenom: String(data.prenom ?? ''),
+            nomArabe: typeof data.nomArabe === 'string' && data.nomArabe.trim() ? data.nomArabe.trim() : undefined,
+            prenomArabe:
+              typeof data.prenomArabe === 'string' && data.prenomArabe.trim()
+                ? data.prenomArabe.trim()
+                : undefined,
+            classe: (data.classe as NiveauClasse) ?? 'CP',
+            groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
+            avatar: (data.avatar === 'fille' ? 'fille' : 'garcon') as AvatarKey,
+            codeEcole: String(data.codeEcole ?? ''),
+            codeEleve:
+              typeof data.codeEleve === 'string' && data.codeEleve.trim()
+                ? data.codeEleve.trim().toUpperCase()
+                : undefined,
+            createdAt: String(data.createdAt ?? new Date().toISOString()),
+          };
+        });
+        list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        setRequests(list);
+        setLoadedFlags((prev) => ({ ...prev, requests: true }));
+      },
+      handleSnapError('requests')
+    );
+
+    const unsubStudents = onSnapshot(
+      collection(db, 'students'),
+      (snap) => {
+        const list: Student[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            nom: String(data.nom ?? ''),
+            prenom: String(data.prenom ?? ''),
+            nomArabe: typeof data.nomArabe === 'string' && data.nomArabe.trim() ? data.nomArabe.trim() : undefined,
+            prenomArabe:
+              typeof data.prenomArabe === 'string' && data.prenomArabe.trim()
+                ? data.prenomArabe.trim()
+                : undefined,
+            classe: (data.classe as NiveauClasse) ?? 'CP',
+            groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
+            codeEcole: String(data.codeEcole ?? ''),
+            codeEleve:
+              typeof data.codeEleve === 'string' && data.codeEleve.trim()
+                ? data.codeEleve.trim().toUpperCase()
+                : undefined,
+            parentId:
+              typeof data.parentId === 'string' && data.parentId.trim()
+                ? data.parentId.trim()
+                : undefined,
+            parentNom:
+              typeof data.parentNom === 'string' && data.parentNom.trim()
+                ? data.parentNom.trim()
+                : undefined,
+            avatar: (data.avatar === 'fille' ? 'fille' : 'garcon') as AvatarKey,
+            points: Number(data.points ?? 0),
+            badges: Array.isArray(data.badges) ? data.badges.map(String) : [],
+            derniereActivite: String(data.derniereActivite ?? ''),
+          };
+        });
+        list.sort((a, b) => b.points - a.points);
+        setStudents(list);
+        setLoadedFlags((prev) => ({ ...prev, students: true }));
+      },
+      handleSnapError('students')
+    );
+
+    const unsubParents = onSnapshot(
+      collection(db, 'parents'),
+      (snap) => {
+        const list: ParentAccount[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            nom: String(data.nom ?? ''),
+            codeEcole: String(data.codeEcole ?? ''),
+            eleveId: String(data.eleveId ?? ''),
+            codeEleve: String(data.codeEleve ?? ''),
+            createdAt: String(data.createdAt ?? ''),
+          };
+        });
+        list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        setParents(list);
+      },
+      handleSnapError('parents')
+    );
+
+    const unsubLessons = onSnapshot(
+      collection(db, 'lessons'),
+      (snap) => {
+        const list: Lesson[] = snap.docs.map((d) => {
+          const data = d.data();
+          const classe = ((data.classe ?? data.niveau) as NiveauClasse) ?? 'CP';
+          const resumeText = String(data.resume ?? data.contenu ?? '');
+          return {
+            id: d.id,
+            codeEcole: String(data.codeEcole ?? ''),
+            classe,
+            niveau: classe,
+            groupe: normalizeTargetGroup(typeof data.groupe === 'string' ? data.groupe : 'Tous'),
+            titre: String(data.titre ?? ''),
+            contenu: String(data.contenu ?? resumeText),
+            resume: resumeText,
+            resumeBrouillon:
+              typeof data.resumeBrouillon === 'string' ? data.resumeBrouillon : undefined,
+            resumePDF_URL: String(data.resumePDF_URL ?? ''),
+            resumeFileName: typeof data.resumeFileName === 'string' ? data.resumeFileName : '',
+            resumeFileType: (data.resumeFileType as Lesson['resumeFileType']) ?? '',
+            recherche_URL: typeof data.recherche_URL === 'string' ? data.recherche_URL : '',
+            masquee: data.masquee === true,
+            statut: (data.statut as PublicationStatut) ?? 'brouillon',
+            createdAt: String(data.createdAt ?? ''),
+          };
+        });
+        list.sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
+        setLessons(list);
+      },
+      handleSnapError('lessons')
+    );
+
+    const unsubExercises = onSnapshot(
+      collection(db, 'exercises'),
+      (snap) => {
+        const list: Exercise[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            lessonId: String(data.lessonId ?? ''),
+            codeEcole: typeof data.codeEcole === 'string' ? data.codeEcole : undefined,
+            classe: (data.classe ?? data.niveau) as NiveauClasse | undefined,
+            groupe:
+              typeof data.groupe === 'string' ? normalizeTargetGroup(data.groupe) : undefined,
+            titre: typeof data.titre === 'string' ? data.titre : undefined,
+            contenu: typeof data.contenu === 'string' ? data.contenu : undefined,
+            type: data.type === 'evaluation' ? 'evaluation' : 'exercice',
+            questions: Array.isArray(data.questions)
+              ? (data.questions as ExerciseQuestion[])
+              : [],
+            fichier_URL: typeof data.fichier_URL === 'string' ? data.fichier_URL : '',
+            fichier_nom: typeof data.fichier_nom === 'string' ? data.fichier_nom : '',
+            fichier_type: (data.fichier_type as Exercise['fichier_type']) ?? '',
+            statut: (data.statut as PublicationStatut) ?? 'brouillon',
+            totalSur20: Number(data.totalSur20 ?? 20),
+            updatedAt: String(data.updatedAt ?? ''),
+          };
+        });
+        setExercises(list);
+      },
+      handleSnapError('exercises')
+    );
+
+    const unsubResults = onSnapshot(
+      collection(db, 'results'),
+      (snap) => {
+        const list: Result[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            studentId: String(data.studentId ?? ''),
+            lessonId: String(data.lessonId ?? ''),
+            codeEcole: typeof data.codeEcole === 'string' ? data.codeEcole : undefined,
+            classe: (data.classe as NiveauClasse | undefined) ?? undefined,
+            groupe: (data.groupe as GroupeClasse | undefined) ?? undefined,
+            type: data.type === 'evaluation' ? 'evaluation' : 'exercice',
+            score: Number(data.score ?? 0),
+            date: String(data.date ?? ''),
+            badgeGagne: typeof data.badgeGagne === 'string' ? data.badgeGagne : undefined,
+            answers:
+              data.answers && typeof data.answers === 'object'
+                ? (data.answers as Record<string, string>)
+                : undefined,
+          };
+        });
+        list.sort((a, b) => b.date.localeCompare(a.date));
+        setResults(list);
+      },
+      handleSnapError('results')
+    );
+
+    const unsubAteliers = onSnapshot(
+      collection(db, 'ateliers'),
+      (snap) => {
+        const list: Atelier[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            photo_URL: String(data.photo_URL ?? ''),
+            fichier_URL: typeof data.fichier_URL === 'string' ? data.fichier_URL : '',
+            fichier_nom: typeof data.fichier_nom === 'string' ? data.fichier_nom : '',
+            fichier_taille_ko:
+              typeof data.fichier_taille_ko === 'number' ? data.fichier_taille_ko : undefined,
+            titre: String(data.titre ?? ''),
+            description: String(data.description ?? ''),
+            nom: String(data.nom ?? ''),
+            prenom: String(data.prenom ?? ''),
+            classe: (data.classe as NiveauClasse) ?? 'CP',
+            groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
+            studentId: String(data.studentId ?? ''),
+            statut: data.statut === 'publie' ? 'publie' : 'en_attente',
+            likes: Number(data.likes ?? 0),
+            likedBy: Array.isArray(data.likedBy) ? data.likedBy.map(String) : [],
+            projetSemaine: Boolean(data.projetSemaine),
+            createdAt: String(data.createdAt ?? ''),
+          };
+        });
+        list.sort((a, b) => {
+          if (a.projetSemaine !== b.projetSemaine) return a.projetSemaine ? -1 : 1;
+          return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+        });
+        setAteliers(list);
+      },
+      handleSnapError('ateliers')
+    );
+
+    const unsubScratchExercises = onSnapshot(
+      collection(db, 'exercices_scratch'),
+      (snap) => {
+        const list: ScratchExercise[] = snap.docs.map((d) => {
+          const data = d.data();
+          const rawNiveau = String(data.niveau ?? 'Facile');
+          const niveau: ScratchDifficulty =
+            rawNiveau === 'Moyen' || rawNiveau === 'Difficile' ? rawNiveau : 'Facile';
+          return {
+            id: d.id,
+            titre: String(data.titre ?? ''),
+            consigne: String(data.consigne ?? ''),
+            classe: (data.classe as NiveauClasse) ?? 'CP',
+            groupe: normalizeTargetGroup(typeof data.groupe === 'string' ? data.groupe : 'Tous'),
+            codeEcole: String(data.codeEcole ?? ''),
+            lienExempleScratch: String(data.lienExempleScratch ?? ''),
+            niveau,
+            nomProf:
+              typeof data.nomProf === 'string' && data.nomProf.trim()
+                ? data.nomProf.trim()
+                : undefined,
+            createdAt: String(data.createdAt ?? ''),
+          };
+        });
+        list.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+        setScratchExercises(list);
+      },
+      handleSnapError('exercices_scratch')
+    );
+
+    const unsubScratchProjects = onSnapshot(
+      collection(db, 'projets_scratch'),
+      (snap) => {
+        const list: ScratchProject[] = snap.docs.map((d) => {
+          const data = d.data();
+          const rawStatut = String(data.statutEvaluation ?? '');
+          const statutEvaluation: ScratchFeedbackStatus =
+            rawStatut === 'bravo' || rawStatut === 'a_refaire' ? rawStatut : '';
+          return {
+            id: d.id,
+            eleveId: String(data.eleveId ?? ''),
+            elevePrenom: String(data.elevePrenom ?? ''),
+            eleveNom: typeof data.eleveNom === 'string' ? data.eleveNom : '',
+            classe: (data.classe as NiveauClasse) ?? 'CP',
+            groupe: (data.groupe as GroupeClasse | undefined) ?? undefined,
+            codeEcole: String(data.codeEcole ?? ''),
+            titre: String(data.titre ?? ''),
+            fichier_nom: typeof data.fichier_nom === 'string' ? data.fichier_nom : '',
+            fichier_data: typeof data.fichier_data === 'string' ? data.fichier_data : '',
+            fichier_taille_ko:
+              typeof data.fichier_taille_ko === 'number' ? data.fichier_taille_ko : undefined,
+            lienProjet: typeof data.lienProjet === 'string' ? data.lienProjet : '',
+            dateCreation: String(data.dateCreation ?? ''),
+            exerciceId: typeof data.exerciceId === 'string' ? data.exerciceId : undefined,
+            note: typeof data.note === 'string' ? data.note : '',
+            statutEvaluation,
+            commentaireProf:
+              typeof data.commentaireProf === 'string' ? data.commentaireProf : '',
+          };
+        });
+        list.sort((a, b) => (b.dateCreation ?? '').localeCompare(a.dateCreation ?? ''));
+        setScratchProjects(list);
+      },
+      handleSnapError('projets_scratch')
+    );
+
+    return () => {
+      active = false;
+      unsubSchools();
+      unsubRequests();
+      unsubStudents();
+      unsubParents();
+      unsubLessons();
+      unsubExercises();
+      unsubResults();
+      unsubAteliers();
+      unsubScratchExercises();
+      unsubScratchProjects();
+    };
+  }, []);
+
+  // --- MUTATIONS ---
+
+  const saveSchool = useCallback(async (nomEcole: string, codeEcole: string, existingId?: string) => {
+    const id = existingId || 'ecole_principale';
+    try {
+      await setDoc(
+        doc(db, 'schools', id),
+        {
+          nomEcole: nomEcole.trim(),
+          codeEcole: codeEcole.trim().toUpperCase(),
+        },
+        { merge: true }
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `schools/${id}`);
+      throw error;
+    }
+  }, []);
+
+  const saveProfCode = useCallback(async (newCode: string, existingSchool?: School | null) => {
+    const id = existingSchool?.id || 'ecole_principale';
+    try {
+      await setDoc(
+        doc(db, 'schools', id),
+        {
+          codeProf: newCode.trim(),
+        },
+        { merge: true }
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `schools/${id}`);
+      throw error;
+    }
+  }, []);
+
+  const createStudentRequest = useCallback(
+    async (payload: Omit<StudentRequest, 'id' | 'createdAt' | 'codeEleve'>): Promise<string> => {
+      try {
+        const cleanNom = payload.nom.trim().toUpperCase();
+        const cleanPrenom = payload.prenom.trim().toUpperCase();
+        const cleanNomArabe = payload.nomArabe?.trim() || '';
+        const cleanPrenomArabe = payload.prenomArabe?.trim() || '';
+        const autoCode = generateStudentCode(cleanPrenom, payload.classe);
+        const ref = await addDoc(collection(db, 'requests'), {
+          ...payload,
+          nom: cleanNom,
+          prenom: cleanPrenom,
+          nomArabe: cleanNomArabe,
+          prenomArabe: cleanPrenomArabe,
+          codeEcole: payload.codeEcole.trim().toUpperCase(),
+          codeEleve: autoCode,
+          createdAt: new Date().toISOString(),
+        });
+        return ref.id;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, 'requests');
+        throw error;
+      }
+    },
+    []
+  );
+
+  const acceptStudentRequest = useCallback(
+    async (request: StudentRequest, existingCodes: string[] = []) => {
+      try {
+        const cleanNom = request.nom.trim().toUpperCase();
+        const cleanPrenom = request.prenom.trim().toUpperCase();
+        const codeEleve =
+          request.codeEleve?.trim().toUpperCase() ||
+          generateStudentCode(cleanPrenom, request.classe, existingCodes);
+        // On réutilise l'ID de la demande comme studentId pour la bascule instantanée côté élève
+        await setDoc(doc(db, 'students', request.id), {
+          nom: cleanNom,
+          prenom: cleanPrenom,
+          nomArabe: request.nomArabe?.trim() || '',
+          prenomArabe: request.prenomArabe?.trim() || '',
+          classe: request.classe,
+          groupe: request.groupe,
+          codeEcole: request.codeEcole,
+          codeEleve,
+          points: 0,
+          badges: [],
+          avatar: request.avatar,
+          derniereActivite: new Date().toISOString(),
+        });
+        await deleteDoc(doc(db, 'requests', request.id));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `students/${request.id}`);
+        throw error;
+      }
+    },
+    []
+  );
+
+  const ensureStudentCode = useCallback(
+    async (student: Student, existingCodes: string[] = []): Promise<string> => {
+      if (student.codeEleve && student.codeEleve.trim()) {
+        return student.codeEleve.trim().toUpperCase();
+      }
+      const nextCode = generateStudentCode(student.prenom, student.classe, existingCodes);
+      try {
+        await updateDoc(doc(db, 'students', student.id), {
+          codeEleve: nextCode,
+        });
+        return nextCode;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `students/${student.id}`);
+        throw error;
+      }
+    },
+    []
+  );
+
+  const regenerateStudentCode = useCallback(
+    async (student: Student, existingCodes: string[] = []): Promise<string> => {
+      const taken = [...existingCodes, student.codeEleve ?? ''].filter(Boolean);
+      const nextCode = generateStudentCode(student.prenom, student.classe, taken);
+      try {
+        await updateDoc(doc(db, 'students', student.id), {
+          codeEleve: nextCode,
+        });
+        if (student.parentId) {
+          await updateDoc(doc(db, 'parents', student.parentId), {
+            codeEleve: nextCode,
+          }).catch(() => {});
+        }
+        return nextCode;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `students/${student.id}`);
+        throw error;
+      }
+    },
+    []
+  );
+
+  const linkParentToStudent = useCallback(
+    async (params: {
+      parentNom: string;
+      codeEcole: string;
+      student: Student;
+    }): Promise<string> => {
+      const cleanNom = params.parentNom.trim();
+      const cleanSchool = params.codeEcole.trim().toUpperCase();
+      const cleanCodeEleve = (params.student.codeEleve ?? '').trim().toUpperCase();
+      try {
+        const parentRef = await addDoc(collection(db, 'parents'), {
+          nom: cleanNom,
+          codeEcole: cleanSchool,
+          eleveId: params.student.id,
+          codeEleve: cleanCodeEleve,
+          createdAt: new Date().toISOString(),
+        });
+        await updateDoc(doc(db, 'students', params.student.id), {
+          parentId: parentRef.id,
+          parentNom: cleanNom,
+        });
+        return parentRef.id;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'parents');
+        throw error;
+      }
+    },
+    []
+  );
+
+  const refuseStudentRequest = useCallback(async (requestId: string) => {
+    try {
+      await deleteDoc(doc(db, 'requests', requestId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `requests/${requestId}`);
+      throw error;
+    }
+  }, []);
+
+  const deleteStudent = useCallback(async (studentId: string) => {
+    try {
+      await deleteDoc(doc(db, 'students', studentId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `students/${studentId}`);
+      throw error;
+    }
+  }, []);
+
+  const createLesson = useCallback(
+    async (
+      titre: string,
+      classe: NiveauClasse,
+      groupe: TargetGroupe,
+      codeEcole: string
+    ): Promise<string> => {
+      try {
+        const ref = await addDoc(collection(db, 'lessons'), {
+          codeEcole: codeEcole.trim().toUpperCase(),
+          classe,
+          niveau: classe,
+          groupe: normalizeTargetGroup(groupe),
+          titre: titre.trim(),
+          contenu: '',
+          resume: '',
+          resumeBrouillon: '',
+          resumePDF_URL: '',
+          resumeFileName: '',
+          resumeFileType: '',
+          recherche_URL: '',
+          masquee: false,
+          statut: 'brouillon',
+          createdAt: new Date().toISOString(),
+        });
+        return ref.id;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, 'lessons');
+        throw error;
+      }
+    },
+    []
+  );
+
+  const updateLesson = useCallback(async (lessonId: string, patch: Partial<Lesson>) => {
+    try {
+      const cleanPatch: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(patch)) {
+        if (v !== undefined && k !== 'id') {
+          cleanPatch[k] = v;
+        }
+      }
+      if (patch.classe && !patch.niveau) cleanPatch.niveau = patch.classe;
+      if (patch.niveau && !patch.classe) cleanPatch.classe = patch.niveau;
+      if (patch.resume !== undefined && patch.contenu === undefined) {
+        cleanPatch.contenu = patch.resume;
+      }
+      if (patch.contenu !== undefined && patch.resume === undefined) {
+        cleanPatch.resume = patch.contenu;
+      }
+      if (patch.groupe) {
+        cleanPatch.groupe = normalizeTargetGroup(patch.groupe);
+      }
+      await updateDoc(doc(db, 'lessons', lessonId), cleanPatch);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `lessons/${lessonId}`);
+      throw error;
+    }
+  }, []);
+
+  const deleteLesson = useCallback(async (lessonId: string) => {
+    try {
+      await deleteDoc(doc(db, 'lessons', lessonId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `lessons/${lessonId}`);
+      throw error;
+    }
+  }, []);
+
+  const saveExerciseDoc = useCallback(
+    async (
+      lessonId: string,
+      type: 'exercice' | 'evaluation',
+      questions: ExerciseQuestion[],
+      statut: PublicationStatut,
+      meta: {
+        codeEcole: string;
+        classe: NiveauClasse;
+        groupe: TargetGroupe;
+        titre: string;
+        contenu?: string;
+        fichier_URL?: string;
+        fichier_nom?: string;
+        fichier_type?: 'pdf' | 'image' | 'url' | '';
+      }
+    ) => {
+      const docId = `${lessonId}_${type}`;
+      try {
+        await setDoc(doc(db, 'exercises', docId), {
+          lessonId,
+          codeEcole: meta.codeEcole.trim().toUpperCase(),
+          classe: meta.classe,
+          groupe: normalizeTargetGroup(meta.groupe),
+          titre: meta.titre.trim(),
+          contenu:
+            meta.contenu ??
+            (questions.length > 0
+              ? questions.map((q, idx) => `${idx + 1}. ${q.question}`).join('\n')
+              : meta.fichier_nom || ''),
+          type,
+          questions,
+          fichier_URL: meta.fichier_URL ?? '',
+          fichier_nom: meta.fichier_nom ?? '',
+          fichier_type: meta.fichier_type ?? '',
+          statut,
+          totalSur20: 20,
+          updatedAt: new Date().toISOString(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `exercises/${docId}`);
+        throw error;
+      }
+    },
+    []
+  );
+
+  const recordQuizResult = useCallback(
+    async (params: {
+      student: Student;
+      lessonId: string;
+      type: 'exercice' | 'evaluation';
+      scoreSur20: number;
+      earnedXp: number;
+      unlockedBadgeIds: string[];
+      medalLabel?: string;
+      answers?: Record<string, string>;
+    }) => {
+      const now = new Date().toISOString();
+      try {
+        await addDoc(collection(db, 'results'), {
+          studentId: params.student.id,
+          lessonId: params.lessonId,
+          codeEcole: params.student.codeEcole ?? '',
+          classe: params.student.classe,
+          groupe: params.student.groupe,
+          type: params.type,
+          score: params.scoreSur20,
+          date: now,
+          badgeGagne: params.medalLabel ?? '',
+          answers: params.answers ?? {},
+        });
+
+        const newTotalPoints = (params.student.points ?? 0) + params.earnedXp;
+        const mergedBadges = mergeStudentBadges(
+          params.student.badges ?? [],
+          params.unlockedBadgeIds,
+          newTotalPoints
+        );
+
+        await updateDoc(doc(db, 'students', params.student.id), {
+          points: newTotalPoints,
+          badges: mergedBadges,
+          derniereActivite: now,
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'results');
+        throw error;
+      }
+    },
+    []
+  );
+
+  const createAtelier = useCallback(
+    async (payload: {
+      photo_URL: string;
+      fichier_URL?: string;
+      fichier_nom?: string;
+      fichier_taille_ko?: number;
+      titre: string;
+      description: string;
+      student: Student;
+    }) => {
+      try {
+        await addDoc(collection(db, 'ateliers'), {
+          photo_URL: payload.photo_URL,
+          fichier_URL: payload.fichier_URL ?? '',
+          fichier_nom: payload.fichier_nom ?? '',
+          fichier_taille_ko: payload.fichier_taille_ko ?? 0,
+          titre: payload.titre.trim(),
+          description: payload.description.trim(),
+          nom: payload.student.nom,
+          prenom: payload.student.prenom,
+          classe: payload.student.classe,
+          groupe: payload.student.groupe,
+          studentId: payload.student.id,
+          statut: 'en_attente',
+          likes: 0,
+          likedBy: [],
+          projetSemaine: false,
+          createdAt: new Date().toISOString(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, 'ateliers');
+        throw error;
+      }
+    },
+    []
+  );
+
+  const publishAtelier = useCallback(
+    async (atelier: Atelier, studentList: Student[]) => {
+      try {
+        await updateDoc(doc(db, 'ateliers', atelier.id), { statut: 'publie' });
+        const owner = studentList.find((s) => s.id === atelier.studentId);
+        if (owner) {
+          const nextPts = (owner.points ?? 0) + 15;
+          const nextBadges = mergeStudentBadges(owner.badges ?? [], ['constructeur'], nextPts);
+          await updateDoc(doc(db, 'students', owner.id), {
+            points: nextPts,
+            badges: nextBadges,
+            derniereActivite: new Date().toISOString(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `ateliers/${atelier.id}`);
+        throw error;
+      }
+    },
+    []
+  );
+
+  const deleteAtelier = useCallback(async (atelierId: string) => {
+    try {
+      await deleteDoc(doc(db, 'ateliers', atelierId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `ateliers/${atelierId}`);
+      throw error;
+    }
+  }, []);
+
+  const toggleAtelierLike = useCallback(async (atelier: Atelier, actorId: string) => {
+    try {
+      const currentLikedBy = Array.isArray(atelier.likedBy) ? atelier.likedBy : [];
+      const alreadyLiked = currentLikedBy.includes(actorId);
+      const nextLikedBy = alreadyLiked
+        ? currentLikedBy.filter((id) => id !== actorId)
+        : [...currentLikedBy, actorId];
+      const nextLikes = Math.max(0, alreadyLiked ? atelier.likes - 1 : atelier.likes + 1);
+      await updateDoc(doc(db, 'ateliers', atelier.id), {
+        likes: nextLikes,
+        likedBy: nextLikedBy,
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `ateliers/${atelier.id}`);
+      throw error;
+    }
+  }, []);
+
+  const toggleProjetSemaine = useCallback(
+    async (atelier: Atelier, studentList: Student[]) => {
+      try {
+        const nextValue = !atelier.projetSemaine;
+        await updateDoc(doc(db, 'ateliers', atelier.id), {
+          projetSemaine: nextValue,
+        });
+        if (nextValue) {
+          const owner = studentList.find((s) => s.id === atelier.studentId);
+          if (owner) {
+            const nextPts = (owner.points ?? 0) + 25;
+            const nextBadges = mergeStudentBadges(
+              owner.badges ?? [],
+              ['etoile_semaine'],
+              nextPts
+            );
+            await updateDoc(doc(db, 'students', owner.id), {
+              points: nextPts,
+              badges: nextBadges,
+              derniereActivite: new Date().toISOString(),
+            });
+          }
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `ateliers/${atelier.id}`);
+        throw error;
+      }
+    },
+    []
+  );
+
+  const createScratchExercise = useCallback(
+    async (payload: {
+      titre: string;
+      consigne: string;
+      classe: NiveauClasse;
+      groupe: TargetGroupe;
+      codeEcole: string;
+      lienExempleScratch: string;
+      niveau: ScratchDifficulty;
+      nomProf?: string;
+    }) => {
+      try {
+        await addDoc(collection(db, 'exercices_scratch'), {
+          titre: payload.titre.trim(),
+          consigne: payload.consigne.trim(),
+          classe: payload.classe,
+          groupe: normalizeTargetGroup(payload.groupe),
+          codeEcole: payload.codeEcole.trim().toUpperCase(),
+          lienExempleScratch: '',
+          niveau: payload.niveau,
+          nomProf: payload.nomProf?.trim() || 'Prof. Mahfoud',
+          createdAt: new Date().toISOString(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, 'exercices_scratch');
+        throw error;
+      }
+    },
+    []
+  );
+
+  const deleteScratchExercise = useCallback(async (exerciseId: string) => {
+    try {
+      await deleteDoc(doc(db, 'exercices_scratch', exerciseId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `exercices_scratch/${exerciseId}`);
+      throw error;
+    }
+  }, []);
+
+  const saveScratchProject = useCallback(
+    async (payload: {
+      student: Student;
+      codeEcole: string;
+      titre: string;
+      fichier_nom: string;
+      fichier_data: string;
+      fichier_taille_ko: number;
+      exerciceId?: string;
+    }) => {
+      try {
+        await addDoc(collection(db, 'projets_scratch'), {
+          eleveId: payload.student.id,
+          elevePrenom: payload.student.prenom,
+          eleveNom: payload.student.nom,
+          classe: payload.student.classe,
+          groupe: payload.student.groupe,
+          codeEcole: (payload.student.codeEcole || payload.codeEcole || '').trim().toUpperCase(),
+          titre: payload.titre.trim(),
+          fichier_nom: payload.fichier_nom.trim(),
+          fichier_data: payload.fichier_data,
+          fichier_taille_ko: payload.fichier_taille_ko,
+          dateCreation: new Date().toISOString(),
+          exerciceId: payload.exerciceId ?? '',
+          note: '',
+          statutEvaluation: '',
+          commentaireProf: '',
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, 'projets_scratch');
+        throw error;
+      }
+    },
+    []
+  );
+
+  const reviewScratchProject = useCallback(
+    async (
+      projectId: string,
+      review: {
+        note: string;
+        statutEvaluation: ScratchFeedbackStatus;
+        commentaireProf: string;
+      }
+    ) => {
+      try {
+        await updateDoc(doc(db, 'projets_scratch', projectId), {
+          note: review.note.trim(),
+          statutEvaluation: review.statutEvaluation,
+          commentaireProf: review.commentaireProf.trim(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `projets_scratch/${projectId}`);
+        throw error;
+      }
+    },
+    []
+  );
+
+  const deleteScratchProject = useCallback(async (projectId: string) => {
+    try {
+      await deleteDoc(doc(db, 'projets_scratch', projectId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `projets_scratch/${projectId}`);
+      throw error;
+    }
+  }, []);
+
+  const loading = !(loadedFlags.schools && loadedFlags.students && loadedFlags.requests);
+
+  return {
+    schools,
+    requests,
+    students,
+    parents,
+    lessons,
+    exercises,
+    results,
+    ateliers,
+    scratchExercises,
+    scratchProjects,
+    loading,
+    firestoreWarning,
+    saveSchool,
+    saveProfCode,
+    createStudentRequest,
+    acceptStudentRequest,
+    ensureStudentCode,
+    regenerateStudentCode,
+    linkParentToStudent,
+    refuseStudentRequest,
+    deleteStudent,
+    createLesson,
+    updateLesson,
+    deleteLesson,
+    saveExerciseDoc,
+    recordQuizResult,
+    createAtelier,
+    publishAtelier,
+    deleteAtelier,
+    toggleAtelierLike,
+    toggleProjetSemaine,
+    createScratchExercise,
+    deleteScratchExercise,
+    saveScratchProject,
+    reviewScratchProject,
+    deleteScratchProject,
+  };
+}
