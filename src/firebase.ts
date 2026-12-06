@@ -50,19 +50,13 @@ export function handleFirestoreError(
 
 export async function testFirestoreConnection(): Promise<{ ok: boolean; message?: string }> {
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    const { collection, getDocs, limit, query } = await import('firebase/firestore');
+    await getDocs(query(collection(db, 'students'), limit(1)));
     return { ok: true };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.includes('the client is offline')) {
-      console.error('Veuillez vérifier votre configuration Firebase.');
-      return { ok: false, message: 'Connexion Firestore hors ligne. Vérifie la configuration Firebase.' };
-    }
     if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
-      return {
-        ok: false,
-        message: `Permissions Firestore refusées. Vérifie les règles Firestore du projet ${firebaseConfig.projectId} dans la console Firebase.`,
-      };
+      return { ok: false, message: 'Permissions Firestore refusées.' };
     }
     return { ok: true };
   }
