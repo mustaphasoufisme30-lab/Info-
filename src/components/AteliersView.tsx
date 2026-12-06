@@ -15,6 +15,8 @@ import {
 import type { Atelier, NiveauClasse, Student } from '../types';
 import { CLASSES, formatShortDate } from '../utils/robotixLogic';
 import { compressImageToBase64, readProjectFileAsDataUrl } from '../utils/mediaAndPdf';
+import { useLanguage } from '../context/LanguageContext';
+import { formatLevelForLang } from '../utils/i18n';
 
 interface AteliersViewProps {
   ateliers: Atelier[];
@@ -43,6 +45,7 @@ export function AteliersView({
   onToggleProjetSemaine,
   onDeleteAtelier,
 }: AteliersViewProps) {
+  const { lang, t } = useLanguage();
   const [bannerErr, setBannerErr] = useState(false);
   const [filterClasse, setFilterClasse] = useState<'Toutes' | NiveauClasse>('Toutes');
   const [showAddModal, setShowAddModal] = useState(false);
@@ -110,7 +113,7 @@ export function AteliersView({
           id: 'prof_mode',
           nom: 'ROBOTIX',
           prenom: 'Professeur',
-          classe: 'CE2',
+          classe: '1APIC',
           groupe: 'Groupe A',
           avatar: 'garcon',
           points: 0,
@@ -245,7 +248,7 @@ export function AteliersView({
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
             >
-              {cls}
+              {cls === 'Toutes' ? t.lessonsAllClasses : formatLevelForLang(cls, lang)}
             </button>
           );
         })}
@@ -304,7 +307,7 @@ export function AteliersView({
 
                   <div className="p-6">
                     <p className="text-xs font-medium text-slate-500 mb-1.5">
-                      {item.prenom} {item.nom} · {item.classe} · {item.groupe}
+                      {item.prenom} {item.nom} · {formatLevelForLang(item.classe, lang)} · {item.groupe}
                       {item.createdAt ? ` · ${formatShortDate(item.createdAt)}` : ''}
                     </p>
                     <h2 className="font-display text-xl font-extrabold text-slate-900 mb-2">
@@ -405,7 +408,7 @@ export function AteliersView({
                   🚀 Ajouter mon projet
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Auteur automatique : {effectiveAuthor.prenom} {effectiveAuthor.nom} · {effectiveAuthor.classe} ·{' '}
+                  Auteur automatique : {effectiveAuthor.prenom} {effectiveAuthor.nom} · {formatLevelForLang(effectiveAuthor.classe, lang)} ·{' '}
                   {effectiveAuthor.groupe}
                 </p>
               </div>

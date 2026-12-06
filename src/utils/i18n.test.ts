@@ -90,6 +90,16 @@ test('TRANSLATIONS has complete non-empty UI strings for AR, FR, and EN and keep
       TRANSLATIONS[lang].footerCopyright.includes('Prof Mahfoud Mustapha'),
       `${lang} footer must preserve Prof Mahfoud Mustapha`
     );
+    for (const key of keys) {
+      const val = TRANSLATIONS[lang][key];
+      if (typeof val === 'string') {
+        assert.doesNotMatch(
+          val,
+          /\b(CP|CE1|CE2|CM1|CM2|6ème|6eme|Primaire|Primary|Grade [1-6])\b|ابتدائي|الابتدائي/i,
+          `TRANSLATIONS.${lang}.${String(key)} must not contain legacy primary level labels`
+        );
+      }
+    }
   }
 });
 
@@ -97,8 +107,8 @@ test('lesson titles and summaries stay untranslated in AR and FR, while EN trans
   const lesson: Lesson = {
     id: 'lesson-mouse',
     codeEcole: 'ROBOTIX-2026',
-    classe: 'CP',
-    niveau: 'CP',
+    classe: '1APIC',
+    niveau: '1APIC',
     groupe: 'Tous',
     titre: 'La souris',
     contenu: '',
@@ -158,9 +168,17 @@ test('getTranslatedQuestion keeps exercises and evaluations untranslated in AR/F
 });
 
 test('level, target group, and ROBOTIX badge names localize cleanly across AR, FR, and EN', () => {
-  assert.equal(formatLevelForLang('CP', 'fr'), '1ère année');
-  assert.ok(formatLevelForLang('CP', 'ar').includes('الأول'));
-  assert.ok(formatLevelForLang('CP', 'en').includes('Grade 1'));
+  assert.equal(formatLevelForLang('1APIC', 'fr'), '1APIC');
+  assert.equal(formatLevelForLang('2APIC', 'fr'), '2APIC');
+  assert.equal(formatLevelForLang('3APIC', 'fr'), '3APIC');
+
+  assert.equal(formatLevelForLang('1APIC', 'en'), '1APIC');
+  assert.equal(formatLevelForLang('2APIC', 'en'), '2APIC');
+  assert.equal(formatLevelForLang('3APIC', 'en'), '3APIC');
+
+  assert.equal(formatLevelForLang('1APIC', 'ar'), 'الأولى إعدادي');
+  assert.equal(formatLevelForLang('2APIC', 'ar'), 'الثانية إعدادي');
+  assert.equal(formatLevelForLang('3APIC', 'ar'), 'الثالثة إعدادي');
 
   assert.equal(formatTargetGroupForLang('Tous', 'ar'), 'جميع الأفواج');
   assert.equal(formatTargetGroupForLang('Tous', 'en'), 'All groups');

@@ -23,8 +23,7 @@ import {
   CLASSES,
   TARGET_GROUPES,
   filterVisibleLessonsForStudent,
-  formatAnneePrimaire,
-  formatTargetGroupLabel,
+  isValidNiveauClasse,
   normalizeAnswerText,
 } from '../utils/robotixLogic';
 import { getContenuPourEleve } from '../utils/studentFilter';
@@ -86,12 +85,9 @@ interface LessonsViewProps {
 }
 
 const LEVEL_EMOJIS: Record<NiveauClasse, string> = {
-  CP: '🐣',
-  CE1: '🦊',
-  CE2: '🤖',
-  CM1: '🧩',
-  CM2: '🚀',
-  '6ème': '⚡',
+  '1APIC': '🤖',
+  '2APIC': '🧩',
+  '3APIC': '🚀',
 };
 
 export function LessonsView({
@@ -110,7 +106,7 @@ export function LessonsView({
   onRecordResult,
 }: LessonsViewProps) {
   const { lang, t } = useLanguage();
-  // Filtres Mode Prof uniquement ("Voir par Classe : Toutes / CP / CE1 / CE2 / CM1 / CM2 / 6ème")
+  // Filtres Mode Prof uniquement ("Voir par Classe : Tous / 1APIC / 2APIC / 3APIC")
   const [profClassFilter, setProfClassFilter] = useState<'Toutes' | NiveauClasse>('Toutes');
   const [profGroupFilter, setProfGroupFilter] = useState<'Tous' | TargetGroupe>('Tous');
   const [searchQuery, setSearchQuery] = useState('');
@@ -138,7 +134,7 @@ export function LessonsView({
   // Édition rapide & suppression confirmée d'une leçon + bascule Masquer/Afficher (Mode Prof)
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [editTitle, setEditTitle] = useState('');
-  const [editClasse, setEditClasse] = useState<NiveauClasse>('CP');
+  const [editClasse, setEditClasse] = useState<NiveauClasse>('1APIC');
   const [editGroupe, setEditGroupe] = useState<TargetGroupe>('Tous');
   const [savingEditLesson, setSavingEditLesson] = useState(false);
   const [lessonToDelete, setLessonToDelete] = useState<Lesson | null>(null);
@@ -218,8 +214,8 @@ export function LessonsView({
       setCreateError('Entre un titre de leçon (ex : Scratch 1 : Le lutin).');
       return;
     }
-    if (!newLessonClasse) {
-      setCreateError('Choisis obligatoirement la Classe pour cette leçon.');
+    if (!isValidNiveauClasse(newLessonClasse)) {
+      setCreateError('Choisis obligatoirement la Classe (1APIC, 2APIC ou 3APIC) pour cette leçon.');
       return;
     }
     if (!newLessonGroupe) {
@@ -280,7 +276,7 @@ export function LessonsView({
 
   const handleSaveEditLesson = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingLesson || !editTitle.trim()) return;
+    if (!editingLesson || !editTitle.trim() || !isValidNiveauClasse(editClasse)) return;
     setSavingEditLesson(true);
     try {
       await onUpdateLesson(editingLesson.id, {
@@ -410,9 +406,7 @@ export function LessonsView({
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <p className="text-xs font-semibold text-blue-600">
                   {LEVEL_EMOJIS[activeLesson.classe]}{' '}
-                  {lang === 'fr'
-                    ? `Classe ${activeLesson.classe} (${formatAnneePrimaire(activeLesson.classe)})`
-                    : formatLevelForLang(activeLesson.classe, lang)}{' '}
+                  {formatLevelForLang(activeLesson.classe, lang)}{' '}
                   · {formatTargetGroupForLang(activeLesson.groupe, lang)}
                 </p>
                 {isProfMode && activeLesson.masquee && (
@@ -431,18 +425,20 @@ export function LessonsView({
                 <select
                   aria-label="Changer la classe de la leçon"
                   value={activeLesson.classe}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const nextClasse = e.target.value;
+                    if (!isValidNiveauClasse(nextClasse)) return;
                     onUpdateLesson(activeLesson.id, {
-                      classe: e.target.value as NiveauClasse,
-                      niveau: e.target.value as NiveauClasse,
+                      classe: nextClasse,
+                      niveau: nextClasse,
                       codeEcole: activeLesson.codeEcole || school?.codeEcole || '',
-                    })
-                  }
+                    });
+                  }}
                   className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800"
                 >
                   {CLASSES.map((c) => (
                     <option key={c} value={c}>
-                      Classe : {c}
+                      {formatLevelForLang(c, lang)}
                     </option>
                   ))}
                 </select>
@@ -675,7 +671,7 @@ export function LessonsView({
             {isProfMode
               ? t.lessonsPageSubProf
               : student
-                ? t.lessonsPageSubStudent(student.classe, student.groupe)
+                ? t.lessonsPageSubStudent(formatLevelForLang(student.classe, lang), student.groupe)
                 : t.lessonsPageSubProf}
           </p>
         </div>
@@ -737,11 +733,11 @@ export function LessonsView({
                 <p className="font-display text-lg sm:text-xl font-extrabold flex items-center gap-2">
                   <GraduationCap className="w-5 h-5" aria-hidden="true" />
                   <span>
-                    Tu es en {student.classe} - {student.groupe}
+                    Tu es en {formatLevelForLang(student.classe, lang)} - {student.groupe}
                   </span>
                 </p>
                 <p className="text-xs text-blue-100 mt-0.5">
-                  Seules les leçons et évaluations de ta classe ({student.classe}) et de ton groupe s&apos;affichent ici.
+                  Seules les leçons et évaluations de ta classe ({formatLevelForLang(student.classe, lang)}) et de ton groupe s&apos;affichent ici.
                 </p>
               </div>
             </div>
@@ -750,13 +746,13 @@ export function LessonsView({
             data-testid="student-lessons-filter-counter"
             className="rounded-xl bg-white/15 border border-white/25 px-3.5 py-2 text-xs sm:text-sm font-bold text-white"
           >
-            Leçons trouvées : {authorizedLessons.length} pour ta classe {student.classe} - Leçons
+            Leçons trouvées : {authorizedLessons.length} pour ta classe {formatLevelForLang(student.classe, lang)} - Leçons
             cachées des autres classes : {hiddenOtherClassesCount}
           </div>
         </div>
       )}
 
-      {/* CÔTÉ PROF : Filtre en haut "Voir par Classe : Toutes / CP / CE1 / CE2 / CM1 / CM2 / 6ème" + Groupe */}
+      {/* CÔTÉ PROF : Filtre en haut "Voir par Classe : Tous / 1APIC / 2APIC / 3APIC" + Groupe */}
       {isProfMode && (
         <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -813,7 +809,7 @@ export function LessonsView({
                   }`}
                 >
                   <span aria-hidden="true">{LEVEL_EMOJIS[level]}</span>
-                  <span>{level}</span>
+                  <span>{formatLevelForLang(level, lang)}</span>
                   <span
                     className={`text-xs font-mono ${
                       active ? 'text-blue-100' : 'text-slate-400'
@@ -875,10 +871,10 @@ export function LessonsView({
                 onChange={(e) => setNewLessonClasse(e.target.value as '' | NiveauClasse)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-sm font-semibold text-slate-900"
               >
-                <option value="">-- Choisir une classe --</option>
+                <option value="">-- Choisir un niveau --</option>
                 {CLASSES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {formatLevelForLang(c, lang)}
                   </option>
                 ))}
               </select>
@@ -981,15 +977,8 @@ export function LessonsView({
                       <span dir="auto">{getTranslatedLessonTitle(lesson, lang)}</span>
                       <span className="text-slate-400 mx-1.5">-</span>
                       <span className="text-indigo-700">
-                        {lang === 'fr'
-                          ? formatAnneePrimaire(lesson.classe)
-                          : formatLevelForLang(lesson.classe, lang)}
+                        {formatLevelForLang(lesson.classe, lang)}
                       </span>
-                      {lang === 'fr' && (
-                        <span className="text-xs font-semibold text-slate-500 ms-1.5">
-                          ({lesson.classe})
-                        </span>
-                      )}
                     </p>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
@@ -1082,9 +1071,7 @@ export function LessonsView({
                     <div className="flex flex-wrap items-center gap-2 mb-2">
                       <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-extrabold text-blue-700">
                         {LEVEL_EMOJIS[lesson.classe]}{' '}
-                        {lang === 'fr'
-                          ? `${lesson.classe} · ${formatAnneePrimaire(lesson.classe)}`
-                          : formatLevelForLang(lesson.classe, lang)}
+                        {formatLevelForLang(lesson.classe, lang)}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700">
                         {formatTargetGroupForLang(lesson.groupe, lang)}
@@ -1296,7 +1283,7 @@ export function LessonsView({
                   >
                     {CLASSES.map((c) => (
                       <option key={c} value={c}>
-                        {formatAnneePrimaire(c)} ({c})
+                        {formatLevelForLang(c, lang)}
                       </option>
                     ))}
                   </select>

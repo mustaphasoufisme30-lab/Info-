@@ -22,7 +22,7 @@ export interface ContenuFiltrable {
 /**
  * Normalise une chaîne pour comparaison stricte :
  * enlève accents, convertit en MAJUSCULES, supprime tous les espaces.
- * Exemples : "6ème" -> "6EME", "6eme" -> "6EME", "ce1" -> "CE1", " ce 2 " -> "CE2"
+ * Exemples : "1apic" -> "1APIC", " 2 apic " -> "2APIC", "3APIC" -> "3APIC"
  */
 export function normaliserPourFiltre(valeur?: string | null): string {
   return String(valeur ?? '')

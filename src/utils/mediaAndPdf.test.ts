@@ -39,7 +39,7 @@ const SAMPLE_STUDENT: Student = {
   id: 'st-1',
   nom: 'Naji',
   prenom: 'Driss',
-  classe: 'CP',
+  classe: '1APIC',
   groupe: 'Groupe A',
   codeEcole: 'ROBOTIX-2026',
   avatar: 'garcon',
@@ -77,7 +77,7 @@ test('all 3 PDF builders embed the real /public/logo-ecole.png and exact school 
     {
       schoolName: 'Groupe Scolaire Jail Al Amal',
       lessonTitle: 'Les éléments essentiels de l’ordinateur',
-      niveau: 'CP',
+      niveau: '1APIC',
       resumeText: 'Un ordinateur possède un écran, un clavier et une souris.',
     },
     logoAsset
@@ -87,7 +87,7 @@ test('all 3 PDF builders embed the real /public/logo-ecole.png and exact school 
     {
       schoolName: 'Groupe Scolaire Jail Al Amal',
       lessonTitle: 'Le clavier',
-      niveau: 'CP',
+      niveau: '1APIC',
       questions: SAMPLE_QUESTIONS,
     },
     logoAsset
@@ -98,7 +98,7 @@ test('all 3 PDF builders embed the real /public/logo-ecole.png and exact school 
       schoolName: 'Groupe Scolaire Jail Al Amal',
       student: SAMPLE_STUDENT,
       lessonTitle: 'Le clavier',
-      niveau: 'CP',
+      niveau: '1APIC',
       questions: SAMPLE_QUESTIONS,
       studentAnswers: { q1: 'Retour arrière' },
       scoreSur20: 20,
@@ -136,9 +136,9 @@ test('all 3 PDF builders still generate cleanly without crashing when logo is mi
   for (const logo of [null, corruptLogo]) {
     const resumePdf = buildResumePdfDoc(
       {
-        schoolName: 'École Jail Al Amal',
+        schoolName: 'Collège Jail Al Amal',
         lessonTitle: 'Test sans logo',
-        niveau: 'CE1',
+        niveau: '2APIC',
         resumeText: 'Contenu normal conservé.',
       },
       logo
@@ -148,9 +148,9 @@ test('all 3 PDF builders still generate cleanly without crashing when logo is mi
 
     const exercisePdf = buildExercisePdfDoc(
       {
-        schoolName: 'École Jail Al Amal',
+        schoolName: 'Collège Jail Al Amal',
         lessonTitle: 'Test exercice sans logo',
-        niveau: 'CE1',
+        niveau: '2APIC',
         questions: SAMPLE_QUESTIONS,
       },
       logo
@@ -160,10 +160,10 @@ test('all 3 PDF builders still generate cleanly without crashing when logo is mi
 
     const evalPdf = buildEvaluationPdfDoc(
       {
-        schoolName: 'École Jail Al Amal',
+        schoolName: 'Collège Jail Al Amal',
         student: SAMPLE_STUDENT,
         lessonTitle: 'Test évaluation sans logo',
-        niveau: 'CE1',
+        niveau: '2APIC',
         questions: SAMPLE_QUESTIONS,
         studentAnswers: { q1: 'Retour arrière' },
         scoreSur20: 20,
@@ -202,7 +202,7 @@ test('buildResumePdfDoc uses A4 20mm margins, #1E3A8A 22pt title, #FFFBEB card, 
     {
       schoolName: 'Groupe Scolaire Jail Al Amal',
       lessonTitle: 'La souris',
-      niveau: 'CP',
+      niveau: '1APIC',
       resumeText:
         '🖱️ La souris est un outil très utile pour utiliser un ordinateur.\n\nElle possède un bouton gauche, un bouton droit et une molette au milieu.',
     },
@@ -220,13 +220,13 @@ test('buildResumePdfDoc uses A4 20mm margins, #1E3A8A 22pt title, #FFFBEB card, 
   // #1F2937 body text color in PDF RGB (31/255=0.122, 41/255=0.161, 55/255=0.216)
   assert.match(shortRaw, /0\.12[12]\d* 0\.16[01]\d* 0\.21[56]\d* rg/, 'PDF body should use #1F2937');
   assert.ok(shortRaw.includes('La souris'), 'PDF should include lesson title');
-  assert.ok(shortRaw.includes('Niveau CP - Version publi'), 'PDF should include level subtitle');
+  assert.ok(shortRaw.includes('Niveau 1APIC - Version publi'), 'PDF should include level subtitle');
 
   // Long résumé + very long unbroken word should paginate cleanly to 2+ pages without throwing
   const longText = Array.from(
     { length: 24 },
     (_, i) =>
-      `Paragraphe ${i + 1} : La souris permet de pointer, cliquer et faire défiler les pages sur l'ordinateur de la classe CP. ${
+      `Paragraphe ${i + 1} : La souris permet de pointer, cliquer et faire défiler les pages sur l'ordinateur de la classe 1APIC. ${
         i === 2 ? 'SuperLongMotSansEspacePourTesterLeRetourALaLigneAutomatiqueSansAucuneCoupureAuBordDroitDuPdf1234567890' : ''
       }`
   ).join('\n\n');
@@ -234,7 +234,7 @@ test('buildResumePdfDoc uses A4 20mm margins, #1E3A8A 22pt title, #FFFBEB card, 
     {
       schoolName: 'Groupe Scolaire Jail Al Amal',
       lessonTitle: 'La souris',
-      niveau: 'CP',
+      niveau: '1APIC',
       resumeText: longText,
     },
     null
@@ -298,7 +298,7 @@ test('buildResumePdfDoc embeds photos after text with filename captions, clean p
     {
       schoolName: 'Groupe Scolaire Jail Al Amal',
       lessonTitle: 'La souris',
-      niveau: 'CP',
+      niveau: '1APIC',
       resumeText: 'Bonjour les enfants ! Aujourd’hui, nous découvrons la souris de l’ordinateur.',
     },
     null,
@@ -315,7 +315,7 @@ test('buildResumePdfDoc embeds photos after text with filename captions, clean p
     {
       schoolName: 'Groupe Scolaire Jail Al Amal',
       lessonTitle: 'La souris',
-      niveau: 'CP',
+      niveau: '1APIC',
       resumeText: 'Résumé court sur la souris.',
     },
     null,
@@ -338,7 +338,7 @@ test('downloadResumePdf rejects with "Photo non chargée, réessayez" and never 
         {
           schoolName: 'Groupe Scolaire Jail Al Amal',
           lessonTitle: 'La souris',
-          niveau: 'CP',
+          niveau: '1APIC',
           resumeText: 'Texte du résumé.',
           images: [{ src: 'https://broken.invalid/mouse.jpg', name: 'mouse.jpg' }],
         },
@@ -370,7 +370,7 @@ test('buildResumePdfDoc supports EN and AR (with canvas-rendered Arabic pages) w
     {
       schoolName: 'Groupe Scolaire Jail Al Amal',
       lessonTitle: 'The Mouse',
-      niveau: 'CP',
+      niveau: '1APIC',
       resumeText: 'Hello kids! Today we discover the computer mouse.',
       lang: 'en',
     },
@@ -380,7 +380,7 @@ test('buildResumePdfDoc supports EN and AR (with canvas-rendered Arabic pages) w
   const enRaw = enDoc.output();
   assert.ok(enRaw.includes('Lesson Summary'), 'EN PDF should contain English heading');
   assert.ok(enRaw.includes('The Mouse'), 'EN PDF should contain translated lesson title');
-  assert.ok(enRaw.includes('Level CP'), 'EN PDF should contain English level label');
+  assert.ok(enRaw.includes('Level 1APIC'), 'EN PDF should contain English level label');
   assert.ok(enRaw.includes('mouse.jpg'), 'EN PDF should keep mouse.jpg image');
   assert.ok(enRaw.includes('Prof MAHFOUD Mustapha'), 'EN PDF should preserve Prof MAHFOUD Mustapha footer');
 
@@ -389,7 +389,7 @@ test('buildResumePdfDoc supports EN and AR (with canvas-rendered Arabic pages) w
     {
       schoolName: 'Groupe Scolaire Jail Al Amal',
       lessonTitle: 'الفأرة',
-      niveau: 'CP',
+      niveau: '1APIC',
       resumeText: 'مرحباً يا أطفال! اليوم نكتشف فأرة الحاسوب.',
       lang: 'ar',
     },

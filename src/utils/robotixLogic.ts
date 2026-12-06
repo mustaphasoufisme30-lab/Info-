@@ -14,9 +14,26 @@ import type {
   TargetGroupe,
 } from '../types';
 
-export const CLASSES: NiveauClasse[] = ['CP', 'CE1', 'CE2', 'CM1', 'CM2', '6ème'];
+export const CLASSES: NiveauClasse[] = ['1APIC', '2APIC', '3APIC'];
 export const GROUPES: GroupeClasse[] = ['Groupe A', 'Groupe B'];
 export const TARGET_GROUPES: TargetGroupe[] = ['Tous', 'A', 'B'];
+
+export function isValidNiveauClasse(value: unknown): value is NiveauClasse {
+  return value === '1APIC' || value === '2APIC' || value === '3APIC';
+}
+
+export function validateStudentClasse(
+  value: unknown
+): { ok: true; classe: NiveauClasse } | { ok: false; error: string } {
+  const cleaned = typeof value === 'string' ? value.trim() : '';
+  if (isValidNiveauClasse(cleaned)) {
+    return { ok: true, classe: cleaned };
+  }
+  return {
+    ok: false,
+    error: 'Choisis obligatoirement une classe valide : 1APIC, 2APIC ou 3APIC.',
+  };
+}
 
 export interface AvatarOption {
   key: AvatarKey;
@@ -359,24 +376,9 @@ export function normaliserClasse(texte?: string | null): string {
   if (!cleaned) return '';
 
   const aliases: Record<string, string> = {
-    '6E': '6EME',
-    '6EME': '6EME',
-    '6': '6EME',
-    SIXIEME: '6EME',
-    '5E': '5EME',
-    '5EME': '5EME',
-    CINQUIEME: '5EME',
-    '4E': '4EME',
-    '4EME': '4EME',
-    QUATRIEME: '4EME',
-    '3E': '3EME',
-    '3EME': '3EME',
-    TROISIEME: '3EME',
-    CP: 'CP',
-    CE1: 'CE1',
-    CE2: 'CE2',
-    CM1: 'CM1',
-    CM2: 'CM2',
+    '1APIC': '1APIC',
+    '2APIC': '2APIC',
+    '3APIC': '3APIC',
   };
 
   return aliases[cleaned] ?? cleaned;
@@ -735,7 +737,7 @@ function sanitizeCodeToken(value: string, fallback: string): string {
 
 /**
  * Génère un code élève au format PRENOM-CLASSE-XXXX (majuscules, sans espace, sans accent).
- * Exemple : YOUSSEF-6EME-4821, SALMA-CE2-9134
+ * Exemple : YOUSSEF-3APIC-4821, SALMA-2APIC-9134
  */
 export function generateStudentCode(
   prenom: string,
@@ -744,7 +746,7 @@ export function generateStudentCode(
   forcedFourDigitNumber?: number
 ): string {
   const cleanPrenom = sanitizeCodeToken(prenom, 'ELEVE');
-  const cleanClasse = sanitizeCodeToken(classe, 'CP');
+  const cleanClasse = sanitizeCodeToken(classe, '1APIC');
   const taken = new Set(existingCodes.map((c) => c.trim().toUpperCase()));
 
   if (typeof forcedFourDigitNumber === 'number' && Number.isFinite(forcedFourDigitNumber)) {
@@ -869,7 +871,7 @@ export function buildGeminiQuizPrompt(
   matiere = ''
 ): string {
   const cleanTitre = (titre ?? '').trim() || 'Informatique';
-  const cleanNiveau = (niveau ?? '').trim() || 'CE1';
+  const cleanNiveau = (niveau ?? '').trim() || '1APIC';
   const cleanCount = Number.isFinite(nombre) && nombre > 0 ? Math.floor(nombre) : 5;
   const cleanMatiere = matiere.trim() ? `, Matière : ${matiere.trim()}` : '';
   const kind = type === 'evaluation' ? "une évaluation" : 'un QCM';
@@ -1044,21 +1046,24 @@ export function mapGeminiQuestionsToExerciseQuestions(
   return normalizeQuestionPointsTo20(mapped);
 }
 
-export const ANNEE_PRIMAIRE_LABELS: Record<NiveauClasse, string> = {
-  CP: '1ère année',
-  CE1: '2ème année',
-  CE2: '3ème année',
-  CM1: '4ème année',
-  CM2: '5ème année',
-  '6ème': '6ème année',
+export const NIVEAU_COLLEGE_LABELS: Record<NiveauClasse, string> = {
+  '1APIC': '1APIC',
+  '2APIC': '2APIC',
+  '3APIC': '3APIC',
 };
 
-export function formatAnneePrimaire(classe: NiveauClasse): string {
-  return ANNEE_PRIMAIRE_LABELS[classe] ?? classe;
+export const NIVEAU_COLLEGE_AR_LABELS: Record<NiveauClasse, string> = {
+  '1APIC': 'الأولى إعدادي',
+  '2APIC': 'الثانية إعدادي',
+  '3APIC': 'الثالثة إعدادي',
+};
+
+export function formatNiveauCollege(classe: NiveauClasse): string {
+  return NIVEAU_COLLEGE_LABELS[classe] ?? classe;
 }
 
 export function formatNiveauOptionLabel(classe: NiveauClasse): string {
-  return `${formatAnneePrimaire(classe)} (${classe})`;
+  return NIVEAU_COLLEGE_LABELS[classe] ?? classe;
 }
 
 export type RechercheLinkKind = 'drive' | 'youtube' | 'web';
@@ -1228,7 +1233,7 @@ export function formatProfStudentNames(student: {
 /**
  * Filtre et trie en temps réel la liste des élèves validés côté Prof
  * (tri alphabétique et recherche prioritaire sur le Nom et Prénom en français en MAJUSCULES,
- * plus Classe / année primaire, Numéro ou Code Élève et nom arabe éventuel).
+ * plus Classe collège 1APIC/2APIC/3APIC, Numéro ou Code Élève et nom arabe éventuel).
  */
 export function filterValidatedStudentsForProf(
   students: Student[],
@@ -1249,7 +1254,7 @@ export function filterValidatedStudentsForProf(
 
     const { frenchFullName, arabicFullName } = formatProfStudentNames(s);
     const reversedFrench = `${s.nom ?? ''} ${s.prenom ?? ''}`.trim().toUpperCase();
-    const anneeFr = formatAnneePrimaire(s.classe);
+    const niveauAr = NIVEAU_COLLEGE_AR_LABELS[s.classe] ?? '';
     const haystack = normalizeAnswerText(
       [
         frenchFullName,
@@ -1258,7 +1263,7 @@ export function filterValidatedStudentsForProf(
         (s.prenom ?? '').toUpperCase(),
         arabicFullName,
         s.classe,
-        anneeFr,
+        niveauAr,
         s.codeEleve ?? '',
         s.id,
       ].join(' ')

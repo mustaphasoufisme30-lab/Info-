@@ -36,8 +36,11 @@ import {
   filterScratchExercisesForStudent,
   formatShortDate,
   formatTargetGroupLabel,
+  isValidNiveauClasse,
 } from '../utils/robotixLogic';
 import { readSb3FileAsDataUrl, triggerSb3Download } from '../utils/mediaAndPdf';
+import { useLanguage } from '../context/LanguageContext';
+import { formatLevelForLang } from '../utils/i18n';
 
 interface StudioScratchViewProps {
   scratchExercises: ScratchExercise[];
@@ -116,6 +119,7 @@ export function StudioScratchView({
   onCreateScratchExercise,
   onDeleteScratchExercise,
 }: StudioScratchViewProps) {
+  const { lang, t } = useLanguage();
   const [activeSubTab, setActiveSubTab] = useState<'exercices' | 'libre' | 'envoyer'>('exercices');
   const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(null);
   const [expandedConsigneIds, setExpandedConsigneIds] = useState<Record<string, boolean>>({});
@@ -272,8 +276,8 @@ export function StudioScratchView({
   const handleCreateExerciseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateExError(null);
-    if (!exTitre.trim() || !exConsigne.trim() || !exClasse) {
-      setCreateExError('Remplis le titre, la consigne et la classe (obligatoire).');
+    if (!exTitre.trim() || !exConsigne.trim() || !isValidNiveauClasse(exClasse)) {
+      setCreateExError('Remplis le titre, la consigne et une classe valide (1APIC, 2APIC ou 3APIC).');
       return;
     }
     setCreatingEx(true);
@@ -310,7 +314,7 @@ export function StudioScratchView({
           <p className="font-display text-sm sm:text-base font-extrabold flex items-center gap-2">
             <Eye className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>
-              Aperçu exact comme un élève de {previewClasse} (CodeÉcole : {school?.codeEcole || '—'})
+              Aperçu exact comme un élève de {formatLevelForLang(previewClasse, lang)} (CodeÉcole : {school?.codeEcole || '—'})
             </span>
           </p>
           {onExitStudentPreview && (
@@ -399,7 +403,7 @@ export function StudioScratchView({
           <p className="font-display text-base sm:text-lg font-extrabold flex items-center gap-2">
             <GraduationCap className="w-5 h-5" aria-hidden="true" />
             <span>
-              Tu es en {effectiveStudent.classe}
+              Tu es en {formatLevelForLang(effectiveStudent.classe, lang)}
               {effectiveStudent.groupe ? ` - ${effectiveStudent.groupe}` : ''}
             </span>
           </p>
@@ -444,7 +448,7 @@ export function StudioScratchView({
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-orange-300'
                     }`}
                   >
-                    Toutes ({scratchExercises.length})
+                    {t.profAllClasses} ({scratchExercises.length})
                   </button>
                   {CLASSES.map((c) => (
                     <button
@@ -457,7 +461,7 @@ export function StudioScratchView({
                           : 'bg-white text-slate-700 border-slate-200 hover:border-orange-300'
                       }`}
                     >
-                      {c}
+                      {formatLevelForLang(c, lang)}
                     </button>
                   ))}
                 </div>
@@ -510,7 +514,7 @@ export function StudioScratchView({
                         <option value="">-- Classe --</option>
                         {CLASSES.map((c) => (
                           <option key={c} value={c}>
-                            {c}
+                            {formatLevelForLang(c, lang)}
                           </option>
                         ))}
                       </select>
@@ -623,7 +627,7 @@ export function StudioScratchView({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-extrabold text-blue-700">
-                            Classe : {ex.classe}
+                            Classe : {formatLevelForLang(ex.classe, lang)}
                           </span>
                           <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-xs font-bold text-slate-700">
                             {formatTargetGroupLabel(ex.groupe)}
@@ -709,7 +713,7 @@ export function StudioScratchView({
               <aside className="lg:col-span-4 bg-white rounded-3xl border border-orange-200 p-5 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-lg bg-orange-50 border border-orange-200 text-xs font-extrabold text-orange-700">
-                    🎯 Mission {selectedExercise.classe}
+                    🎯 Mission {formatLevelForLang(selectedExercise.classe, lang)}
                   </span>
                   <span
                     className={`px-2.5 py-0.5 rounded-lg border text-xs font-bold ${

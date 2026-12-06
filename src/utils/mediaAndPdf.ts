@@ -1276,7 +1276,7 @@ export function buildEvaluationPdfDoc(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10.5);
   doc.text(
-    `${cleanPdfText(params.schoolName || 'École Primaire ROBOTIX')}  |  Date : ${params.date}`,
+    `${cleanPdfText(params.schoolName || 'Collège ROBOTIX')}  |  Date : ${params.date}`,
     margin,
     headerEndY + 23
   );
@@ -1432,7 +1432,7 @@ export function buildExercisePdfDoc(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10.5);
   doc.text(
-    `${cleanPdfText(params.schoolName || 'École Primaire ROBOTIX')}  |  Classe : ${params.niveau}`,
+    `${cleanPdfText(params.schoolName || 'Collège ROBOTIX')}  |  Classe : ${params.niveau}`,
     margin,
     headerEndY + 24
   );

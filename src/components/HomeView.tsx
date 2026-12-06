@@ -8,6 +8,7 @@ import {
 } from '../utils/robotixLogic';
 import { useLanguage } from '../context/LanguageContext';
 import {
+  formatLevelForLang,
   formatTargetGroupForLang,
   getTranslatedLessonTitle,
   translateRobotixLevelName,
@@ -58,7 +59,7 @@ export function HomeView({
           <div>
             <p className="text-sm font-semibold text-blue-600 mb-2">
               {school ? `🏫 ${school.nomEcole}` : t.homeDefaultSchool}
-              {student ? ` · ${student.classe} · ${student.groupe}` : ''}
+              {student ? ` · ${formatLevelForLang(student.classe, lang)} · ${student.groupe}` : ''}
             </p>
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight mb-4">
               {student
@@ -183,7 +184,7 @@ export function HomeView({
           <div className="flex items-center justify-between gap-4 mb-5">
             <h2 className="font-display text-xl font-extrabold text-slate-900">
               {student
-                ? t.homeStudentLessons(student.classe, student.groupe)
+                ? t.homeStudentLessons(formatLevelForLang(student.classe, lang), student.groupe)
                 : t.homeLatestLessons}
             </h2>
             <button
@@ -215,7 +216,7 @@ export function HomeView({
                       {getTranslatedLessonTitle(lesson, lang)}
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      {lesson.classe} · {formatTargetGroupForLang(lesson.groupe, lang)} ·{' '}
+                      {formatLevelForLang(lesson.classe, lang)} · {formatTargetGroupForLang(lesson.groupe, lang)} ·{' '}
                       {t.homeLessonMeta}
                     </p>
                   </div>
@@ -268,7 +269,7 @@ export function HomeView({
                   {featuredAtelier.titre}
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  {featuredAtelier.prenom} {featuredAtelier.nom} · {featuredAtelier.classe} ·{' '}
+                  {featuredAtelier.prenom} {featuredAtelier.nom} · {formatLevelForLang(featuredAtelier.classe, lang)} ·{' '}
                   {featuredAtelier.groupe}
                 </p>
                 <p className="text-sm text-slate-600 mt-2 line-clamp-2">

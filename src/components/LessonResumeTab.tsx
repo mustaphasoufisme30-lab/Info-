@@ -34,6 +34,7 @@ import {
 import { callGoogleGemini, type GeminiPart } from '../utils/geminiClient';
 import { useLanguage } from '../context/LanguageContext';
 import {
+  formatLevelForLang,
   getTranslatedLessonResume,
   getTranslatedLessonTitle,
   hasArabicChars,
@@ -464,7 +465,7 @@ export function LessonResumeTab({
             ? 'ar'
             : 'fr';
       await downloadResumePdf({
-        schoolName: school?.nomEcole ?? 'École Primaire ROBOTIX',
+        schoolName: school?.nomEcole ?? 'Collège ROBOTIX',
         lessonTitle: translatedLessonTitle,
         niveau: lesson.niveau,
         resumeText: translatedResumeText,
@@ -491,7 +492,7 @@ export function LessonResumeTab({
               {t.resumeTitle}
             </h3>
             <p className="font-resume text-[13px] font-semibold text-[#6B7280] mt-1 text-start">
-              {t.resumeSubtitle(lesson.niveau, lesson.statut === 'publie')}
+              {t.resumeSubtitle(formatLevelForLang(lesson.niveau, lang), lesson.statut === 'publie')}
             </p>
           </div>
 

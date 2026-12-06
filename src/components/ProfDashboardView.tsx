@@ -43,7 +43,6 @@ import {
   computeDashboardStats,
   filterResultsForProf,
   filterValidatedStudentsForProf,
-  formatNiveauOptionLabel,
   formatProfStudentNames,
   formatShortDate,
   getAvatarEmoji,
@@ -411,63 +410,88 @@ export function ProfDashboardView({
             </div>
           </div>
 
-          {/* Barre de recherche instantanée + filtre par classe + groupe + bouton Effacer */}
+          {/* Barre de recherche instantanée + filtre par classe [ Tous ] [ 1APIC ] [ 2APIC ] [ 3APIC ] + groupe + bouton Effacer */}
           <div
             data-testid="validated-students-filter-bar"
-            className="flex flex-col sm:flex-row sm:items-center gap-2.5"
+            className="space-y-3"
           >
-            <div className="relative flex-1 min-w-0">
-              <Search
-                className="w-4 h-4 text-slate-400 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={studentSearch}
-                onChange={(e) => setStudentSearch(e.target.value)}
-                placeholder={t.profSearchStudentPlaceholder}
-                aria-label={t.profSearchStudentPlaceholder}
-                className="w-full ps-10 pe-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm font-medium text-slate-900"
-              />
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className="w-4 h-4 text-slate-400 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                  placeholder={t.profSearchStudentPlaceholder}
+                  aria-label={t.profSearchStudentPlaceholder}
+                  className="w-full ps-10 pe-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm font-medium text-slate-900"
+                />
+              </div>
+
+              <select
+                aria-label={t.profAllGroups}
+                value={filterGroupe}
+                onChange={(e) => setFilterGroupe(e.target.value as 'Tous' | GroupeClasse)}
+                className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-xs sm:text-sm font-bold text-slate-800"
+              >
+                <option value="Tous">{t.profAllGroups}</option>
+                {GROUPES.map((g) => (
+                  <option key={g} value={g}>
+                    {formatTargetGroupForLang(g === 'Groupe A' ? 'A' : 'B', lang)}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={handleResetStudentFilters}
+                disabled={!hasActiveStudentFilter}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-45 disabled:hover:bg-white text-xs sm:text-sm font-bold text-slate-700 inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+                <span>{t.profClearFilterBtn}</span>
+              </button>
             </div>
 
-            <select
-              aria-label={t.profAllClasses}
-              value={filterClasse}
-              onChange={(e) => setFilterClasse(e.target.value as 'Toutes' | NiveauClasse)}
-              className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-xs sm:text-sm font-bold text-slate-800"
+            <div
+              role="group"
+              aria-label={t.lessonsViewByClass}
+              className="flex flex-wrap items-center gap-2"
             >
-              <option value="Toutes">{t.profAllClasses}</option>
-              {CLASSES.map((c) => (
-                <option key={c} value={c}>
-                  {lang === 'fr' ? formatNiveauOptionLabel(c) : formatLevelForLang(c, lang)}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label={t.profAllGroups}
-              value={filterGroupe}
-              onChange={(e) => setFilterGroupe(e.target.value as 'Tous' | GroupeClasse)}
-              className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-xs sm:text-sm font-bold text-slate-800"
-            >
-              <option value="Tous">{t.profAllGroups}</option>
-              {GROUPES.map((g) => (
-                <option key={g} value={g}>
-                  {formatTargetGroupForLang(g === 'Groupe A' ? 'A' : 'B', lang)}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              onClick={handleResetStudentFilters}
-              disabled={!hasActiveStudentFilter}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-45 disabled:hover:bg-white text-xs sm:text-sm font-bold text-slate-700 inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-              <span>{t.profClearFilterBtn}</span>
-            </button>
+              <button
+                type="button"
+                aria-pressed={filterClasse === 'Toutes'}
+                onClick={() => setFilterClasse('Toutes')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors whitespace-nowrap ${
+                  filterClasse === 'Toutes'
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-300'
+                }`}
+              >
+                {t.profAllClasses}
+              </button>
+              {CLASSES.map((c) => {
+                const active = filterClasse === c;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setFilterClasse(c)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
+                    }`}
+                  >
+                    {formatLevelForLang(c, lang)}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {filteredStudents.length === 0 ? (
@@ -529,12 +553,12 @@ export function ProfDashboardView({
                             )}
                           </div>
                           <div className="text-xs text-slate-500">
-                            {st.classe} · {st.points} pts
+                            {formatLevelForLang(st.classe, lang)} · {st.points} pts
                             {st.derniereActivite ? ` · ${formatShortDate(st.derniereActivite)}` : ''}
                           </div>
                         </td>
                         <td className="py-3.5 px-3 font-semibold text-slate-800 whitespace-nowrap">
-                          {st.classe}
+                          {formatLevelForLang(st.classe, lang)}
                         </td>
                         <td className="py-3.5 px-3 text-slate-600 whitespace-nowrap">
                           {st.groupe}
@@ -677,19 +701,39 @@ export function ProfDashboardView({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
+              <div
+                role="group"
                 aria-label="Filtrer les résultats par classe"
-                value={filterClasse}
-                onChange={(e) => setFilterClasse(e.target.value as 'Toutes' | NiveauClasse)}
-                className="px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800"
+                className="flex flex-wrap items-center gap-1.5"
               >
-                <option value="Toutes">Toutes les classes</option>
+                <button
+                  type="button"
+                  aria-pressed={filterClasse === 'Toutes'}
+                  onClick={() => setFilterClasse('Toutes')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap ${
+                    filterClasse === 'Toutes'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-300'
+                  }`}
+                >
+                  {t.profAllClasses}
+                </button>
                 {CLASSES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={filterClasse === c}
+                    onClick={() => setFilterClasse(c)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap ${
+                      filterClasse === c
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
+                    }`}
+                  >
+                    {formatLevelForLang(c, lang)}
+                  </button>
                 ))}
-              </select>
+              </div>
               <select
                 aria-label="Filtrer les résultats par groupe"
                 value={filterGroupe}
@@ -1083,7 +1127,7 @@ export function ProfDashboardView({
                   required
                   value={nomEcole}
                   onChange={(e) => setNomEcole(e.target.value)}
-                  placeholder="Ex : École Primaire Al Amal - Fès"
+                  placeholder="Ex : Collège Al Amal - Fès"
                   className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-sm font-semibold"
                 />
               </div>
@@ -1137,7 +1181,7 @@ export function ProfDashboardView({
                 <li className="flex items-start gap-2.5">
                   <span className="font-mono font-bold text-blue-600">03.</span>
                   <span>
-                    Ouvre l&apos;onglet <strong>Leçons</strong> pour créer des cours (CP à 6ème),
+                    Ouvre l&apos;onglet <strong>Leçons</strong> pour créer des cours (1APIC, 2APIC, 3APIC),
                     générer des résumés ou quiz automatiquement en brouillon, puis publier !
                   </span>
                 </li>

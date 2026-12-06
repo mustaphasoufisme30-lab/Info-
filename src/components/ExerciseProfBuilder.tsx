@@ -31,6 +31,7 @@ import {
   buildGeminiQuizPrompt,
   formatTargetGroupLabel,
   generateUid,
+  isValidNiveauClasse,
   mapGeminiQuestionsToExerciseQuestions,
   normalizeQuestionPointsTo20,
 } from '../utils/robotixLogic';
@@ -40,6 +41,8 @@ import {
   downloadExercisePdf,
   readSmallPdfAsDataUrl,
 } from '../utils/mediaAndPdf';
+import { useLanguage } from '../context/LanguageContext';
+import { formatLevelForLang } from '../utils/i18n';
 
 interface ExerciseProfBuilderProps {
   lesson: Lesson;
@@ -71,6 +74,7 @@ export function ExerciseProfBuilder({
   existingExercise,
   onSaveExercise,
 }: ExerciseProfBuilderProps) {
+  const { lang } = useLanguage();
   const [mode, setMode] = useState<'choose' | 'manual' | 'ai'>(
     existingExercise && existingExercise.questions.length > 0 ? 'manual' : 'choose'
   );
@@ -417,8 +421,8 @@ export function ExerciseProfBuilder({
       setErrorMsg('Ajoute au moins une question ou un fichier image/PDF avant de sauvegarder ou publier.');
       return;
     }
-    if (!targetClasse || !targetGroupe) {
-      setErrorMsg('Choisis obligatoirement la Classe et le Groupe avant de sauvegarder.');
+    if (!isValidNiveauClasse(targetClasse) || !targetGroupe) {
+      setErrorMsg('Choisis obligatoirement une Classe valide (1APIC, 2APIC ou 3APIC) et un Groupe avant de sauvegarder.');
       return;
     }
     setSaving(true);
@@ -474,7 +478,7 @@ export function ExerciseProfBuilder({
               type="button"
               onClick={() =>
                 downloadExercisePdf({
-                  schoolName: school?.nomEcole ?? 'École Primaire ROBOTIX',
+                  schoolName: school?.nomEcole ?? 'Collège ROBOTIX',
                   lessonTitle: lesson.titre,
                   niveau: targetClasse,
                   questions,
@@ -527,15 +531,16 @@ export function ExerciseProfBuilder({
             required
             value={targetClasse}
             onChange={(e) => {
-              const next = e.target.value as NiveauClasse;
-              setTargetClasse(next);
-              setAiNiveau(next);
+              if (isValidNiveauClasse(e.target.value)) {
+                setTargetClasse(e.target.value);
+                setAiNiveau(e.target.value);
+              }
             }}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900"
           >
             {CLASSES.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {formatLevelForLang(c, lang)}
               </option>
             ))}
           </select>
@@ -782,12 +787,16 @@ export function ExerciseProfBuilder({
               <select
                 id="ai-quiz-niveau"
                 value={aiNiveau}
-                onChange={(e) => setAiNiveau(e.target.value as NiveauClasse)}
+                onChange={(e) => {
+                  if (isValidNiveauClasse(e.target.value)) {
+                    setAiNiveau(e.target.value);
+                  }
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm"
               >
                 {CLASSES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {formatLevelForLang(c, lang)}
                   </option>
                 ))}
               </select>

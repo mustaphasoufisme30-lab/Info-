@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AVATARS,
+  CLASSES,
   buildGeminiQuizPrompt,
   buildParentShareMessage,
   buildParentWhatsAppProfMessage,
@@ -23,6 +24,7 @@ import {
   isExerciseVisibleForStudent,
   isLessonHiddenFromStudents,
   isLessonVisibleForStudent,
+  isValidNiveauClasse,
   mapGeminiQuestionsToExerciseQuestions,
   mergeStudentBadges,
   normaliserClasse,
@@ -30,7 +32,7 @@ import {
   normaliserGroupe,
   normalizeQuestionPointsTo20,
   PROF_RECHERCHE_TIP,
-  formatAnneePrimaire,
+  formatNiveauCollege,
   formatNiveauOptionLabel,
   formatProfStudentNames,
   parseGoogleGeminiHttpResponse,
@@ -40,6 +42,7 @@ import {
   validateProjectFileSize,
   validateRechercheUrl,
   validateSb3File,
+  validateStudentClasse,
   verifyParentChildLink,
   verifySchoolCode,
 } from './robotixLogic';
@@ -159,7 +162,7 @@ test('findStudentByNomPrenom finds validated students in normal or swapped order
       id: 's1',
       nom: 'El alami',
       prenom: 'Youssef',
-      classe: 'CE2',
+      classe: '2APIC',
       groupe: 'Groupe B',
       avatar: 'garcon',
       points: 120,
@@ -170,7 +173,7 @@ test('findStudentByNomPrenom finds validated students in normal or swapped order
       id: 's2',
       nom: 'Naji',
       prenom: 'Driss',
-      classe: 'CP',
+      classe: '1APIC',
       groupe: 'Groupe A',
       avatar: 'garcon',
       points: 60,
@@ -181,7 +184,7 @@ test('findStudentByNomPrenom finds validated students in normal or swapped order
       id: 's3',
       nom: 'Bennani',
       prenom: 'Éléna',
-      classe: 'CM1',
+      classe: '3APIC',
       groupe: 'Groupe B',
       avatar: 'fille',
       points: 60,
@@ -216,7 +219,7 @@ test('computeDashboardStats aggregates students, ateliers, and averages accurate
       id: 's1',
       nom: 'El Amrani',
       prenom: 'Youssef',
-      classe: 'CE2',
+      classe: '2APIC',
       groupe: 'Groupe A',
       avatar: 'garcon',
       points: 120,
@@ -227,7 +230,7 @@ test('computeDashboardStats aggregates students, ateliers, and averages accurate
       id: 's2',
       nom: 'Bennani',
       prenom: 'Salma',
-      classe: 'CM1',
+      classe: '3APIC',
       groupe: 'Groupe B',
       avatar: 'fille',
       points: 60,
@@ -243,7 +246,7 @@ test('computeDashboardStats aggregates students, ateliers, and averages accurate
       description: 'Mon premier robot',
       nom: 'El Amrani',
       prenom: 'Youssef',
-      classe: 'CE2',
+      classe: '2APIC',
       groupe: 'Groupe A',
       studentId: 's1',
       statut: 'publie',
@@ -257,7 +260,7 @@ test('computeDashboardStats aggregates students, ateliers, and averages accurate
       description: 'En attente',
       nom: 'Bennani',
       prenom: 'Salma',
-      classe: 'CM1',
+      classe: '3APIC',
       groupe: 'Groupe B',
       studentId: 's2',
       statut: 'en_attente',
@@ -281,11 +284,11 @@ test('computeDashboardStats aggregates students, ateliers, and averages accurate
 });
 
 test('filterLessonsForStudent enforces codeEcole, classe, groupe (A/B/Tous), and search isolation', () => {
-  const youssefCE2A: Student = {
+  const youssef2APICA: Student = {
     id: 'st-youssef',
     nom: 'El Amrani',
     prenom: 'Youssef',
-    classe: 'CE2',
+    classe: '2APIC',
     groupe: 'Groupe A',
     codeEcole: 'ROBOTIX-FEZ-2026',
     avatar: 'garcon',
@@ -294,12 +297,19 @@ test('filterLessonsForStudent enforces codeEcole, classe, groupe (A/B/Tous), and
     derniereActivite: '2026-12-01',
   };
 
+  const driss1APICA: Student = {
+    ...youssef2APICA,
+    id: 'st-driss',
+    prenom: 'Driss',
+    classe: '1APIC',
+  };
+
   const lessons: Lesson[] = [
     {
-      id: 'l-ce2-a',
+      id: 'l-2apic-a',
       codeEcole: 'ROBOTIX-FEZ-2026',
-      classe: 'CE2',
-      niveau: 'CE2',
+      classe: '2APIC',
+      niveau: '2APIC',
       groupe: 'A',
       titre: 'Scratch Lutin Groupe A',
       contenu: 'Contenu A',
@@ -308,10 +318,10 @@ test('filterLessonsForStudent enforces codeEcole, classe, groupe (A/B/Tous), and
       statut: 'publie',
     },
     {
-      id: 'l-ce2-tous',
+      id: 'l-2apic-tous',
       codeEcole: 'ROBOTIX-FEZ-2026',
-      classe: 'CE2',
-      niveau: 'CE2',
+      classe: '2APIC',
+      niveau: '2APIC',
       groupe: 'Tous',
       titre: 'Scratch Boucles pour tous',
       contenu: 'Boucles',
@@ -320,10 +330,10 @@ test('filterLessonsForStudent enforces codeEcole, classe, groupe (A/B/Tous), and
       statut: 'publie',
     },
     {
-      id: 'l-ce2-b',
+      id: 'l-2apic-b',
       codeEcole: 'ROBOTIX-FEZ-2026',
-      classe: 'CE2',
-      niveau: 'CE2',
+      classe: '2APIC',
+      niveau: '2APIC',
       groupe: 'B',
       titre: 'Scratch Spécial Groupe B',
       contenu: 'Groupe B uniquement',
@@ -332,22 +342,22 @@ test('filterLessonsForStudent enforces codeEcole, classe, groupe (A/B/Tous), and
       statut: 'publie',
     },
     {
-      id: 'l-cm1-tous',
+      id: 'l-1apic-tous',
       codeEcole: 'ROBOTIX-FEZ-2026',
-      classe: 'CM1',
-      niveau: 'CM1',
+      classe: '1APIC',
+      niveau: '1APIC',
       groupe: 'Tous',
-      titre: 'Capteurs Robot CM1 Scratch',
-      contenu: 'CM1',
-      resume: 'CM1',
+      titre: 'Capteurs Robot 1APIC Scratch',
+      contenu: '1APIC',
+      resume: '1APIC',
       resumePDF_URL: '',
       statut: 'publie',
     },
     {
       id: 'l-autre-ecole',
       codeEcole: 'AUTRE-ECOLE-2026',
-      classe: 'CE2',
-      niveau: 'CE2',
+      classe: '2APIC',
+      niveau: '2APIC',
       groupe: 'Tous',
       titre: 'Leçon Autre École',
       contenu: 'Autre',
@@ -357,36 +367,45 @@ test('filterLessonsForStudent enforces codeEcole, classe, groupe (A/B/Tous), and
     },
   ];
 
-  const visible = filterLessonsForStudent(lessons, youssefCE2A, 'ROBOTIX-FEZ-2026');
+  // Un élève de 2APIC voit uniquement les leçons 2APIC (jamais la leçon 1APIC)
+  const visible = filterLessonsForStudent(lessons, youssef2APICA, 'ROBOTIX-FEZ-2026');
   assert.deepEqual(
     visible.map((l) => l.id),
-    ['l-ce2-a', 'l-ce2-tous']
+    ['l-2apic-a', 'l-2apic-tous']
   );
 
-  // Searching for "CM1" or "Capteurs" or "Groupe B" must NEVER expose unauthorized lessons
+  // Une leçon 1APIC apparaît uniquement pour les élèves de 1APIC
+  const visible1APIC = filterLessonsForStudent(lessons, driss1APICA, 'ROBOTIX-FEZ-2026');
   assert.deepEqual(
-    filterLessonsForStudent(lessons, youssefCE2A, 'ROBOTIX-FEZ-2026', 'Capteurs'),
+    visible1APIC.map((l) => l.id),
+    ['l-1apic-tous']
+  );
+
+  // Searching for "1APIC" or "Capteurs" or "Groupe B" must NEVER expose unauthorized lessons
+  assert.deepEqual(
+    filterLessonsForStudent(lessons, youssef2APICA, 'ROBOTIX-FEZ-2026', 'Capteurs'),
     []
   );
   assert.deepEqual(
-    filterLessonsForStudent(lessons, youssefCE2A, 'ROBOTIX-FEZ-2026', 'Spécial Groupe B'),
+    filterLessonsForStudent(lessons, youssef2APICA, 'ROBOTIX-FEZ-2026', 'Spécial Groupe B'),
     []
   );
   assert.deepEqual(
-    filterLessonsForStudent(lessons, youssefCE2A, 'ROBOTIX-FEZ-2026', 'Boucles').map((l) => l.id),
-    ['l-ce2-tous']
+    filterLessonsForStudent(lessons, youssef2APICA, 'ROBOTIX-FEZ-2026', 'Boucles').map((l) => l.id),
+    ['l-2apic-tous']
   );
 
-  assert.equal(isLessonVisibleForStudent(lessons[2], youssefCE2A, 'ROBOTIX-FEZ-2026'), false);
-  assert.equal(isLessonVisibleForStudent(lessons[3], youssefCE2A, 'ROBOTIX-FEZ-2026'), false);
-  assert.equal(isLessonVisibleForStudent(lessons[4], youssefCE2A, 'ROBOTIX-FEZ-2026'), false);
+  assert.equal(isLessonVisibleForStudent(lessons[2], youssef2APICA, 'ROBOTIX-FEZ-2026'), false);
+  assert.equal(isLessonVisibleForStudent(lessons[3], youssef2APICA, 'ROBOTIX-FEZ-2026'), false);
+  assert.equal(isLessonVisibleForStudent(lessons[3], driss1APICA, 'ROBOTIX-FEZ-2026'), true);
+  assert.equal(isLessonVisibleForStudent(lessons[4], youssef2APICA, 'ROBOTIX-FEZ-2026'), false);
 
   // Evaluation group filtering
   const evalGroupeB: Exercise = {
     id: 'ex-b',
-    lessonId: 'l-ce2-tous',
+    lessonId: 'l-2apic-tous',
     codeEcole: 'ROBOTIX-FEZ-2026',
-    classe: 'CE2',
+    classe: '2APIC',
     groupe: 'B',
     titre: 'Éval B',
     type: 'evaluation',
@@ -400,11 +419,11 @@ test('filterLessonsForStudent enforces codeEcole, classe, groupe (A/B/Tous), and
     groupe: 'A',
   };
   assert.equal(
-    isExerciseVisibleForStudent(evalGroupeB, lessons[1], youssefCE2A, 'ROBOTIX-FEZ-2026'),
+    isExerciseVisibleForStudent(evalGroupeB, lessons[1], youssef2APICA, 'ROBOTIX-FEZ-2026'),
     false
   );
   assert.equal(
-    isExerciseVisibleForStudent(evalGroupeA, lessons[1], youssefCE2A, 'ROBOTIX-FEZ-2026'),
+    isExerciseVisibleForStudent(evalGroupeA, lessons[1], youssef2APICA, 'ROBOTIX-FEZ-2026'),
     true
   );
 });
@@ -415,7 +434,7 @@ test('filterResultsForProf filters evaluation and exercise results by classe, gr
       id: 's1',
       nom: 'Naji',
       prenom: 'Driss',
-      classe: 'CP',
+      classe: '1APIC',
       groupe: 'Groupe A',
       avatar: 'garcon',
       points: 45,
@@ -426,7 +445,7 @@ test('filterResultsForProf filters evaluation and exercise results by classe, gr
       id: 's2',
       nom: 'El alami',
       prenom: 'Youssef',
-      classe: 'CE2',
+      classe: '2APIC',
       groupe: 'Groupe B',
       avatar: 'garcon',
       points: 80,
@@ -442,14 +461,14 @@ test('filterResultsForProf filters evaluation and exercise results by classe, gr
 
   assert.equal(filterResultsForProf(results, students, 'Toutes', 'Tous').length, 3);
   assert.deepEqual(
-    filterResultsForProf(results, students, 'CP', 'Groupe A', 'evaluation').map((r) => r.id),
+    filterResultsForProf(results, students, '1APIC', 'Groupe A', 'evaluation').map((r) => r.id),
     ['r1']
   );
   assert.deepEqual(
-    filterResultsForProf(results, students, 'CE2', 'Groupe B').map((r) => r.id),
+    filterResultsForProf(results, students, '2APIC', 'Groupe B').map((r) => r.id),
     ['r3']
   );
-  assert.deepEqual(filterResultsForProf(results, students, 'CE2', 'Groupe A'), []);
+  assert.deepEqual(filterResultsForProf(results, students, '2APIC', 'Groupe A'), []);
 });
 
 test('validateProjectFileSize enforces Firestore document size limits with and without photo', () => {
@@ -504,11 +523,11 @@ test('validateSb3File accepts only .sb3 TurboWarp files within size limit and de
 });
 
 test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate by school, class, and group', () => {
-  const youssefCE2A: Student = {
+  const youssef2APICA: Student = {
     id: 'st-youssef',
     nom: 'El Amrani',
     prenom: 'Youssef',
-    classe: 'CE2',
+    classe: '2APIC',
     groupe: 'Groupe A',
     codeEcole: 'ROBOTIX_2026',
     avatar: 'garcon',
@@ -522,7 +541,7 @@ test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate 
       id: 'se1',
       titre: 'Faire avancer le chat',
       consigne: 'Utilise le bloc Avancer de 10 pas',
-      classe: 'CE2',
+      classe: '2APIC',
       groupe: 'A',
       codeEcole: 'ROBOTIX_2026',
       lienExempleScratch: '',
@@ -530,9 +549,9 @@ test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate 
     },
     {
       id: 'se2',
-      titre: 'Défi CE2 Tous',
+      titre: 'Défi 2APIC Tous',
       consigne: 'Ajoute un son miaou',
-      classe: 'CE2',
+      classe: '2APIC',
       groupe: 'Tous',
       codeEcole: 'ROBOTIX_2026',
       lienExempleScratch: '',
@@ -540,9 +559,9 @@ test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate 
     },
     {
       id: 'se3',
-      titre: 'Défi CE2 Groupe B',
+      titre: 'Défi 2APIC Groupe B',
       consigne: 'Uniquement B',
-      classe: 'CE2',
+      classe: '2APIC',
       groupe: 'B',
       codeEcole: 'ROBOTIX_2026',
       lienExempleScratch: '',
@@ -550,9 +569,9 @@ test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate 
     },
     {
       id: 'se4',
-      titre: 'Défi CM1',
+      titre: 'Défi 3APIC',
       consigne: 'Autre classe',
-      classe: 'CM1',
+      classe: '3APIC',
       groupe: 'Tous',
       codeEcole: 'ROBOTIX_2026',
       lienExempleScratch: '',
@@ -561,7 +580,7 @@ test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate 
   ];
 
   assert.deepEqual(
-    filterScratchExercisesForStudent(scratchExercises, youssefCE2A, 'ROBOTIX_2026').map((e) => e.id),
+    filterScratchExercisesForStudent(scratchExercises, youssef2APICA, 'ROBOTIX_2026').map((e) => e.id),
     ['se1', 'se2']
   );
 
@@ -570,7 +589,7 @@ test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate 
       id: 'p1',
       eleveId: 'st-youssef',
       elevePrenom: 'Youssef',
-      classe: 'CE2',
+      classe: '2APIC',
       codeEcole: 'ROBOTIX_2026',
       titre: 'mon-chat-qui-danse',
       fichier_nom: 'mon-chat-qui-danse.sb3',
@@ -581,10 +600,10 @@ test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate 
       id: 'p2',
       eleveId: 'st-driss',
       elevePrenom: 'Driss',
-      classe: 'CP',
+      classe: '1APIC',
       codeEcole: 'ROBOTIX_2026',
-      titre: 'mon-jeu-cp',
-      fichier_nom: 'mon-jeu-cp.sb3',
+      titre: 'mon-jeu-1apic',
+      fichier_nom: 'mon-jeu-1apic.sb3',
       fichier_data: 'data:application/octet-stream;base64,UEsDBBQ=',
       dateCreation: '2026-12-01',
     },
@@ -592,7 +611,7 @@ test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate 
       id: 'p3',
       eleveId: 'st-autre',
       elevePrenom: 'Sami',
-      classe: 'CE2',
+      classe: '2APIC',
       codeEcole: 'AUTRE_ECOLE',
       titre: 'autre-ecole',
       fichier_nom: 'autre-ecole.sb3',
@@ -606,7 +625,7 @@ test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate 
     ['p1', 'p2']
   );
   assert.deepEqual(
-    filterScratchProjectsForProf(projects, 'ROBOTIX_2026', 'CE2').map((p) => p.id),
+    filterScratchProjectsForProf(projects, 'ROBOTIX_2026', '2APIC').map((p) => p.id),
     ['p1']
   );
 });
@@ -650,35 +669,35 @@ test('validateProfCodeChange verifies current code, minimum length, and confirma
 });
 
 test('generateStudentCode formats PRENOM-CLASSE-XXXX uppercase without accents or spaces', () => {
-  assert.equal(generateStudentCode('Youssef', '6ème', [], 4821), 'YOUSSEF-6EME-4821');
-  assert.equal(generateStudentCode('Salma', 'CE2', [], 9134), 'SALMA-CE2-9134');
-  assert.equal(generateStudentCode('Éléna Marie', 'CM1', [], 2050), 'ELENAMARIE-CM1-2050');
+  assert.equal(generateStudentCode('Youssef', '3APIC', [], 4821), 'YOUSSEF-3APIC-4821');
+  assert.equal(generateStudentCode('Salma', '2APIC', [], 9134), 'SALMA-2APIC-9134');
+  assert.equal(generateStudentCode('Éléna Marie', '1APIC', [], 2050), 'ELENAMARIE-1APIC-2050');
 
-  const randomCode = generateStudentCode('Driss', 'CP', ['DRISS-CP-1111']);
-  assert.match(randomCode, /^DRISS-CP-\d{4}$/);
-  assert.notEqual(randomCode, 'DRISS-CP-1111');
+  const randomCode = generateStudentCode('Driss', '1APIC', ['DRISS-1APIC-1111']);
+  assert.match(randomCode, /^DRISS-1APIC-\d{4}$/);
+  assert.notEqual(randomCode, 'DRISS-1APIC-1111');
 });
 
 test('buildParentShareMessage formats exact parent share message', () => {
   assert.equal(
-    buildParentShareMessage('Youssef', 'YOUSSEF-6EME-4821'),
-    "Bonjour, voici le code secret de Youssef : YOUSSEF-6EME-4821. Entrez-le dans l'Espace Parent."
+    buildParentShareMessage('Youssef', 'YOUSSEF-3APIC-4821'),
+    "Bonjour, voici le code secret de Youssef : YOUSSEF-3APIC-4821. Entrez-le dans l'Espace Parent."
   );
 });
 
 test('buildParentWhatsAppProfMessage and buildParentWhatsAppProfUrl build dynamic WhatsApp link with encodeURIComponent', () => {
-  const driss = { prenom: 'Driss', nom: 'Naji', classe: 'CP' as const };
+  const driss = { prenom: 'Driss', nom: 'Naji', classe: '1APIC' as const };
   const expectedMsg =
-    "Bonjour, je suis le parent de Driss Naji (CP). J'ai une question sur son suivi sur ROBOTIX.";
+    "Bonjour, je suis le parent de Driss Naji (1APIC). J'ai une question sur son suivi sur ROBOTIX.";
   assert.equal(buildParentWhatsAppProfMessage(driss), expectedMsg);
   assert.equal(
     buildParentWhatsAppProfUrl(driss),
     `https://wa.me/212635230749?text=${encodeURIComponent(expectedMsg)}`
   );
 
-  const youssef = { prenom: 'Youssef', nom: 'El Amrani', classe: '6ème' as const };
+  const youssef = { prenom: 'Youssef', nom: 'El Amrani', classe: '3APIC' as const };
   const expectedYoussefMsg =
-    "Bonjour, je suis le parent de Youssef El Amrani (6ème). J'ai une question sur son suivi sur ROBOTIX.";
+    "Bonjour, je suis le parent de Youssef El Amrani (3APIC). J'ai une question sur son suivi sur ROBOTIX.";
   assert.equal(buildParentWhatsAppProfMessage(youssef), expectedYoussefMsg);
   assert.equal(
     buildParentWhatsAppProfUrl(youssef),
@@ -688,17 +707,17 @@ test('buildParentWhatsAppProfMessage and buildParentWhatsAppProfUrl build dynami
 
 test('verifyParentChildLink validates codeEcole + codeEleve and isolates only the linked child', () => {
   const schools: School[] = [
-    { id: 's-main', nomEcole: 'École Al Amal', codeEcole: 'ROBOTIX-FEZ-2026' },
+    { id: 's-main', nomEcole: 'Collège Al Amal', codeEcole: 'ROBOTIX-FEZ-2026' },
   ];
   const students: Student[] = [
     {
       id: 'st-1',
       nom: 'El Amrani',
       prenom: 'Youssef',
-      classe: '6ème',
+      classe: '3APIC',
       groupe: 'Groupe A',
       codeEcole: 'ROBOTIX-FEZ-2026',
-      codeEleve: 'YOUSSEF-6EME-4821',
+      codeEleve: 'YOUSSEF-3APIC-4821',
       avatar: 'garcon',
       points: 110,
       badges: ['badge_or'],
@@ -708,10 +727,10 @@ test('verifyParentChildLink validates codeEcole + codeEleve and isolates only th
       id: 'st-2',
       nom: 'Bennani',
       prenom: 'Salma',
-      classe: 'CE2',
+      classe: '2APIC',
       groupe: 'Groupe B',
       codeEcole: 'ROBOTIX-FEZ-2026',
-      codeEleve: 'SALMA-CE2-9134',
+      codeEleve: 'SALMA-2APIC-9134',
       avatar: 'fille',
       points: 75,
       badges: [],
@@ -721,7 +740,7 @@ test('verifyParentChildLink validates codeEcole + codeEleve and isolates only th
 
   const ok = verifyParentChildLink({
     codeEcoleInput: ' robotix-fez-2026 ',
-    codeEleveInput: ' youssef-6eme-4821 ',
+    codeEleveInput: ' youssef-3apic-4821 ',
     students,
     schools,
   });
@@ -730,7 +749,7 @@ test('verifyParentChildLink validates codeEcole + codeEleve and isolates only th
 
   const wrongChild = verifyParentChildLink({
     codeEcoleInput: 'ROBOTIX-FEZ-2026',
-    codeEleveInput: 'YOUSSEF-6EME-9999',
+    codeEleveInput: 'YOUSSEF-3APIC-9999',
     students,
     schools,
   });
@@ -739,7 +758,7 @@ test('verifyParentChildLink validates codeEcole + codeEleve and isolates only th
 
   const wrongSchool = verifyParentChildLink({
     codeEcoleInput: 'AUTRE-ECOLE',
-    codeEleveInput: 'YOUSSEF-6EME-4821',
+    codeEleveInput: 'YOUSSEF-3APIC-4821',
     students,
     schools,
   });
@@ -758,7 +777,7 @@ test('verifyParentChildLink validates codeEcole + codeEleve and isolates only th
         id: 'p1',
         eleveId: 'st-1',
         elevePrenom: 'Youssef',
-        classe: '6ème',
+        classe: '3APIC',
         codeEcole: 'ROBOTIX-FEZ-2026',
         titre: 'robot-youssef',
         fichier_nom: 'robot-youssef.sb3',
@@ -769,7 +788,7 @@ test('verifyParentChildLink validates codeEcole + codeEleve and isolates only th
         id: 'p2',
         eleveId: 'st-2',
         elevePrenom: 'Salma',
-        classe: 'CE2',
+        classe: '2APIC',
         codeEcole: 'ROBOTIX-FEZ-2026',
         titre: 'robot-salma',
         fichier_nom: 'robot-salma.sb3',
@@ -790,26 +809,38 @@ test('verifyParentChildLink validates codeEcole + codeEleve and isolates only th
   );
 });
 
+test('CLASSES and strict validation accept ONLY 1APIC, 2APIC, 3APIC and reject all legacy levels', () => {
+  assert.deepEqual([...CLASSES], ['1APIC', '2APIC', '3APIC']);
+
+  for (const valid of ['1APIC', '2APIC', '3APIC']) {
+    assert.equal(isValidNiveauClasse(valid), true);
+    const res = validateStudentClasse(valid);
+    assert.equal(res.ok, true);
+    if (res.ok) assert.equal(res.classe, valid);
+  }
+
+  for (const invalid of ['', '   ', 'CP', 'CE1', 'CE2', 'CM1', 'CM2', '6', '6ème', '6eme', 'Primaire', '4APIC', null, undefined]) {
+    assert.equal(isValidNiveauClasse(invalid), false, `Must reject ${String(invalid)}`);
+    const res = validateStudentClasse(invalid);
+    assert.equal(res.ok, false, `validateStudentClasse must reject ${String(invalid)}`);
+  }
+});
+
 test('normaliserClasse, normaliserCodeEcole, and filterScratchExercisesForStudent match normalized values strictly', () => {
-  assert.equal(normaliserClasse('6ème'), '6EME');
-  assert.equal(normaliserClasse('6eme'), '6EME');
-  assert.equal(normaliserClasse(' 6e '), '6EME');
-  assert.equal(normaliserClasse('Sixième'), '6EME');
-  assert.equal(normaliserClasse('ce1'), 'CE1');
-  assert.equal(normaliserClasse(' CE 2 '), 'CE2');
-  assert.equal(normaliserClasse('5e'), '5EME');
-  assert.equal(normaliserClasse('4ème'), '4EME');
-  assert.equal(normaliserClasse('3e'), '3EME');
+  assert.equal(normaliserClasse('1APIC'), '1APIC');
+  assert.equal(normaliserClasse(' 1 apic '), '1APIC');
+  assert.equal(normaliserClasse('2apic'), '2APIC');
+  assert.equal(normaliserClasse('3APIC'), '3APIC');
   assert.equal(normaliserCodeEcole('  ecole-a  '), 'ECOLE-A');
   assert.equal(normaliserGroupe('Groupe A'), 'A');
   assert.equal(normaliserGroupe('Tous'), 'TOUS');
   assert.equal(normaliserGroupe(''), '');
 
-  const eleve6eme: Student = {
-    id: 'st-6eme',
+  const eleve3APIC: Student = {
+    id: 'st-3apic',
     nom: 'Alaoui',
     prenom: 'Hiba',
-    classe: '6ème',
+    classe: '3APIC',
     groupe: 'Groupe A',
     codeEcole: ' robotix_2026 ',
     avatar: 'fille',
@@ -818,19 +849,19 @@ test('normaliserClasse, normaliserCodeEcole, and filterScratchExercisesForStuden
     derniereActivite: '',
   };
 
-  const eleveCE1: Student = {
-    ...eleve6eme,
-    id: 'st-ce1',
+  const eleve1APIC: Student = {
+    ...eleve3APIC,
+    id: 'st-1apic',
     prenom: 'Sami',
-    classe: 'CE1',
+    classe: '1APIC',
   };
 
   const exercises: ScratchExercise[] = [
     {
-      id: 'ex-6eme-variant',
-      titre: 'TEST-6EME',
+      id: 'ex-3apic-variant',
+      titre: 'TEST-3APIC',
       consigne: 'Dessiner un carré',
-      classe: '6eme' as unknown as ScratchExercise['classe'],
+      classe: '3apic' as unknown as ScratchExercise['classe'],
       groupe: 'Tous',
       codeEcole: 'ROBOTIX_2026',
       lienExempleScratch: '',
@@ -838,20 +869,20 @@ test('normaliserClasse, normaliserCodeEcole, and filterScratchExercisesForStuden
       nomProf: 'Prof. Mahfoud',
     },
     {
-      id: 'ex-6eme-empty-grp',
+      id: 'ex-3apic-empty-grp',
       titre: 'Projet sans groupe',
       consigne: 'Consigne libre',
-      classe: '6e' as unknown as ScratchExercise['classe'],
+      classe: '3APIC',
       groupe: '' as unknown as ScratchExercise['groupe'],
       codeEcole: 'ROBOTIX_2026 ',
       lienExempleScratch: '',
       niveau: 'Moyen',
     },
     {
-      id: 'ex-6eme-groupe-b',
+      id: 'ex-3apic-groupe-b',
       titre: 'Projet Groupe B uniquement',
       consigne: 'B only',
-      classe: '6ème',
+      classe: '3APIC',
       groupe: 'B',
       codeEcole: 'ROBOTIX_2026',
       lienExempleScratch: '',
@@ -859,9 +890,9 @@ test('normaliserClasse, normaliserCodeEcole, and filterScratchExercisesForStuden
     },
     {
       id: 'ex-autre-ecole',
-      titre: 'Autre école 6ème',
+      titre: 'Autre école 3APIC',
       consigne: 'Ne doit pas apparaître',
-      classe: '6ème',
+      classe: '3APIC',
       groupe: 'Tous',
       codeEcole: 'AUTRE_ECOLE',
       lienExempleScratch: '',
@@ -870,26 +901,26 @@ test('normaliserClasse, normaliserCodeEcole, and filterScratchExercisesForStuden
   ];
 
   assert.deepEqual(
-    filterScratchExercisesForStudent(exercises, eleve6eme).map((e) => e.id),
-    ['ex-6eme-variant', 'ex-6eme-empty-grp']
+    filterScratchExercisesForStudent(exercises, eleve3APIC).map((e) => e.id),
+    ['ex-3apic-variant', 'ex-3apic-empty-grp']
   );
 
-  // Un élève de CE1 ne doit JAMAIS voir les projets 6ème
-  assert.deepEqual(filterScratchExercisesForStudent(exercises, eleveCE1), []);
+  // Un élève de 1APIC ne doit JAMAIS voir les projets 3APIC
+  assert.deepEqual(filterScratchExercisesForStudent(exercises, eleve1APIC), []);
 
   // Élève avec groupe vide voit tous les projets de sa classe et son école
   const eleveGroupeVide: Student = {
-    ...eleve6eme,
+    ...eleve3APIC,
     groupe: '' as unknown as Student['groupe'],
   };
   assert.deepEqual(
     filterScratchExercisesForStudent(exercises, eleveGroupeVide).map((e) => e.id),
-    ['ex-6eme-variant', 'ex-6eme-empty-grp', 'ex-6eme-groupe-b']
+    ['ex-3apic-variant', 'ex-3apic-empty-grp', 'ex-3apic-groupe-b']
   );
 
   // Élève avec codeEcole vide et aucun fallback ne voit rien
   const eleveSansEcole: Student = {
-    ...eleve6eme,
+    ...eleve3APIC,
     codeEcole: '',
   };
   assert.deepEqual(filterScratchExercisesForStudent(exercises, eleveSansEcole), []);
@@ -901,9 +932,9 @@ test('GEMINI_MODEL and buildGoogleGeminiUrl target exclusively models/gemini-3.5
     buildGoogleGeminiUrl('TEST_KEY'),
     'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=TEST_KEY'
   );
-  const prompt = buildGeminiQuizPrompt('Les touches du clavier', 'CE1', 5, 'exercice');
+  const prompt = buildGeminiQuizPrompt('Les touches du clavier', '2APIC', 5, 'exercice');
   assert.ok(prompt.includes('Les touches du clavier'));
-  assert.ok(prompt.includes('Niveau : CE1'));
+  assert.ok(prompt.includes('Niveau : 2APIC'));
   assert.ok(prompt.includes('Nombre : 5'));
 });
 
@@ -999,14 +1030,11 @@ test('resolveRechercheLink detects Google Drive, YouTube, Vimeo, Dailymotion, an
   assert.equal(wiki.originalUrl, 'https://fr.wikipedia.org/wiki/Souris_(informatique)');
 });
 
-test('formatAnneePrimaire and PROF_RECHERCHE_TIP match Moroccan primary year labels and exact tip copy', () => {
-  assert.equal(formatAnneePrimaire('CP'), '1ère année');
-  assert.equal(formatAnneePrimaire('CE1'), '2ème année');
-  assert.equal(formatAnneePrimaire('CE2'), '3ème année');
-  assert.equal(formatAnneePrimaire('CM1'), '4ème année');
-  assert.equal(formatAnneePrimaire('CM2'), '5ème année');
-  assert.equal(formatAnneePrimaire('6ème'), '6ème année');
-  assert.equal(formatNiveauOptionLabel('CE2'), '3ème année (CE2)');
+test('formatNiveauCollege and PROF_RECHERCHE_TIP match Moroccan college level labels and exact tip copy', () => {
+  assert.equal(formatNiveauCollege('1APIC'), '1APIC');
+  assert.equal(formatNiveauCollege('2APIC'), '2APIC');
+  assert.equal(formatNiveauCollege('3APIC'), '3APIC');
+  assert.equal(formatNiveauOptionLabel('2APIC'), '2APIC');
   assert.equal(
     PROF_RECHERCHE_TIP,
     "Astuce : Pour Google Drive, mets ta vidéo en 'Toute personne ayant le lien peut voir' sinon les élèves verront 'Demande d'accès'. Pour YouTube, mets ta vidéo en 'Non répertoriée' ou 'Publique'."
@@ -1018,7 +1046,7 @@ test('masquee flag hides lessons from students without deleting them and restore
     id: 'st-1',
     nom: 'Naji',
     prenom: 'Driss',
-    classe: 'CE2',
+    classe: '2APIC',
     groupe: 'Groupe A',
     codeEcole: 'ROBOTIX-2026',
     avatar: 'garcon',
@@ -1030,8 +1058,8 @@ test('masquee flag hides lessons from students without deleting them and restore
   const visibleLesson: Lesson = {
     id: 'l-visible',
     codeEcole: 'ROBOTIX-2026',
-    classe: 'CE2',
-    niveau: 'CE2',
+    classe: '2APIC',
+    niveau: '2APIC',
     groupe: 'Tous',
     titre: 'Leçon 1 : Scratch',
     contenu: 'Résumé intact',
@@ -1079,39 +1107,39 @@ test('masquee flag hides lessons from students without deleting them and restore
   assert.equal(restored.recherche_URL, 'https://youtu.be/dQw4w9WgXcQ');
 });
 
-test('filterValidatedStudentsForProf filters live by name, first name, class, student code, and combined class dropdown', () => {
+test('filterValidatedStudentsForProf filters live by name, first name, class, Arabic level, student code, and combined class filter', () => {
   const roster: Student[] = [
     {
-      id: 'st-aya-cp',
+      id: 'st-aya-1apic',
       nom: 'Benali',
       prenom: 'Aya',
-      classe: 'CP',
+      classe: '1APIC',
       groupe: 'Groupe A',
-      codeEleve: 'AYA-CP-4821',
+      codeEleve: 'AYA-1APIC-4821',
       avatar: 'fille',
       points: 40,
       badges: [],
       derniereActivite: '2026-12-03',
     },
     {
-      id: 'st-aya-ce2',
+      id: 'st-aya-2apic',
       nom: 'El Idrissi',
       prenom: 'Aya',
-      classe: 'CE2',
+      classe: '2APIC',
       groupe: 'Groupe B',
-      codeEleve: 'AYA-CE2-9012',
+      codeEleve: 'AYA-2APIC-9012',
       avatar: 'fille',
       points: 65,
       badges: [],
       derniereActivite: '2026-12-03',
     },
     {
-      id: 'st-youssef-cp',
+      id: 'st-youssef-1apic',
       nom: 'Amrani',
       prenom: 'Youssef',
-      classe: 'CP',
+      classe: '1APIC',
       groupe: 'Groupe A',
-      codeEleve: 'YOUSSEF-CP-7733',
+      codeEleve: 'YOUSSEF-1APIC-7733',
       avatar: 'garcon',
       points: 30,
       badges: [],
@@ -1122,37 +1150,37 @@ test('filterValidatedStudentsForProf filters live by name, first name, class, st
   // Recherche "Aya" -> uniquement les 2 Aya
   assert.deepEqual(
     filterValidatedStudentsForProf(roster, { searchQuery: 'Aya' }).map((s) => s.id),
-    ['st-aya-cp', 'st-aya-ce2']
+    ['st-aya-1apic', 'st-aya-2apic']
   );
 
   // Recherche par nom de famille (insensible à la casse)
   assert.deepEqual(
     filterValidatedStudentsForProf(roster, { searchQuery: 'amrani' }).map((s) => s.id),
-    ['st-youssef-cp']
+    ['st-youssef-1apic']
   );
 
   // Recherche par code élève / numéro
   assert.deepEqual(
     filterValidatedStudentsForProf(roster, { searchQuery: '9012' }).map((s) => s.id),
-    ['st-aya-ce2']
+    ['st-aya-2apic']
   );
 
-  // Recherche par libellé d'année primaire
+  // Recherche par libellé arabe du niveau collège
   assert.deepEqual(
-    filterValidatedStudentsForProf(roster, { searchQuery: '3ème année' }).map((s) => s.id),
-    ['st-aya-ce2']
+    filterValidatedStudentsForProf(roster, { searchQuery: 'الثانية إعدادي' }).map((s) => s.id),
+    ['st-aya-2apic']
   );
 
-  // Filtre classe seul (CP)
+  // Filtre classe seul (1APIC)
   assert.deepEqual(
-    filterValidatedStudentsForProf(roster, { classe: 'CP' }).map((s) => s.id),
-    ['st-aya-cp', 'st-youssef-cp']
+    filterValidatedStudentsForProf(roster, { classe: '1APIC' }).map((s) => s.id),
+    ['st-aya-1apic', 'st-youssef-1apic']
   );
 
-  // Recherche + filtre classe combinés ("Aya" + CP)
+  // Recherche + filtre classe combinés ("Aya" + 1APIC)
   assert.deepEqual(
-    filterValidatedStudentsForProf(roster, { searchQuery: 'Aya', classe: 'CP' }).map((s) => s.id),
-    ['st-aya-cp']
+    filterValidatedStudentsForProf(roster, { searchQuery: 'Aya', classe: '1APIC' }).map((s) => s.id),
+    ['st-aya-1apic']
   );
 
   // Aucun résultat -> tableau vide
@@ -1164,7 +1192,7 @@ test('filterValidatedStudentsForProf filters live by name, first name, class, st
   // Effacer -> tout le monde réapparaît, trié alphabétiquement sur le nom français MAJUSCULE
   assert.deepEqual(
     filterValidatedStudentsForProf(roster, { searchQuery: '', classe: 'Toutes', groupe: 'Tous' }).map((s) => s.id),
-    ['st-aya-cp', 'st-aya-ce2', 'st-youssef-cp']
+    ['st-aya-1apic', 'st-aya-2apic', 'st-youssef-1apic']
   );
 });
 

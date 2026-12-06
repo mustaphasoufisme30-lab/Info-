@@ -4,9 +4,11 @@ import type { Lesson, NiveauClasse } from '../types';
 import {
   CLASSES,
   PROF_RECHERCHE_TIP,
-  formatNiveauOptionLabel,
+  isValidNiveauClasse,
   validateRechercheUrl,
 } from '../utils/robotixLogic';
+import { useLanguage } from '../context/LanguageContext';
+import { formatLevelForLang } from '../utils/i18n';
 
 interface ProfRechercheFormProps {
   lessons: Lesson[];
@@ -23,8 +25,9 @@ export function ProfRechercheForm({
   onSave,
   onClose,
 }: ProfRechercheFormProps) {
+  const { lang } = useLanguage();
   const defaultClasse: NiveauClasse =
-    initialLesson?.classe ?? initialClasse ?? lessons[0]?.classe ?? 'CP';
+    initialLesson?.classe ?? initialClasse ?? lessons[0]?.classe ?? '1APIC';
 
   const [selectedClasse, setSelectedClasse] = useState<NiveauClasse>(defaultClasse);
   const [selectedLessonId, setSelectedLessonId] = useState<string>(initialLesson?.id ?? '');
@@ -141,14 +144,16 @@ export function ProfRechercheForm({
                 id="recherche-niveau-select"
                 value={selectedClasse}
                 onChange={(e) => {
-                  setSelectedClasse(e.target.value as NiveauClasse);
-                  setError(null);
+                  if (isValidNiveauClasse(e.target.value)) {
+                    setSelectedClasse(e.target.value);
+                    setError(null);
+                  }
                 }}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-sm font-semibold text-slate-900"
               >
                 {CLASSES.map((c) => (
                   <option key={c} value={c}>
-                    {formatNiveauOptionLabel(c)}
+                    {formatLevelForLang(c, lang)}
                   </option>
                 ))}
               </select>

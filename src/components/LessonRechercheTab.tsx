@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import type { Lesson } from '../types';
-import { formatAnneePrimaire, resolveRechercheLink } from '../utils/robotixLogic';
+import { resolveRechercheLink } from '../utils/robotixLogic';
 import { useLanguage } from '../context/LanguageContext';
 import { formatLevelForLang, getTranslatedLessonTitle } from '../utils/i18n';
 
@@ -89,8 +89,7 @@ export function LessonRechercheTab({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-blue-600 uppercase tracking-wide">
-            🔍 {t.lessonsTabRecherche} ·{' '}
-            {lang === 'fr' ? formatAnneePrimaire(lesson.classe) : formatLevelForLang(lesson.classe, lang)} ({lesson.classe}) ·{' '}
+            🔍 {t.lessonsTabRecherche} · {formatLevelForLang(lesson.classe, lang)} ·{' '}
             {resolved.providerLabel}
           </p>
           <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">

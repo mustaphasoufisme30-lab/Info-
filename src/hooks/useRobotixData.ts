@@ -36,9 +36,21 @@ import type {
 } from '../types';
 import {
   generateStudentCode,
+  isValidNiveauClasse,
   mergeStudentBadges,
   normalizeTargetGroup,
 } from '../utils/robotixLogic';
+
+function toValidClasse(value: unknown): NiveauClasse {
+  return isValidNiveauClasse(value) ? value : '1APIC';
+}
+
+function assertValidClasse(value: unknown): NiveauClasse {
+  if (!isValidNiveauClasse(value)) {
+    throw new Error('Niveau de classe invalide. Valeurs autorisées : 1APIC, 2APIC, 3APIC.');
+  }
+  return value;
+}
 
 export interface RobotixDataState {
   schools: School[];
@@ -81,12 +93,23 @@ export function useRobotixData() {
       }
     });
 
+    const loadingFallbackTimer = window.setTimeout(() => {
+      if (active) {
+        setLoadedFlags({ schools: true, students: true, requests: true });
+      }
+    }, 2500);
+
     const handleSnapError = (colName: string) => (err: unknown) => {
       const info = handleFirestoreError(err, OperationType.LIST, colName);
-      if (active && info.error.toLowerCase().includes('permission')) {
-        setFirestoreWarning(
-          'Accès Firestore refusé par les règles de sécurité du projet robotix-68abe. Active les règles de lecture/écriture Firestore dans ta console Firebase.'
-        );
+      if (active) {
+        if (colName === 'schools' || colName === 'students' || colName === 'requests') {
+          setLoadedFlags((prev) => ({ ...prev, [colName]: true }));
+        }
+        if (info.error.toLowerCase().includes('permission')) {
+          setFirestoreWarning(
+            'Accès Firestore refusé par les règles de sécurité du projet robotix-68abe. Active les règles de lecture/écriture Firestore dans ta console Firebase.'
+          );
+        }
       }
     };
 
@@ -123,7 +146,7 @@ export function useRobotixData() {
               typeof data.prenomArabe === 'string' && data.prenomArabe.trim()
                 ? data.prenomArabe.trim()
                 : undefined,
-            classe: (data.classe as NiveauClasse) ?? 'CP',
+            classe: toValidClasse(data.classe),
             groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
             avatar: (data.avatar === 'fille' ? 'fille' : 'garcon') as AvatarKey,
             codeEcole: String(data.codeEcole ?? ''),
@@ -155,7 +178,7 @@ export function useRobotixData() {
               typeof data.prenomArabe === 'string' && data.prenomArabe.trim()
                 ? data.prenomArabe.trim()
                 : undefined,
-            classe: (data.classe as NiveauClasse) ?? 'CP',
+            classe: toValidClasse(data.classe),
             groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
             codeEcole: String(data.codeEcole ?? ''),
             codeEleve:
@@ -208,7 +231,7 @@ export function useRobotixData() {
       (snap) => {
         const list: Lesson[] = snap.docs.map((d) => {
           const data = d.data();
-          const classe = ((data.classe ?? data.niveau) as NiveauClasse) ?? 'CP';
+          const classe = toValidClasse(data.classe ?? data.niveau);
           const resumeText = String(data.resume ?? data.contenu ?? '');
           return {
             id: d.id,
@@ -245,7 +268,9 @@ export function useRobotixData() {
             id: d.id,
             lessonId: String(data.lessonId ?? ''),
             codeEcole: typeof data.codeEcole === 'string' ? data.codeEcole : undefined,
-            classe: (data.classe ?? data.niveau) as NiveauClasse | undefined,
+            classe: isValidNiveauClasse(data.classe ?? data.niveau)
+              ? ((data.classe ?? data.niveau) as NiveauClasse)
+              : undefined,
             groupe:
               typeof data.groupe === 'string' ? normalizeTargetGroup(data.groupe) : undefined,
             titre: typeof data.titre === 'string' ? data.titre : undefined,
@@ -277,7 +302,7 @@ export function useRobotixData() {
             studentId: String(data.studentId ?? ''),
             lessonId: String(data.lessonId ?? ''),
             codeEcole: typeof data.codeEcole === 'string' ? data.codeEcole : undefined,
-            classe: (data.classe as NiveauClasse | undefined) ?? undefined,
+            classe: isValidNiveauClasse(data.classe) ? data.classe : undefined,
             groupe: (data.groupe as GroupeClasse | undefined) ?? undefined,
             type: data.type === 'evaluation' ? 'evaluation' : 'exercice',
             score: Number(data.score ?? 0),
@@ -311,7 +336,7 @@ export function useRobotixData() {
             description: String(data.description ?? ''),
             nom: String(data.nom ?? ''),
             prenom: String(data.prenom ?? ''),
-            classe: (data.classe as NiveauClasse) ?? 'CP',
+            classe: toValidClasse(data.classe),
             groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
             studentId: String(data.studentId ?? ''),
             statut: data.statut === 'publie' ? 'publie' : 'en_attente',
@@ -342,7 +367,7 @@ export function useRobotixData() {
             id: d.id,
             titre: String(data.titre ?? ''),
             consigne: String(data.consigne ?? ''),
-            classe: (data.classe as NiveauClasse) ?? 'CP',
+            classe: toValidClasse(data.classe),
             groupe: normalizeTargetGroup(typeof data.groupe === 'string' ? data.groupe : 'Tous'),
             codeEcole: String(data.codeEcole ?? ''),
             lienExempleScratch: String(data.lienExempleScratch ?? ''),
@@ -373,7 +398,7 @@ export function useRobotixData() {
             eleveId: String(data.eleveId ?? ''),
             elevePrenom: String(data.elevePrenom ?? ''),
             eleveNom: typeof data.eleveNom === 'string' ? data.eleveNom : '',
-            classe: (data.classe as NiveauClasse) ?? 'CP',
+            classe: toValidClasse(data.classe),
             groupe: (data.groupe as GroupeClasse | undefined) ?? undefined,
             codeEcole: String(data.codeEcole ?? ''),
             titre: String(data.titre ?? ''),
@@ -398,6 +423,7 @@ export function useRobotixData() {
 
     return () => {
       active = false;
+      window.clearTimeout(loadingFallbackTimer);
       unsubSchools();
       unsubRequests();
       unsubStudents();
@@ -449,13 +475,15 @@ export function useRobotixData() {
   const createStudentRequest = useCallback(
     async (payload: Omit<StudentRequest, 'id' | 'createdAt' | 'codeEleve'>): Promise<string> => {
       try {
+        const validClasse = assertValidClasse(payload.classe);
         const cleanNom = payload.nom.trim().toUpperCase();
         const cleanPrenom = payload.prenom.trim().toUpperCase();
         const cleanNomArabe = payload.nomArabe?.trim() || '';
         const cleanPrenomArabe = payload.prenomArabe?.trim() || '';
-        const autoCode = generateStudentCode(cleanPrenom, payload.classe);
+        const autoCode = generateStudentCode(cleanPrenom, validClasse);
         const ref = await addDoc(collection(db, 'requests'), {
           ...payload,
+          classe: validClasse,
           nom: cleanNom,
           prenom: cleanPrenom,
           nomArabe: cleanNomArabe,
@@ -476,18 +504,19 @@ export function useRobotixData() {
   const acceptStudentRequest = useCallback(
     async (request: StudentRequest, existingCodes: string[] = []) => {
       try {
+        const validClasse = assertValidClasse(request.classe);
         const cleanNom = request.nom.trim().toUpperCase();
         const cleanPrenom = request.prenom.trim().toUpperCase();
         const codeEleve =
           request.codeEleve?.trim().toUpperCase() ||
-          generateStudentCode(cleanPrenom, request.classe, existingCodes);
+          generateStudentCode(cleanPrenom, validClasse, existingCodes);
         // On réutilise l'ID de la demande comme studentId pour la bascule instantanée côté élève
         await setDoc(doc(db, 'students', request.id), {
           nom: cleanNom,
           prenom: cleanPrenom,
           nomArabe: request.nomArabe?.trim() || '',
           prenomArabe: request.prenomArabe?.trim() || '',
-          classe: request.classe,
+          classe: validClasse,
           groupe: request.groupe,
           codeEcole: request.codeEcole,
           codeEleve,
@@ -602,10 +631,11 @@ export function useRobotixData() {
       codeEcole: string
     ): Promise<string> => {
       try {
+        const validClasse = assertValidClasse(classe);
         const ref = await addDoc(collection(db, 'lessons'), {
           codeEcole: codeEcole.trim().toUpperCase(),
-          classe,
-          niveau: classe,
+          classe: validClasse,
+          niveau: validClasse,
           groupe: normalizeTargetGroup(groupe),
           titre: titre.trim(),
           contenu: '',
@@ -636,8 +666,15 @@ export function useRobotixData() {
           cleanPatch[k] = v;
         }
       }
-      if (patch.classe && !patch.niveau) cleanPatch.niveau = patch.classe;
-      if (patch.niveau && !patch.classe) cleanPatch.classe = patch.niveau;
+      if (patch.classe !== undefined) {
+        const validClasse = assertValidClasse(patch.classe);
+        cleanPatch.classe = validClasse;
+        cleanPatch.niveau = validClasse;
+      } else if (patch.niveau !== undefined) {
+        const validClasse = assertValidClasse(patch.niveau);
+        cleanPatch.classe = validClasse;
+        cleanPatch.niveau = validClasse;
+      }
       if (patch.resume !== undefined && patch.contenu === undefined) {
         cleanPatch.contenu = patch.resume;
       }
@@ -682,10 +719,11 @@ export function useRobotixData() {
     ) => {
       const docId = `${lessonId}_${type}`;
       try {
+        const validClasse = assertValidClasse(meta.classe);
         await setDoc(doc(db, 'exercises', docId), {
           lessonId,
           codeEcole: meta.codeEcole.trim().toUpperCase(),
-          classe: meta.classe,
+          classe: validClasse,
           groupe: normalizeTargetGroup(meta.groupe),
           titre: meta.titre.trim(),
           contenu:
@@ -885,10 +923,11 @@ export function useRobotixData() {
       nomProf?: string;
     }) => {
       try {
+        const validClasse = assertValidClasse(payload.classe);
         await addDoc(collection(db, 'exercices_scratch'), {
           titre: payload.titre.trim(),
           consigne: payload.consigne.trim(),
-          classe: payload.classe,
+          classe: validClasse,
           groupe: normalizeTargetGroup(payload.groupe),
           codeEcole: payload.codeEcole.trim().toUpperCase(),
           lienExempleScratch: '',

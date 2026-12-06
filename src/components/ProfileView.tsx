@@ -8,7 +8,11 @@ import {
   getRobotixLevel,
 } from '../utils/robotixLogic';
 import { useLanguage } from '../context/LanguageContext';
-import { getTranslatedLessonTitle, translateRobotixLevelName } from '../utils/i18n';
+import {
+  formatLevelForLang,
+  getTranslatedLessonTitle,
+  translateRobotixLevelName,
+} from '../utils/i18n';
 
 interface ProfileViewProps {
   student: Student | null;
@@ -142,7 +146,7 @@ export function ProfileView({
           <div>
             <h2 className="font-display text-lg font-extrabold text-orange-950 flex items-center gap-2">
               <span aria-hidden="true">🐱</span>
-              <span>Studio Scratch · Mes Projets ({student.classe})</span>
+              <span>Studio Scratch · Mes Projets ({formatLevelForLang(student.classe, lang)})</span>
             </h2>
             <p className="text-xs sm:text-sm text-orange-900/80 mt-1">
               {scratchCount > 0
@@ -169,7 +173,7 @@ export function ProfileView({
             </div>
             <div>
               <p className="text-xs font-semibold text-blue-600 mb-1">
-                {student.classe} · {student.groupe}
+                {formatLevelForLang(student.classe, lang)} · {student.groupe}
               </p>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
                 {student.prenom} {student.nom}

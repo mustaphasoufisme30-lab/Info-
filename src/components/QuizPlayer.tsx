@@ -169,7 +169,7 @@ export function QuizPlayer({
                 type="button"
                 onClick={() =>
                   downloadEvaluationPdf({
-                    schoolName: school?.nomEcole ?? 'École Primaire ROBOTIX',
+                    schoolName: school?.nomEcole ?? 'Collège ROBOTIX',
                     student,
                     lessonTitle: lesson.titre,
                     niveau: lesson.niveau,
@@ -250,7 +250,7 @@ export function QuizPlayer({
               type="button"
               onClick={() =>
                 downloadExercisePdf({
-                  schoolName: school?.nomEcole ?? 'École Primaire ROBOTIX',
+                  schoolName: school?.nomEcole ?? 'Collège ROBOTIX',
                   lessonTitle: lesson.titre,
                   niveau: lesson.niveau,
                   questions,
@@ -424,7 +424,7 @@ export function QuizPlayer({
                 type="button"
                 onClick={() =>
                   downloadEvaluationPdf({
-                    schoolName: school?.nomEcole ?? 'École Primaire ROBOTIX',
+                    schoolName: school?.nomEcole ?? 'Collège ROBOTIX',
                     student,
                     lessonTitle: lesson.titre,
                     niveau: lesson.niveau,

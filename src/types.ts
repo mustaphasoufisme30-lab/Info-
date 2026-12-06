@@ -1,4 +1,4 @@
-export type NiveauClasse = 'CP' | 'CE1' | 'CE2' | 'CM1' | 'CM2' | '6ème';
+export type NiveauClasse = '1APIC' | '2APIC' | '3APIC';
 export type GroupeClasse = 'Groupe A' | 'Groupe B';
 export type TargetGroupe = 'A' | 'B' | 'Tous';
 export type AvatarKey = 'fille' | 'garcon';

@@ -10,7 +10,7 @@ import type {
   School,
   Student,
 } from '../types';
-import { verifyParentChildLink } from '../utils/robotixLogic';
+import { isValidNiveauClasse, verifyParentChildLink } from '../utils/robotixLogic';
 
 interface ParentAuthModalProps {
   schools: School[];
@@ -62,7 +62,7 @@ export function ParentAuthModal({
           id: d.id,
           nom: String(data.nom ?? ''),
           prenom: String(data.prenom ?? ''),
-          classe: (data.classe as NiveauClasse) ?? 'CP',
+          classe: isValidNiveauClasse(data.classe) ? data.classe : '1APIC',
           groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
           codeEcole: String(data.codeEcole ?? ''),
           codeEleve:
@@ -287,7 +287,7 @@ export function ParentAuthModal({
                 setCodeEleve(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Ex : YOUSSEF-6EME-4821"
+              placeholder="Ex : YOUSSEF-2APIC-4821"
               className="w-full px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50/50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none font-mono uppercase tracking-wider font-bold text-slate-900"
             />
           </div>

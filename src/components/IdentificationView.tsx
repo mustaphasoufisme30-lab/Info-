@@ -16,11 +16,12 @@ import {
   GROUPES,
   findStudentByNomPrenom,
   getAvatarEmoji,
+  isValidNiveauClasse,
   sanitizeFrenchNameInput,
   verifySchoolCode,
 } from '../utils/robotixLogic';
 import { useLanguage } from '../context/LanguageContext';
-import { LANGUAGE_OPTIONS, formatTargetGroupForLang } from '../utils/i18n';
+import { LANGUAGE_OPTIONS, formatLevelForLang, formatTargetGroupForLang } from '../utils/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface IdentificationViewProps {
@@ -63,7 +64,7 @@ export function IdentificationView({
   const [prenomFr, setPrenomFr] = useState('');
   const [nomArabe, setNomArabe] = useState('');
   const [prenomArabe, setPrenomArabe] = useState('');
-  const [classe, setClasse] = useState<NiveauClasse>('CE2');
+  const [classe, setClasse] = useState<'' | NiveauClasse>('');
   const [groupe, setGroupe] = useState<GroupeClasse>('Groupe A');
   const [avatar, setAvatar] = useState<AvatarKey>('fille');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -103,7 +104,7 @@ export function IdentificationView({
           id: d.id,
           nom: String(data.nom ?? ''),
           prenom: String(data.prenom ?? ''),
-          classe: (data.classe as NiveauClasse) ?? 'CP',
+          classe: isValidNiveauClasse(data.classe) ? data.classe : '1APIC',
           groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
           avatar: (data.avatar === 'fille' ? 'fille' : 'garcon') as AvatarKey,
           points: Number(data.points ?? 0),
@@ -133,6 +134,11 @@ export function IdentificationView({
 
     if (!cleanNomFr || !cleanPrenomFr) {
       setErrorMsg(t.idFrenchNameRequiredError);
+      return;
+    }
+
+    if (!isValidNiveauClasse(classe)) {
+      setErrorMsg(t.idClassRequiredError);
       return;
     }
 
@@ -278,7 +284,7 @@ export function IdentificationView({
                   <strong className="text-slate-900">
                     {pendingRequest.prenom} {pendingRequest.nom}
                   </strong>{' '}
-                  ({pendingRequest.classe} · {pendingRequest.groupe})
+                  ({formatLevelForLang(pendingRequest.classe, lang)} · {pendingRequest.groupe})
                 </p>
 
                 <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 mb-6 flex items-center justify-center gap-3 text-sm text-slate-600">
@@ -512,13 +518,18 @@ export function IdentificationView({
                       </label>
                       <select
                         id="id-classe"
+                        required
                         value={classe}
-                        onChange={(e) => setClasse(e.target.value as NiveauClasse)}
+                        onChange={(e) => {
+                          setClasse(e.target.value as '' | NiveauClasse);
+                          if (errorMsg) setErrorMsg(null);
+                        }}
                         className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-slate-900 font-medium"
                       >
+                        <option value="">{t.idClassPlaceholder}</option>
                         {CLASSES.map((c) => (
                           <option key={c} value={c}>
-                            {c}
+                            {formatLevelForLang(c, lang)}
                           </option>
                         ))}
                       </select>

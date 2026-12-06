@@ -18,6 +18,7 @@ import {
 } from '../utils/robotixLogic';
 import { triggerSb3Download } from '../utils/mediaAndPdf';
 import { useLanguage } from '../context/LanguageContext';
+import { formatLevelForLang } from '../utils/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface ParentDashboardViewProps {
@@ -41,7 +42,7 @@ export function ParentDashboardView({
   ateliers,
   onLogout,
 }: ParentDashboardViewProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const scoped = getParentScopedChildData({
     eleveId: parent.eleveId,
     students,
@@ -136,7 +137,7 @@ export function ParentDashboardView({
                   {child.prenom} {child.nom}
                 </h1>
                 <p className="text-sm font-semibold text-slate-600 mt-1">
-                  {child.classe} · {child.groupe} · {levelInfo.emoji} {levelInfo.nom}
+                  {formatLevelForLang(child.classe, lang)} · {child.groupe} · {levelInfo.emoji} {levelInfo.nom}
                 </p>
               </div>
             </div>
