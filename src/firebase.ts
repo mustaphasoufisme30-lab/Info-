@@ -1,16 +1,20 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 
-// Configuration Firebase ROBOTIX (Firestore Database uniquement - sans Firebase Storage)
+// Configuration Firebase via Secrets - AUCUNE clé en dur
 export const firebaseConfig = {
-  apiKey: "AIzaSyB1V9Fi2XFaMdS7JnLjF8ieR1PUydHJcGQ",
-  authDomain: "robotix-68abe.firebaseapp.com",
-  projectId: "robotix-68abe",
-  storageBucket: "robotix-68abe.firebasestorage.app",
-  messagingSenderId: "33256517444",
-  appId: "1:33256517444:web:ca2865be12bece0c77b111",
-  measurementId: "G-9J9SQ8CDT2"
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
+
+if (!firebaseConfig.apiKey) {
+  console.error("Clé Firebase manquante : VITE_FIREBASE_API_KEY - Vérifie tes Secrets");
+}
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
@@ -57,7 +61,7 @@ export async function testFirestoreConnection(): Promise<{ ok: boolean; message?
     if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
       return {
         ok: false,
-        message: 'Permissions Firestore refusées. Vérifie les règles Firestore de robotix-68abe dans la console Firebase.',
+        message: `Permissions Firestore refusées. Vérifie les règles Firestore du projet ${firebaseConfig.projectId} dans la console Firebase.`,
       };
     }
     return { ok: true };
