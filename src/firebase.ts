@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
+import { getAuth, type Auth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
@@ -35,6 +35,15 @@ export const app = initializeApp(firebaseConfig);
 export const auth: Auth | null = firebaseConfig.apiKey ? getAuth(app) : null;
 export const db = getFirestore(app);
 export const storage = getStorage(app);
+
+// --- GOOGLE - Ajouté pour sécuriser comme ROBOTIX ---
+export const googleProvider = new GoogleAuthProvider();
+
+export async function signInProfWithGoogle() {
+  if (!auth) throw new Error("Auth non initialisé");
+  const result = await signInWithPopup(auth, googleProvider);
+  return result.user;
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -149,4 +158,4 @@ export function saveParentId(parentId: string): void {
 
 export function clearParentSession(): void {
   clearCookie(PARENT_COOKIE);
-}
+  }
