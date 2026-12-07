@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, type Auth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
+import { getAuth, signInAnonymously } from "firebase/auth";
 
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
 
@@ -35,6 +36,7 @@ export const app = initializeApp(firebaseConfig);
 export const auth: Auth | null = firebaseConfig.apiKey ? getAuth(app) : null;
 export const db = getFirestore(app);
 export const storage = getStorage(app);
+export const auth = getAuth(app);
 
 // --- GOOGLE - Ajouté pour sécuriser comme ROBOTIX ---
 export const googleProvider = new GoogleAuthProvider();
