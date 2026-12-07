@@ -35,11 +35,18 @@ export default function App() {
     getPendingRequestId()
   );
   const [wasRefused, setWasRefused] = useState(false);
-
-  const [isProfMode, setIsProfMode] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('autostart') === '1';
-  });
+  
+ const [isProfMode, setIsProfMode] = useState(() => {
+  return localStorage.getItem('prof_unlocked') === 'true';
+});
+ 
+  
+  
+  
+ / const [isProfMode, setIsProfMode] = useState<boolean>(() => {
+  / / if (typeof window === 'undefined') return false;
+  / / return new URLSearchParams(window.location.search).get('autostart') === '1';
+//  });
   const [showPinModal, setShowPinModal] = useState(false);
   const [showParentModal, setShowParentModal] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('accueil');
