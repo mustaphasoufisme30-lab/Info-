@@ -37,14 +37,25 @@ export const auth: Auth | null = firebaseConfig.apiKey ? getAuth(app) : null;
 export const db = getFirestore(app);
 export const storage = getStorage(app);
 export const auth = getAuth(app);
+//connexion avec Google 
+  import { GoogleAuthProvider, signInWithPopup, signInWithRedirect } from "firebase/auth";
+import { auth } from "./firebase"; // votre instance auth existante
 
-// --- GOOGLE - Ajouté pour sécuriser comme ROBOTIX ---
-export const googleProvider = new GoogleAuthProvider();
+const googleProvider = new GoogleAuthProvider();
 
-export async function signInProfWithGoogle() {
-  if (!auth) throw new Error("Auth non initialisé");
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+export async function connecterAvecGoogle() {
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return { ok: true, user: result.user };
+  } catch (err) {
+    // Repli utile si une fenêtre pop-up est bloquée (ex. aperçu Studio ou mobile)
+    if (err?.code === "auth/popup-blocked" || err?.code === "auth/cancelled-popup-request") {
+      await signInWithRedirect(auth, googleProvider);
+      return { ok: true, redirecting: true };
+    }
+    console.error("Erreur connexion Google :", err);
+    return { ok: false, message: "Connexion Google annulée ou impossible." };
+  }
 }
 
 export enum OperationType {
