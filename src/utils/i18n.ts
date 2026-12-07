@@ -232,6 +232,25 @@ export interface UiTranslations {
   profNoStudentFound: string;
   profValidatedCount: (count: number) => string;
   profFoundCount: (count: number) => string;
+
+  // Student Exercise File Upload (Word, Image, PDF)
+  exSubmitSectionTitle: string;
+  exSubmitSectionSub: string;
+  exSubmitBtn: string;
+  exSendingBtn: string;
+  exFileNatureLabel: string;
+  exNatureWord: string;
+  exNatureImage: string;
+  exNaturePdf: string;
+  exChooseFileBtn: string;
+  exNoFileChosen: string;
+  exOptionalNoteLabel: string;
+  exOptionalNotePlaceholder: string;
+  exSentListTitle: string;
+  exProfReceivedTitle: string;
+  exDownloadFileBtn: string;
+  exEmptyStudentWarning: string;
+  exSuccessMsg: string;
 }
 
 export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
@@ -422,6 +441,24 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     profNoStudentFound: 'لا يوجد أي تلميذ',
     profValidatedCount: (n) => `${n} تلميذ مقبول`,
     profFoundCount: (n) => `${n} تلميذ موجود`,
+
+    exSubmitSectionTitle: '📤 إرسال التمرين',
+    exSubmitSectionSub: 'اختر نوع الملف (Word أو صورة أو PDF) ثم أرسل عملك إلى أستاذك.',
+    exSubmitBtn: 'إرسال تمرينك',
+    exSendingBtn: 'جاري الإرسال…',
+    exFileNatureLabel: 'نوع الملف',
+    exNatureWord: 'Word',
+    exNatureImage: 'صورة (Image)',
+    exNaturePdf: 'PDF',
+    exChooseFileBtn: 'اختر ملفاً',
+    exNoFileChosen: 'لم يتم اختيار أي ملف بعد',
+    exOptionalNoteLabel: 'ملاحظة للأستاذ (اختياري)',
+    exOptionalNotePlaceholder: 'مثال: إليك حلي للتمرين…',
+    exSentListTitle: 'ملفاتي المرسلة لهذا الدرس',
+    exProfReceivedTitle: '📥 التمارين المستلمة من التلاميذ',
+    exDownloadFileBtn: 'تحميل',
+    exEmptyStudentWarning: 'سجل الدخول بحسابك كتلميذ لإرسال تمرينك.',
+    exSuccessMsg: '✅ تم إرسال تمرينك بنجاح إلى أستاذك!',
   },
 
   fr: {
@@ -613,6 +650,24 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     profNoStudentFound: 'Aucun élève trouvé',
     profValidatedCount: (n) => `${n} ${n > 1 ? 'élèves validés' : 'élève validé'}`,
     profFoundCount: (n) => `${n} ${n > 1 ? 'élèves trouvés' : 'élève trouvé'}`,
+
+    exSubmitSectionTitle: '📤 Envoyer votre exercice',
+    exSubmitSectionSub: 'Choisis la nature du fichier (Word, Image ou PDF), sélectionne ton document et envoie-le à ton professeur.',
+    exSubmitBtn: 'Envoyer votre exercice',
+    exSendingBtn: 'Envoi en cours…',
+    exFileNatureLabel: 'Nature de fichier',
+    exNatureWord: 'Word',
+    exNatureImage: 'Image',
+    exNaturePdf: 'PDF',
+    exChooseFileBtn: 'Choisir un fichier',
+    exNoFileChosen: 'Aucun fichier sélectionné',
+    exOptionalNoteLabel: 'Remarque pour le professeur (facultatif)',
+    exOptionalNotePlaceholder: 'Ex : Voici mon travail pour cet exercice…',
+    exSentListTitle: 'Mes exercices envoyés pour cette leçon',
+    exProfReceivedTitle: '📥 Exercices reçus des élèves',
+    exDownloadFileBtn: 'Télécharger',
+    exEmptyStudentWarning: 'Connecte-toi avec ton compte élève validé pour envoyer votre exercice.',
+    exSuccessMsg: '✅ Exercice envoyé avec succès à ton professeur !',
   },
 
   en: {
@@ -804,6 +859,24 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     profNoStudentFound: 'No student found',
     profValidatedCount: (n) => `${n} ${n === 1 ? 'validated student' : 'validated students'}`,
     profFoundCount: (n) => `${n} ${n === 1 ? 'student found' : 'students found'}`,
+
+    exSubmitSectionTitle: '📤 Send your exercise',
+    exSubmitSectionSub: 'Choose the file type (Word, Image, or PDF), pick your file, and send it to your teacher.',
+    exSubmitBtn: 'Send your exercise',
+    exSendingBtn: 'Sending…',
+    exFileNatureLabel: 'File type',
+    exNatureWord: 'Word',
+    exNatureImage: 'Image',
+    exNaturePdf: 'PDF',
+    exChooseFileBtn: 'Choose a file',
+    exNoFileChosen: 'No file selected',
+    exOptionalNoteLabel: 'Note for your teacher (optional)',
+    exOptionalNotePlaceholder: 'Example: Here is my work for this exercise…',
+    exSentListTitle: 'My submitted files for this lesson',
+    exProfReceivedTitle: '📥 Exercises received from students',
+    exDownloadFileBtn: 'Download',
+    exEmptyStudentWarning: 'Sign in with your approved student account to send your exercise.',
+    exSuccessMsg: '✅ Your exercise was sent to your teacher!',
   },
 };
 

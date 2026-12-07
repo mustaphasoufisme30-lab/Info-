@@ -32,6 +32,7 @@ import type {
   ScratchFeedbackStatus,
   ScratchProject,
   Student,
+  StudentExerciseSubmission,
   StudentRequest,
   TargetGroupe,
 } from '../types';
@@ -41,6 +42,7 @@ import {
   GROUPES,
   buildParentShareMessage,
   computeDashboardStats,
+  filterExerciseSubmissionsForProf,
   filterResultsForProf,
   filterValidatedStudentsForProf,
   formatProfStudentNames,
@@ -48,6 +50,7 @@ import {
   getAvatarEmoji,
   getRobotixLevel,
 } from '../utils/robotixLogic';
+import { triggerExerciseSubmissionDownload } from '../utils/mediaAndPdf';
 import { ProfScratchSection } from './ProfScratchSection';
 import { useLanguage } from '../context/LanguageContext';
 import { formatLevelForLang, formatTargetGroupForLang } from '../utils/i18n';
@@ -87,6 +90,7 @@ interface ProfDashboardViewProps {
   ateliers: Atelier[];
   scratchExercises: ScratchExercise[];
   scratchProjects: ScratchProject[];
+  exerciseSubmissions: StudentExerciseSubmission[];
   onSaveSchool: (nomEcole: string, codeEcole: string, existingId?: string) => Promise<void>;
   onAcceptRequest: (req: StudentRequest) => Promise<void>;
   onRefuseRequest: (reqId: string) => Promise<void>;
@@ -115,6 +119,7 @@ interface ProfDashboardViewProps {
     }
   ) => Promise<void>;
   onDeleteScratchProject: (projectId: string) => Promise<void>;
+  onDeleteExerciseSubmission: (submissionId: string) => Promise<void>;
   onPreviewScratchAsStudent?: (classe: NiveauClasse) => void;
   profEmail: string | null;
   onLogoutProf: () => Promise<void> | void;
@@ -132,6 +137,7 @@ export function ProfDashboardView({
   ateliers,
   scratchExercises,
   scratchProjects,
+  exerciseSubmissions,
   onSaveSchool,
   onAcceptRequest,
   onRefuseRequest,
@@ -144,6 +150,7 @@ export function ProfDashboardView({
   onDeleteScratchExercise,
   onReviewScratchProject,
   onDeleteScratchProject,
+  onDeleteExerciseSubmission,
   onPreviewScratchAsStudent,
   profEmail,
   onLogoutProf,
@@ -240,6 +247,13 @@ export function ProfDashboardView({
             10
         ) / 10
       : 0;
+
+  const filteredExerciseSubmissions = filterExerciseSubmissionsForProf(
+    exerciseSubmissions,
+    currentSchool?.codeEcole,
+    filterClasse,
+    filterGroupe
+  );
 
   const handleSaveSchool = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -875,6 +889,87 @@ export function ProfDashboardView({
               </table>
             </div>
           )}
+
+          {/* Exercices Word, Image et PDF envoyés par les élèves */}
+          <div className="pt-6 border-t border-slate-200 space-y-4">
+            <div>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">
+                📥 Exercices envoyés par les élèves (Word, Image, PDF) ({filteredExerciseSubmissions.length})
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Fichiers déposés par les élèves depuis l&apos;onglet Exercices de chaque leçon.
+              </p>
+            </div>
+
+            {filteredExerciseSubmissions.length === 0 ? (
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center text-sm text-slate-500">
+                Aucun fichier d&apos;exercice reçu pour ce filtre.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredExerciseSubmissions.map((sub) => (
+                  <div
+                    key={sub.id}
+                    className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase border ${
+                            sub.natureFichier === 'word'
+                              ? 'bg-blue-50 text-blue-700 border-blue-200'
+                              : sub.natureFichier === 'image'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}
+                        >
+                          {sub.natureFichier}
+                        </span>
+                        <span className="font-bold text-slate-900 text-sm">
+                          {sub.elevePrenom} {sub.eleveNom}
+                        </span>
+                        <span className="text-xs text-slate-600">
+                          ({formatLevelForLang(sub.classe, lang)} · {sub.groupe})
+                        </span>
+                        <span className="text-xs font-semibold text-indigo-700">
+                          · {sub.lessonTitre}
+                        </span>
+                      </div>
+                      <p className="text-xs font-mono text-slate-600 break-all">
+                        {sub.fichier_nom} · {sub.fichier_taille_ko} Ko · {formatShortDate(sub.dateEnvoi)}
+                      </p>
+                      {sub.commentaireEleve && (
+                        <p className="text-xs text-slate-700">💬 {sub.commentaireEleve}</p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          triggerExerciseSubmissionDownload(sub.fichier_data, sub.fichier_nom)
+                        }
+                        className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                      >
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t.exDownloadFileBtn}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runProfAction(() => onDeleteExerciseSubmission(sub.id))
+                        }
+                        className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t.lessonsDeleteBtn}</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </section>
       )}
 

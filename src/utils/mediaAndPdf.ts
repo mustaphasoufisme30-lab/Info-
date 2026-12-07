@@ -1,6 +1,11 @@
 import { jsPDF } from 'jspdf';
-import type { ExerciseQuestion, NiveauClasse, Student } from '../types';
-import { isAnswerCorrect, validateProjectFileSize, validateSb3File } from './robotixLogic';
+import type { ExerciseFileNature, ExerciseQuestion, NiveauClasse, Student } from '../types';
+import {
+  isAnswerCorrect,
+  validateExerciseSubmissionFile,
+  validateProjectFileSize,
+  validateSb3File,
+} from './robotixLogic';
 import { TRANSLATIONS, type AppLang } from './i18n';
 
 /**
@@ -173,6 +178,85 @@ export function triggerSb3Download(fichierDataUrl: string, fichierNom: string): 
   const a = document.createElement('a');
   a.href = fichierDataUrl;
   a.download = safeFileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+/**
+ * Lit et prépare un fichier d'exercice élève (Word, Image compressée, ou PDF <= 650 Ko) pour Firestore.
+ */
+export async function readExerciseSubmissionFileAsDataUrl(
+  file: File,
+  nature: ExerciseFileNature
+): Promise<{ dataUrl: string; fileName: string; sizeKb: number; nature: ExerciseFileNature }> {
+  const check = validateExerciseSubmissionFile(file.name, file.type, file.size, nature);
+  if (!check.ok) {
+    throw new Error(check.error);
+  }
+
+  if (nature === 'image') {
+    const compressed = await compressImageToBase64(file, 1000, 0.75);
+    return {
+      dataUrl: compressed.dataUrl,
+      fileName: check.fileName,
+      sizeKb: compressed.sizeKb,
+      nature: 'image',
+    };
+  }
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Impossible de lire le fichier sélectionné.'));
+    reader.onload = () => {
+      resolve({
+        dataUrl: String(reader.result),
+        fileName: check.fileName,
+        sizeKb: check.sizeKb,
+        nature,
+      });
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Déclenche le téléchargement propre d'un fichier d'exercice (Word, Image, PDF) envoyé par un élève.
+ */
+export function triggerExerciseSubmissionDownload(
+  fichierDataUrl: string,
+  fichierNom: string
+): void {
+  if (typeof document === 'undefined' || !fichierDataUrl) return;
+  const safeName = (fichierNom || 'exercice-eleve').trim();
+  try {
+    const commaIdx = fichierDataUrl.indexOf(',');
+    if (fichierDataUrl.startsWith('data:') && commaIdx !== -1) {
+      const header = fichierDataUrl.slice(5, commaIdx);
+      const mimeType = header.split(';')[0] || 'application/octet-stream';
+      const base64 = fichierDataUrl.slice(commaIdx + 1);
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: mimeType });
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = safeName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
+      return;
+    }
+  } catch {
+    // fallback below
+  }
+  const a = document.createElement('a');
+  a.href = fichierDataUrl;
+  a.download = safeName;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

@@ -352,6 +352,7 @@ export default function App() {
             lessons={data.lessons}
             exercises={data.exercises}
             results={data.results}
+            exerciseSubmissions={data.exerciseSubmissions}
             student={activeStudent}
             school={primarySchool}
             isProfMode={isProfMode}
@@ -363,6 +364,8 @@ export default function App() {
             onSaveExercise={data.saveExerciseDoc}
             onDeleteExercise={data.deleteExerciseDoc}
             onRecordResult={data.recordQuizResult}
+            onSubmitExerciseFile={data.submitStudentExerciseFile}
+            onDeleteExerciseSubmission={data.deleteExerciseSubmission}
           />
         )}
 
@@ -420,6 +423,7 @@ export default function App() {
             ateliers={data.ateliers}
             scratchExercises={data.scratchExercises}
             scratchProjects={data.scratchProjects}
+            exerciseSubmissions={data.exerciseSubmissions}
             onSaveSchool={data.saveSchool}
             onAcceptRequest={(req) => data.acceptStudentRequest(req, existingStudentCodes)}
             onRefuseRequest={data.refuseStudentRequest}
@@ -438,6 +442,7 @@ export default function App() {
             onDeleteScratchExercise={data.deleteScratchExercise}
             onReviewScratchProject={data.reviewScratchProject}
             onDeleteScratchProject={data.deleteScratchProject}
+            onDeleteExerciseSubmission={data.deleteExerciseSubmission}
             onPreviewScratchAsStudent={(classe) => {
               setScratchPreviewClasse(classe);
               setActiveTab('scratch');

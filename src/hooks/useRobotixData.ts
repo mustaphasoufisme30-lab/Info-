@@ -19,6 +19,7 @@ import type {
   Atelier,
   AvatarKey,
   Exercise,
+  ExerciseFileNature,
   ExerciseQuestion,
   GroupeClasse,
   Lesson,
@@ -32,6 +33,7 @@ import type {
   ScratchFeedbackStatus,
   ScratchProject,
   Student,
+  StudentExerciseSubmission,
   StudentRequest,
   TargetGroupe,
 } from '../types';
@@ -66,6 +68,7 @@ export interface RobotixDataState {
   ateliers: Atelier[];
   scratchExercises: ScratchExercise[];
   scratchProjects: ScratchProject[];
+  exerciseSubmissions: StudentExerciseSubmission[];
   loading: boolean;
   firestoreWarning: string | null;
   firestoreError: string | null;
@@ -82,6 +85,7 @@ export function useRobotixData() {
   const [ateliers, setAteliers] = useState<Atelier[]>([]);
   const [scratchExercises, setScratchExercises] = useState<ScratchExercise[]>([]);
   const [scratchProjects, setScratchProjects] = useState<ScratchProject[]>([]);
+  const [exerciseSubmissions, setExerciseSubmissions] = useState<StudentExerciseSubmission[]>([]);
   const [loadedFlags, setLoadedFlags] = useState({
     schools: false,
     students: false,
@@ -423,6 +427,39 @@ export function useRobotixData() {
       handleSnapError('projets_scratch')
     );
 
+    const unsubExerciseSubmissions = onSnapshot(
+      collection(db, 'exercise_submissions'),
+      (snap) => {
+        const list: StudentExerciseSubmission[] = snap.docs.map((d) => {
+          const data = d.data();
+          const rawNature = String(data.natureFichier ?? 'pdf');
+          const natureFichier: ExerciseFileNature =
+            rawNature === 'word' || rawNature === 'image' ? rawNature : 'pdf';
+          return {
+            id: d.id,
+            studentId: String(data.studentId ?? ''),
+            eleveNom: String(data.eleveNom ?? ''),
+            elevePrenom: String(data.elevePrenom ?? ''),
+            classe: toValidClasse(data.classe),
+            groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
+            codeEcole: String(data.codeEcole ?? ''),
+            lessonId: String(data.lessonId ?? ''),
+            lessonTitre: String(data.lessonTitre ?? ''),
+            natureFichier,
+            fichier_nom: String(data.fichier_nom ?? ''),
+            fichier_data: String(data.fichier_data ?? ''),
+            fichier_taille_ko: Number(data.fichier_taille_ko ?? 0),
+            commentaireEleve:
+              typeof data.commentaireEleve === 'string' ? data.commentaireEleve : '',
+            dateEnvoi: String(data.dateEnvoi ?? ''),
+          };
+        });
+        list.sort((a, b) => (b.dateEnvoi ?? '').localeCompare(a.dateEnvoi ?? ''));
+        setExerciseSubmissions(list);
+      },
+      handleSnapError('exercise_submissions')
+    );
+
     return () => {
       active = false;
       window.clearTimeout(loadingFallbackTimer);
@@ -436,6 +473,7 @@ export function useRobotixData() {
       unsubAteliers();
       unsubScratchExercises();
       unsubScratchProjects();
+      unsubExerciseSubmissions();
     };
   }, []);
 
@@ -1198,6 +1236,66 @@ export function useRobotixData() {
     [requireProfAuthForWrite, reportWriteError]
   );
 
+  const submitStudentExerciseFile = useCallback(
+    async (payload: {
+      student: Student;
+      codeEcole: string;
+      lessonId: string;
+      lessonTitre: string;
+      natureFichier: ExerciseFileNature;
+      fichier_nom: string;
+      fichier_data: string;
+      fichier_taille_ko: number;
+      commentaireEleve?: string;
+    }) => {
+      setFirestoreError(null);
+      try {
+        await addDoc(collection(db, 'exercise_submissions'), {
+          studentId: payload.student.id,
+          eleveNom: payload.student.nom,
+          elevePrenom: payload.student.prenom,
+          classe: payload.student.classe,
+          groupe: payload.student.groupe,
+          codeEcole: (payload.student.codeEcole || payload.codeEcole || '').trim().toUpperCase(),
+          lessonId: payload.lessonId,
+          lessonTitre: payload.lessonTitre.trim(),
+          natureFichier: payload.natureFichier,
+          fichier_nom: payload.fichier_nom.trim(),
+          fichier_data: payload.fichier_data,
+          fichier_taille_ko: payload.fichier_taille_ko,
+          commentaireEleve: payload.commentaireEleve?.trim() || '',
+          dateEnvoi: new Date().toISOString(),
+        });
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.CREATE,
+          'exercise_submissions',
+          'envoyer votre exercice'
+        );
+      }
+    },
+    [reportWriteError]
+  );
+
+  const deleteExerciseSubmission = useCallback(
+    async (submissionId: string) => {
+      requireProfAuthForWrite('supprimer un exercice envoyé');
+      setFirestoreError(null);
+      try {
+        await deleteDoc(doc(db, 'exercise_submissions', submissionId));
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `exercise_submissions/${submissionId}`,
+          'supprimer l’exercice envoyé'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
   const loading = !(loadedFlags.schools && loadedFlags.students && loadedFlags.requests);
 
   return {
@@ -1211,6 +1309,7 @@ export function useRobotixData() {
     ateliers,
     scratchExercises,
     scratchProjects,
+    exerciseSubmissions,
     loading,
     firestoreWarning,
     firestoreError,
@@ -1239,5 +1338,7 @@ export function useRobotixData() {
     saveScratchProject,
     reviewScratchProject,
     deleteScratchProject,
+    submitStudentExerciseFile,
+    deleteExerciseSubmission,
   };
 }

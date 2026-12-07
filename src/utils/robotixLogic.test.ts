@@ -42,6 +42,10 @@ import {
   formatFirebaseAuthError,
   formatFirestoreWriteError,
   shouldFallbackToRedirectAuth,
+  EXERCISE_FILE_NATURES,
+  filterExerciseSubmissionsForProf,
+  filterExerciseSubmissionsForStudent,
+  validateExerciseSubmissionFile,
   validateProjectFileSize,
   validateRechercheUrl,
   validateSb3File,
@@ -60,6 +64,7 @@ import type {
   ScratchExercise,
   ScratchProject,
   Student,
+  StudentExerciseSubmission,
 } from '../types';
 
 test('AVATARS exposes only Fille and Garçon options', () => {
@@ -1212,4 +1217,81 @@ test('formatProfStudentNames formats UPPERCASE French full name and optional Ara
   assert.equal(frenchOnly.frenchFullName, 'DRISS NAJI');
   assert.equal(frenchOnly.arabicFullName, '');
 });
+
+test('validateExerciseSubmissionFile and submission filters enforce Word, Image, and PDF rules strictly', () => {
+  assert.deepEqual([...EXERCISE_FILE_NATURES], ['word', 'image', 'pdf']);
+
+  const okWord = validateExerciseSubmissionFile(
+    'devoir.docx',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    120 * 1024,
+    'word'
+  );
+  assert.equal(okWord.ok, true);
+  if (okWord.ok) assert.equal(okWord.nature, 'word');
+
+  const wrongWord = validateExerciseSubmissionFile('devoir.pdf', 'application/pdf', 100 * 1024, 'word');
+  assert.equal(wrongWord.ok, false);
+
+  const okImage = validateExerciseSubmissionFile('photo.jpg', 'image/jpeg', 2400 * 1024, 'image');
+  assert.equal(okImage.ok, true);
+
+  const wrongImage = validateExerciseSubmissionFile('doc.docx', 'application/msword', 50 * 1024, 'image');
+  assert.equal(wrongImage.ok, false);
+
+  const okPdf = validateExerciseSubmissionFile('reponse.pdf', 'application/pdf', 300 * 1024, 'pdf');
+  assert.equal(okPdf.ok, true);
+
+  const hugePdf = validateExerciseSubmissionFile('reponse.pdf', 'application/pdf', 900 * 1024, 'pdf');
+  assert.equal(hugePdf.ok, false);
+
+  const submissions: StudentExerciseSubmission[] = [
+    {
+      id: 'sub-1',
+      studentId: 'st-1',
+      eleveNom: 'BENALI',
+      elevePrenom: 'AYA',
+      classe: '1APIC',
+      groupe: 'Groupe A',
+      codeEcole: 'ECOLE-1',
+      lessonId: 'l-1',
+      lessonTitre: 'Clavier',
+      natureFichier: 'word',
+      fichier_nom: 'exo1.docx',
+      fichier_data: 'data:application/octet-stream;base64,AAA=',
+      fichier_taille_ko: 45,
+      dateEnvoi: '2026-12-07T10:00:00Z',
+    },
+    {
+      id: 'sub-2',
+      studentId: 'st-2',
+      eleveNom: 'AMRANI',
+      elevePrenom: 'SAMI',
+      classe: '2APIC',
+      groupe: 'Groupe B',
+      codeEcole: 'ECOLE-1',
+      lessonId: 'l-1',
+      lessonTitre: 'Clavier',
+      natureFichier: 'pdf',
+      fichier_nom: 'exo2.pdf',
+      fichier_data: 'data:application/pdf;base64,AAA=',
+      fichier_taille_ko: 80,
+      dateEnvoi: '2026-12-07T11:00:00Z',
+    },
+  ];
+
+  assert.deepEqual(
+    filterExerciseSubmissionsForStudent(submissions, 'st-1', 'l-1').map((s) => s.id),
+    ['sub-1']
+  );
+  assert.deepEqual(
+    filterExerciseSubmissionsForProf(submissions, 'ecole-1', '1APIC', 'Tous', 'l-1').map((s) => s.id),
+    ['sub-1']
+  );
+  assert.deepEqual(
+    filterExerciseSubmissionsForProf(submissions, 'ecole-1', 'Toutes', 'Groupe B').map((s) => s.id),
+    ['sub-2']
+  );
+});
+
 

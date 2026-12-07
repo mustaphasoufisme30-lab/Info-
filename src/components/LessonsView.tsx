@@ -11,12 +11,14 @@ import {
 } from 'lucide-react';
 import type {
   Exercise,
+  ExerciseFileNature,
   ExerciseQuestion,
   Lesson,
   NiveauClasse,
   Result,
   School,
   Student,
+  StudentExerciseSubmission,
   TargetGroupe,
 } from '../types';
 import {
@@ -32,6 +34,7 @@ import { LessonRechercheTab } from './LessonRechercheTab';
 import { ProfRechercheForm } from './ProfRechercheForm';
 import { ExerciseProfBuilder } from './ExerciseProfBuilder';
 import { QuizPlayer } from './QuizPlayer';
+import { StudentExerciseUploadCard } from './StudentExerciseUploadCard';
 import { useLanguage } from '../context/LanguageContext';
 import {
   formatLevelForLang,
@@ -43,6 +46,7 @@ interface LessonsViewProps {
   lessons: Lesson[];
   exercises: Exercise[];
   results: Result[];
+  exerciseSubmissions: StudentExerciseSubmission[];
   student: Student | null;
   school: School | null;
   isProfMode: boolean;
@@ -83,6 +87,18 @@ interface LessonsViewProps {
     medalLabel?: string;
     answers?: Record<string, string>;
   }) => Promise<void>;
+  onSubmitExerciseFile: (payload: {
+    student: Student;
+    codeEcole: string;
+    lessonId: string;
+    lessonTitre: string;
+    natureFichier: ExerciseFileNature;
+    fichier_nom: string;
+    fichier_data: string;
+    fichier_taille_ko: number;
+    commentaireEleve?: string;
+  }) => Promise<void>;
+  onDeleteExerciseSubmission: (submissionId: string) => Promise<void>;
 }
 
 const LEVEL_EMOJIS: Record<NiveauClasse, string> = {
@@ -95,6 +111,7 @@ export function LessonsView({
   lessons,
   exercises,
   results,
+  exerciseSubmissions,
   student,
   school,
   isProfMode,
@@ -106,6 +123,8 @@ export function LessonsView({
   onSaveExercise,
   onDeleteExercise,
   onRecordResult,
+  onSubmitExerciseFile,
+  onDeleteExerciseSubmission,
 }: LessonsViewProps) {
   const { lang, t } = useLanguage();
   // Filtres Mode Prof uniquement ("Voir par Classe : Tous / 1APIC / 2APIC / 3APIC")
@@ -584,6 +603,15 @@ export function LessonsView({
               school={school}
               existingResult={existingExerciceResult}
               onRecordResult={onRecordResult}
+            />
+            <StudentExerciseUploadCard
+              lesson={activeLesson}
+              student={student}
+              school={school}
+              isProfMode={isProfMode}
+              submissions={exerciseSubmissions}
+              onSubmitExerciseFile={onSubmitExerciseFile}
+              onDeleteExerciseSubmission={onDeleteExerciseSubmission}
             />
           </div>
         )}

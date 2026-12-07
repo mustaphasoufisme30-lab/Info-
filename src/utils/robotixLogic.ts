@@ -2,6 +2,7 @@ import type {
   Atelier,
   AvatarKey,
   Exercise,
+  ExerciseFileNature,
   ExerciseQuestion,
   GroupeClasse,
   Lesson,
@@ -11,6 +12,7 @@ import type {
   ScratchExercise,
   ScratchProject,
   Student,
+  StudentExerciseSubmission,
   TargetGroupe,
 } from '../types';
 
@@ -1322,4 +1324,112 @@ export function filterValidatedStudentsForProf(
     return nameA.localeCompare(nameB, 'fr', { sensitivity: 'base' });
   });
 }
+
+export const EXERCISE_FILE_NATURES: readonly ExerciseFileNature[] = ['word', 'image', 'pdf'];
+export const MAX_EXERCISE_FILE_BYTES = 650 * 1024;
+export const MAX_EXERCISE_RAW_IMAGE_BYTES = 15 * 1024 * 1024;
+
+export function validateExerciseSubmissionFile(
+  fileName: string,
+  mimeType: string,
+  fileSizeBytes: number,
+  expectedNature: ExerciseFileNature
+): { ok: true; fileName: string; nature: ExerciseFileNature; sizeKb: number } | { ok: false; error: string } {
+  const cleanName = String(fileName ?? '').trim();
+  const lowerName = cleanName.toLowerCase();
+  const lowerMime = String(mimeType ?? '').toLowerCase();
+
+  if (!cleanName || !Number.isFinite(fileSizeBytes) || fileSizeBytes <= 0) {
+    return { ok: false, error: 'Choisis un fichier valide et non vide avant d’envoyer.' };
+  }
+
+  const sizeKb = Math.max(1, Math.round(fileSizeBytes / 1024));
+
+  if (expectedNature === 'word') {
+    const isWord =
+      /\.(doc|docx|odt|rtf)$/i.test(lowerName) ||
+      lowerMime.includes('msword') ||
+      lowerMime.includes('wordprocessingml') ||
+      lowerMime.includes('opendocument.text');
+    if (!isWord) {
+      return {
+        ok: false,
+        error: 'Nature choisie : Word. Sélectionne un fichier Word (.doc, .docx, .odt).',
+      };
+    }
+    if (fileSizeBytes > MAX_EXERCISE_FILE_BYTES) {
+      return {
+        ok: false,
+        error: `Ce document Word pèse ${sizeKb} Ko (limite : 650 Ko). Réduis sa taille avant l’envoi.`,
+      };
+    }
+    return { ok: true, fileName: cleanName, nature: 'word', sizeKb };
+  }
+
+  if (expectedNature === 'image') {
+    const isImage =
+      lowerMime.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(lowerName);
+    if (!isImage) {
+      return {
+        ok: false,
+        error: 'Nature choisie : Image. Sélectionne une image (JPG, PNG, WebP).',
+      };
+    }
+    if (fileSizeBytes > MAX_EXERCISE_RAW_IMAGE_BYTES) {
+      return {
+        ok: false,
+        error: `Cette image est trop volumineuse (${sizeKb} Ko). Choisis une image de moins de 15 Mo.`,
+      };
+    }
+    return { ok: true, fileName: cleanName, nature: 'image', sizeKb };
+  }
+
+  const isPdf = lowerName.endsWith('.pdf') || lowerMime === 'application/pdf';
+  if (!isPdf) {
+    return {
+      ok: false,
+      error: 'Nature choisie : PDF. Sélectionne un fichier au format .pdf.',
+    };
+  }
+  if (fileSizeBytes > MAX_EXERCISE_FILE_BYTES) {
+    return {
+      ok: false,
+      error: `Ce fichier PDF pèse ${sizeKb} Ko (limite : 650 Ko). Compresse-le avant l’envoi.`,
+    };
+  }
+  return { ok: true, fileName: cleanName, nature: 'pdf', sizeKb };
+}
+
+export function filterExerciseSubmissionsForStudent(
+  submissions: StudentExerciseSubmission[],
+  studentId: string | undefined,
+  lessonId: string
+): StudentExerciseSubmission[] {
+  if (!studentId) return [];
+  return submissions
+    .filter((s) => s.studentId === studentId && s.lessonId === lessonId)
+    .sort((a, b) => (b.dateEnvoi ?? '').localeCompare(a.dateEnvoi ?? ''));
+}
+
+export function filterExerciseSubmissionsForProf(
+  submissions: StudentExerciseSubmission[],
+  schoolCode: string | undefined,
+  filterClasse: 'Toutes' | NiveauClasse,
+  filterGroupe: 'Tous' | GroupeClasse,
+  lessonId?: string
+): StudentExerciseSubmission[] {
+  const normSchool = normaliserCodeEcole(schoolCode);
+  return submissions
+    .filter((s) => {
+      if (lessonId && s.lessonId !== lessonId) return false;
+      if (normSchool && s.codeEcole && normaliserCodeEcole(s.codeEcole) !== normSchool) {
+        return false;
+      }
+      if (filterClasse !== 'Toutes' && s.classe !== filterClasse) return false;
+      if (filterGroupe !== 'Tous' && s.groupe !== filterGroupe) return false;
+      return true;
+    })
+    .sort((a, b) => (b.dateEnvoi ?? '').localeCompare(a.dateEnvoi ?? ''));
+}
+
 

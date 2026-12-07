@@ -103,6 +103,26 @@ export interface Exercise {
   updatedAt?: string;
 }
 
+export type ExerciseFileNature = 'word' | 'image' | 'pdf';
+
+export interface StudentExerciseSubmission {
+  id: string;
+  studentId: string;
+  eleveNom: string;
+  elevePrenom: string;
+  classe: NiveauClasse;
+  groupe: GroupeClasse;
+  codeEcole: string;
+  lessonId: string;
+  lessonTitre: string;
+  natureFichier: ExerciseFileNature;
+  fichier_nom: string;
+  fichier_data: string;
+  fichier_taille_ko: number;
+  commentaireEleve?: string;
+  dateEnvoi: string;
+}
+
 export interface Result {
   id: string;
   studentId: string;
