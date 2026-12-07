@@ -769,6 +769,10 @@ export function useRobotixData() {
       setFirestoreError(null);
       try {
         await deleteDoc(doc(db, 'lessons', lessonId));
+        await Promise.all([
+          deleteDoc(doc(db, 'exercises', `${lessonId}_exercice`)).catch(() => {}),
+          deleteDoc(doc(db, 'exercises', `${lessonId}_evaluation`)).catch(() => {}),
+        ]);
       } catch (error) {
         reportWriteError(
           error,
@@ -776,6 +780,22 @@ export function useRobotixData() {
           `lessons/${lessonId}`,
           'supprimer la leçon'
         );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
+  const deleteExerciseDoc = useCallback(
+    async (lessonId: string, type: 'exercice' | 'evaluation') => {
+      const actionLabel =
+        type === 'evaluation' ? 'supprimer l’évaluation' : 'supprimer l’exercice';
+      requireProfAuthForWrite(actionLabel);
+      setFirestoreError(null);
+      const docId = `${lessonId}_${type}`;
+      try {
+        await deleteDoc(doc(db, 'exercises', docId));
+      } catch (error) {
+        reportWriteError(error, OperationType.DELETE, `exercises/${docId}`, actionLabel);
       }
     },
     [requireProfAuthForWrite, reportWriteError]
@@ -1207,6 +1227,7 @@ export function useRobotixData() {
     updateLesson,
     deleteLesson,
     saveExerciseDoc,
+    deleteExerciseDoc,
     recordQuizResult,
     createAtelier,
     publishAtelier,

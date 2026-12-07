@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { ArrowRight, BookOpen, Wrench, Trophy, Heart, Star, FileText } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Wrench,
+  Trophy,
+  Heart,
+  Star,
+  FileText,
+  FileSpreadsheet,
+  ExternalLink,
+} from 'lucide-react';
 import type { ActiveTab, Atelier, Lesson, School, Student } from '../types';
 import {
   filterLessonsForStudent,
@@ -177,6 +187,64 @@ export function HomeView({
           </button>
         </section>
       )}
+
+      {/* Outils en ligne (Word en ligne -> Google Docs & Excel en ligne -> Google Sheets) */}
+      <section aria-label={t.homeToolsTitle} className="space-y-3">
+        <h2 className="font-display text-lg font-extrabold text-slate-900">
+          {t.homeToolsTitle}
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <a
+            href="https://docs.google.com/document/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-white hover:bg-blue-50/50 rounded-2xl border border-slate-200 hover:border-blue-300 p-4 sm:p-5 flex items-center justify-between gap-4 transition-colors group"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center shrink-0">
+                <FileText className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-display text-base font-extrabold text-slate-900 group-hover:text-blue-700 transition-colors">
+                  Word en ligne
+                </p>
+                <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  {t.homeWordSubtitle}
+                </p>
+              </div>
+            </div>
+            <ExternalLink
+              className="w-4 h-4 text-slate-400 group-hover:text-blue-600 shrink-0 transition-colors"
+              aria-hidden="true"
+            />
+          </a>
+
+          <a
+            href="https://docs.google.com/spreadsheets/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-white hover:bg-emerald-50/50 rounded-2xl border border-slate-200 hover:border-emerald-300 p-4 sm:p-5 flex items-center justify-between gap-4 transition-colors group"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+                <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-display text-base font-extrabold text-slate-900 group-hover:text-emerald-700 transition-colors">
+                  Excel en ligne
+                </p>
+                <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  {t.homeExcelSubtitle}
+                </p>
+              </div>
+            </div>
+            <ExternalLink
+              className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 shrink-0 transition-colors"
+              aria-hidden="true"
+            />
+          </a>
+        </div>
+      </section>
 
       {/* Section double : Leçons de ma classe + Projet de la semaine */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">

@@ -65,6 +65,7 @@ interface ExerciseProfBuilderProps {
       fichier_type?: 'pdf' | 'image' | 'url' | '';
     }
   ) => Promise<void>;
+  onDeleteExercise?: (lessonId: string, type: 'exercice' | 'evaluation') => Promise<void>;
 }
 
 export function ExerciseProfBuilder({
@@ -73,6 +74,7 @@ export function ExerciseProfBuilder({
   type,
   existingExercise,
   onSaveExercise,
+  onDeleteExercise,
 }: ExerciseProfBuilderProps) {
   const { lang } = useLanguage();
   const [mode, setMode] = useState<'choose' | 'manual' | 'ai'>(
@@ -109,6 +111,7 @@ export function ExerciseProfBuilder({
     );
     setFileError(null);
     setFileStatus(null);
+    setConfirmDeleteExercise(false);
     if (existingExercise && existingExercise.questions.length > 0) {
       setMode('manual');
     } else {
@@ -135,6 +138,8 @@ export function ExerciseProfBuilder({
   const [newQPoints, setNewQPoints] = useState<number>(4);
 
   const [saving, setSaving] = useState(false);
+  const [confirmDeleteExercise, setConfirmDeleteExercise] = useState(false);
+  const [deletingExercise, setDeletingExercise] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -450,6 +455,35 @@ export function ExerciseProfBuilder({
     }
   };
 
+  const handleConfirmDeleteExercise = async () => {
+    if (!onDeleteExercise) return;
+    setDeletingExercise(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      await onDeleteExercise(lesson.id, type);
+      setQuestions([]);
+      setDocUrlInput('');
+      setFileError(null);
+      setFileStatus(null);
+      setMode('choose');
+      setConfirmDeleteExercise(false);
+      setSuccessMsg(
+        type === 'evaluation'
+          ? "🗑️ L'évaluation a été supprimée définitivement."
+          : "🗑️ L'exercice a été supprimé définitivement."
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Impossible de supprimer cet élément dans Firestore.'
+      );
+    } finally {
+      setDeletingExercise(false);
+    }
+  };
+
   return (
     <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-6">
       {/* En-tête Prof + 2 boutons principaux */}
@@ -514,6 +548,19 @@ export function ExerciseProfBuilder({
             <Sparkles className="w-4 h-4" aria-hidden="true" />
             <span>Générer avec l&apos;IA</span>
           </button>
+          {onDeleteExercise && Boolean(existingExercise) && (
+            <button
+              type="button"
+              disabled={deletingExercise || saving}
+              onClick={() => setConfirmDeleteExercise(true)}
+              className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-60 text-rose-700 border border-rose-200 text-sm font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+              <span>
+                {type === 'evaluation' ? "Supprimer l'évaluation" : "Supprimer l'exercice"}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1229,6 +1276,49 @@ export function ExerciseProfBuilder({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {confirmDeleteExercise && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`confirm-delete-${type}-title`}
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3
+              id={`confirm-delete-${type}-title`}
+              className="font-display text-lg font-extrabold text-slate-900"
+            >
+              {type === 'evaluation'
+                ? '🗑️ Supprimer cette évaluation ?'
+                : '🗑️ Supprimer cet exercice ?'}
+            </h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              {type === 'evaluation'
+                ? "Toutes les questions et le contenu de cette évaluation seront supprimés définitivement de la leçon."
+                : "Toutes les questions et le fichier joint de cet exercice seront supprimés définitivement de la leçon."}
+            </p>
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingExercise}
+                onClick={() => setConfirmDeleteExercise(false)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition-colors"
+              >
+                Non
+              </button>
+              <button
+                type="button"
+                disabled={deletingExercise}
+                onClick={handleConfirmDeleteExercise}
+                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-bold transition-colors"
+              >
+                {deletingExercise ? 'Suppression…' : 'Oui, supprimer'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
