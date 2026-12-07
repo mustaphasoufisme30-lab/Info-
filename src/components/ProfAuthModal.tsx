@@ -48,17 +48,13 @@ export function ProfAuthModal({ externalError = null, onClose }: ProfAuthModalPr
       return;
     }
 
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-
     setSigningIn(true);
     try {
-      await signInWithPopup(auth, provider);
+      await signInWithPopup(auth, new GoogleAuthProvider());
     } catch (err) {
-      const inIframe = typeof window !== 'undefined' && window.self !== window.top;
-      if (shouldFallbackToRedirectAuth(err, inIframe)) {
+      if (shouldFallbackToRedirectAuth(err)) {
         try {
-          await signInWithRedirect(auth, provider);
+          await signInWithRedirect(auth, new GoogleAuthProvider());
           return;
         } catch (redirectErr) {
           setError(formatFirebaseAuthError(redirectErr));

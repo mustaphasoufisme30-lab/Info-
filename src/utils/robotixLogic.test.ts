@@ -642,14 +642,14 @@ test('Prof Google Auth guard and Firestore/Auth error helpers work accurately', 
     assertAuthenticatedProfUser({ uid: 'prof-1', email: 'prof@ecole.ma' }, 'créer une leçon')
   );
 
-  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/popup-blocked' }, false), true);
+  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/popup-blocked' }), true);
   assert.equal(
-    shouldFallbackToRedirectAuth({ code: 'auth/operation-not-supported-in-this-environment' }, false),
-    true
+    shouldFallbackToRedirectAuth({ code: 'auth/operation-not-supported-in-this-environment' }),
+    false
   );
-  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/popup-closed-by-user' }, true), false);
-  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/unauthorized-domain' }, true), false);
-  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/internal-error' }, true), true);
+  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/popup-closed-by-user' }), false);
+  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/unauthorized-domain' }), false);
+  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/internal-error' }), false);
 
   assert.match(formatFirebaseAuthError({ code: 'auth/unauthorized-domain' }), /Authorized domains/);
   assert.match(formatFirebaseAuthError({ code: 'auth/popup-closed-by-user' }), /annulée/);

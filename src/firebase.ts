@@ -1,8 +1,7 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, type Auth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
-import { getAuth, signInAnonymously } from "firebase/auth";
 
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
 
@@ -36,27 +35,6 @@ export const app = initializeApp(firebaseConfig);
 export const auth: Auth | null = firebaseConfig.apiKey ? getAuth(app) : null;
 export const db = getFirestore(app);
 export const storage = getStorage(app);
-export const auth = getAuth(app);
-//connexion avec Google 
-  import { GoogleAuthProvider, signInWithPopup, signInWithRedirect } from "firebase/auth";
-import { auth } from "./firebase"; // votre instance auth existante
-
-const googleProvider = new GoogleAuthProvider();
-
-export async function connecterAvecGoogle() {
-  try {
-    const result = await signInWithPopup(auth, googleProvider);
-    return { ok: true, user: result.user };
-  } catch (err) {
-    // Repli utile si une fenêtre pop-up est bloquée (ex. aperçu Studio ou mobile)
-    if (err?.code === "auth/popup-blocked" || err?.code === "auth/cancelled-popup-request") {
-      await signInWithRedirect(auth, googleProvider);
-      return { ok: true, redirecting: true };
-    }
-    console.error("Erreur connexion Google :", err);
-    return { ok: false, message: "Connexion Google annulée ou impossible." };
-  }
-}
 
 export enum OperationType {
   CREATE = 'create',

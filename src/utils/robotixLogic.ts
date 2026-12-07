@@ -711,28 +711,13 @@ export function assertAuthenticatedProfUser(
   }
 }
 
-export function shouldFallbackToRedirectAuth(error: unknown, inIframe: boolean): boolean {
+export function shouldFallbackToRedirectAuth(error: unknown): boolean {
   const code =
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code?: unknown }).code ?? '')
       : '';
 
-  if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-    return true;
-  }
-
-  if (
-    inIframe &&
-    code !== 'auth/popup-closed-by-user' &&
-    code !== 'auth/cancelled-popup-request' &&
-    code !== 'auth/unauthorized-domain' &&
-    code !== 'auth/invalid-api-key' &&
-    code !== 'auth/network-request-failed'
-  ) {
-    return true;
-  }
-
-  return false;
+  return code === 'auth/popup-blocked';
 }
 
 export function formatFirebaseAuthError(error: unknown): string {
