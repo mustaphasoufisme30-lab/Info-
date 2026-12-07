@@ -121,13 +121,18 @@ export default function App() {
       setShowPinModal(true);
     }
   };
-
-  const handleUnlockProf = () => {
-    setIsProfMode(true);
-    setShowPinModal(false);
-    setShowParentModal(false);
-    setActiveTab('prof');
-  };
+const handleUnlockProf = () => {
+  localStorage.setItem('prof_unlocked', 'true');
+  setIsProfMode(true);
+  setShowPinModal(false);
+  setShowParentModal(false);
+  setActiveTab('prof');
+};
+ //const handleUnlockProf = () => {
+  //  setIsProfMode(true);
+ // setShowPinModal(false);
+   // setShowParentModal(false);
+ //  setActiveTab('prof');  };
 
   const handleOpenLessonFromHome = (lesson: Lesson) => {
     setHomeLessonId(lesson.id);
