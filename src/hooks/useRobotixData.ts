@@ -107,7 +107,7 @@ export function useRobotixData() {
         }
         if (info.error.toLowerCase().includes('permission')) {
           setFirestoreWarning(
-            'Accès Firestore refusé par les règles de sécurité du projet robotix-68abe. Active les règles de lecture/écriture Firestore dans ta console Firebase.'
+            'Accès Firestore refusé par les règles de sécurité du projet info-f6979. Active les règles de lecture/écriture Firestore dans ta console Firebase.'
           );
         }
       }

@@ -499,7 +499,9 @@ export function ProfDashboardView({
               role="status"
               className="rounded-2xl bg-slate-50 border border-slate-200 p-8 text-center space-y-2"
             >
-              <p className="text-sm font-bold text-slate-700">{t.profNoStudentFound}</p>
+              <p className="text-sm font-bold text-slate-700">
+                {students.length === 0 ? t.profNoStudentsYet : t.profNoStudentFound}
+              </p>
               {hasActiveStudentFilter && (
                 <button
                   type="button"

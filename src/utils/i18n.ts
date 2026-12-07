@@ -225,6 +225,7 @@ export interface UiTranslations {
   profAllClasses: string;
   profAllGroups: string;
   profClearFilterBtn: string;
+  profNoStudentsYet: string;
   profNoStudentFound: string;
   profValidatedCount: (count: number) => string;
   profFoundCount: (count: number) => string;
@@ -411,6 +412,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     profAllClasses: 'الكل',
     profAllGroups: 'جميع الأفواج',
     profClearFilterBtn: 'مسح',
+    profNoStudentsYet: 'لا يوجد أي تلميذ حالياً',
     profNoStudentFound: 'لا يوجد أي تلميذ',
     profValidatedCount: (n) => `${n} تلميذ مقبول`,
     profFoundCount: (n) => `${n} تلميذ موجود`,
@@ -598,6 +600,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     profAllClasses: 'Tous',
     profAllGroups: 'Tous les groupes',
     profClearFilterBtn: 'Effacer',
+    profNoStudentsYet: 'Aucun élève pour le moment',
     profNoStudentFound: 'Aucun élève trouvé',
     profValidatedCount: (n) => `${n} ${n > 1 ? 'élèves validés' : 'élève validé'}`,
     profFoundCount: (n) => `${n} ${n > 1 ? 'élèves trouvés' : 'élève trouvé'}`,
@@ -785,6 +788,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     profAllClasses: 'All',
     profAllGroups: 'All groups',
     profClearFilterBtn: 'Clear',
+    profNoStudentsYet: 'No students yet',
     profNoStudentFound: 'No student found',
     profValidatedCount: (n) => `${n} ${n === 1 ? 'validated student' : 'validated students'}`,
     profFoundCount: (n) => `${n} ${n === 1 ? 'student found' : 'students found'}`,

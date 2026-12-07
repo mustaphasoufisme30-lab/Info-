@@ -1,19 +1,40 @@
 import { initializeApp } from 'firebase/app';
+import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 
-// Configuration Firebase INFO - en dur comme l'ancien site
+const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
+
+// Configuration Firebase unique (projet info-f6979) — clés chargées depuis Settings > Secrets (import.meta.env)
 export const firebaseConfig = {
-  apiKey: "AIzaSyAC1rNTVS0ihWZq8UVztMPay6W06_26mGk",
-  authDomain: "info-f6979.firebaseapp.com",
-  projectId: "info-f6979",
-  storageBucket: "info-f6979.firebasestorage.app",
-  messagingSenderId: "977983621409",
-  appId: "1:977983621409:web:dd669ac8d27452a2981660",
-  measurementId: "G-LDVPCKM8EV"
+  apiKey: env.VITE_FIREBASE_API_KEY || env.FIREBASE_API_KEY || '',
+  authDomain:
+    env.VITE_FIREBASE_AUTH_DOMAIN ||
+    env.FIREBASE_AUTH_DOMAIN ||
+    'info-f6979.firebaseapp.com',
+  projectId:
+    env.VITE_FIREBASE_PROJECT_ID ||
+    env.FIREBASE_PROJECT_ID ||
+    'info-f6979',
+  storageBucket:
+    env.VITE_FIREBASE_STORAGE_BUCKET ||
+    env.FIREBASE_STORAGE_BUCKET ||
+    'info-f6979.firebasestorage.app',
+  messagingSenderId:
+    env.VITE_FIREBASE_MESSAGING_SENDER_ID ||
+    env.FIREBASE_MESSAGING_SENDER_ID ||
+    '',
+  appId: env.VITE_FIREBASE_APP_ID || env.FIREBASE_APP_ID || '',
+  measurementId:
+    env.VITE_FIREBASE_MEASUREMENT_ID ||
+    env.FIREBASE_MEASUREMENT_ID ||
+    '',
 };
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
+export const auth: Auth | null = firebaseConfig.apiKey ? getAuth(app) : null;
 export const db = getFirestore(app);
+export const storage = getStorage(app);
 
 export enum OperationType {
   CREATE = 'create',
@@ -50,13 +71,16 @@ export async function testFirestoreConnection(): Promise<{ ok: boolean; message?
     return { ok: true };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('the client is offline')) {
+      console.error('Veuillez vérifier votre configuration Firebase.');
+      return { ok: false, message: 'Connexion Firestore hors ligne. Vérifie la configuration Firebase.' };
+    }
     if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
       return {
         ok: false,
         message: 'Permissions Firestore refusées. Vérifie les règles Firestore de info-f6979 dans la console Firebase.',
       };
     }
-    // Si le document test n'existe pas, ce n'est pas une erreur, la connexion est OK
     return { ok: true };
   }
 }
@@ -125,4 +149,4 @@ export function saveParentId(parentId: string): void {
 
 export function clearParentSession(): void {
   clearCookie(PARENT_COOKIE);
-  }
+}
