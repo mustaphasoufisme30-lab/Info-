@@ -36,17 +36,12 @@ export default function App() {
   );
   const [wasRefused, setWasRefused] = useState(false);
   
- const [isProfMode, setIsProfMode] = useState(() => {
-  return localStorage.getItem('prof_unlocked') === 'true';
-});
- 
-  
-  
-  
- / const [isProfMode, setIsProfMode] = useState<boolean>(() => {
-  / / if (typeof window === 'undefined') return false;
-  / / return new URLSearchParams(window.location.search).get('autostart') === '1';
-//  });
+  // CORRIGÉ : Un seul isProfMode, qui lit localStorage pour survivre à l'actualisation
+  const [isProfMode, setIsProfMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('prof_unlocked') === 'true';
+  });
+
   const [showPinModal, setShowPinModal] = useState(false);
   const [showParentModal, setShowParentModal] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('accueil');
@@ -72,8 +67,6 @@ export default function App() {
         ).length
       : 0;
 
-  // Synchronisation temps réel : dès que le Prof accepte la demande dans Firestore,
-  // l'élève apparaît dans `students` avec le même ID et entre immédiatement !
   useEffect(() => {
     if (!pendingRequestId || data.loading) return;
 
@@ -95,7 +88,6 @@ export default function App() {
     }
   }, [pendingRequestId, data.students, data.requests, data.loading]);
 
-  // Si un studentId mémorisé n'existe plus dans Firestore (une fois chargé), retour à l'identification
   useEffect(() => {
     if (studentId && !data.loading && !data.students.some((s) => s.id === studentId)) {
       clearStudentSession();
@@ -103,7 +95,6 @@ export default function App() {
     }
   }, [studentId, data.students, data.loading]);
 
-  // Si l'élève connecté existe déjà sans codeEleve, lui générer automatiquement un code dans Firestore
   useEffect(() => {
     if (!activeStudent || activeStudent.codeEleve) return;
     if (generatedCodeGuardRef.current.has(activeStudent.id)) return;
@@ -121,18 +112,21 @@ export default function App() {
       setShowPinModal(true);
     }
   };
-const handleUnlockProf = () => {
-  localStorage.setItem('prof_unlocked', 'true');
-  setIsProfMode(true);
-  setShowPinModal(false);
-  setShowParentModal(false);
-  setActiveTab('prof');
-};
- //const handleUnlockProf = () => {
-  //  setIsProfMode(true);
- // setShowPinModal(false);
-   // setShowParentModal(false);
- //  setActiveTab('prof');  };
+
+  const handleUnlockProf = () => {
+    localStorage.setItem('prof_unlocked', 'true');
+    setIsProfMode(true);
+    setShowPinModal(false);
+    setShowParentModal(false);
+    setActiveTab('prof');
+  };
+
+  const handleExitProfMode = () => {
+    localStorage.removeItem('prof_unlocked');
+    setScratchPreviewClasse(null);
+    setIsProfMode(false);
+    setActiveTab('accueil');
+  };
 
   const handleOpenLessonFromHome = (lesson: Lesson) => {
     setHomeLessonId(lesson.id);
@@ -146,6 +140,8 @@ const handleUnlockProf = () => {
     setWasRefused(false);
     setHomeLessonId(null);
     setScratchPreviewClasse(null);
+    // CORRIGÉ : Si on déconnecte l'élève, on déconnecte aussi le prof
+    localStorage.removeItem('prof_unlocked');
     setIsProfMode(false);
     setActiveTab('accueil');
   };
@@ -161,7 +157,6 @@ const handleUnlockProf = () => {
     data.requests.length +
     data.ateliers.filter((a) => a.statut === 'en_attente').length;
 
-  // Écran de chargement initial bref pendant la connexion Firestore
   if (data.loading && !isProfMode) {
     return (
       <div className="min-h-screen bg-[#F7F9FC] flex flex-col items-center justify-center p-6 text-center">
@@ -172,7 +167,6 @@ const handleUnlockProf = () => {
     );
   }
 
-  // 0. ESPACE PARENT (Strictement limité à son unique enfant lié)
   if (activeParent && !isProfMode) {
     return (
       <ParentDashboardView
@@ -188,7 +182,6 @@ const handleUnlockProf = () => {
     );
   }
 
-  // 1. IDENTIFICATION OBLIGATOIRE AU DÉBUT (tant que l'élève n'est pas validé et que Mode Prof n'est pas actif)
   if (!isAuthenticated) {
     return (
       <>
@@ -256,7 +249,6 @@ const handleUnlockProf = () => {
     );
   }
 
-  // 2. APPLICATION PRINCIPALE (4 onglets + Mode Prof)
   return (
     <div className="min-h-screen bg-[#F7F9FC] flex flex-col">
       <TopNav
@@ -393,11 +385,7 @@ const handleUnlockProf = () => {
               setScratchPreviewClasse(classe);
               setActiveTab('scratch');
             }}
-            onExitProfMode={() => {
-              setScratchPreviewClasse(null);
-              setIsProfMode(false);
-              setActiveTab('accueil');
-            }}
+            onExitProfMode={handleExitProfMode}
           />
         )}
       </main>
@@ -422,4 +410,4 @@ const handleUnlockProf = () => {
       )}
     </div>
   );
-}
+    }
