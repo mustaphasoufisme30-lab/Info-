@@ -9,6 +9,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import {
+  auth,
   db,
   handleFirestoreError,
   OperationType,
@@ -35,6 +36,8 @@ import type {
   TargetGroupe,
 } from '../types';
 import {
+  assertAuthenticatedProfUser,
+  formatFirestoreWriteError,
   generateStudentCode,
   isValidNiveauClasse,
   mergeStudentBadges,
@@ -65,6 +68,7 @@ export interface RobotixDataState {
   scratchProjects: ScratchProject[];
   loading: boolean;
   firestoreWarning: string | null;
+  firestoreError: string | null;
 }
 
 export function useRobotixData() {
@@ -84,6 +88,8 @@ export function useRobotixData() {
     requests: false,
   });
   const [firestoreWarning, setFirestoreWarning] = useState<string | null>(null);
+  const [firestoreError, setFirestoreError] = useState<string | null>(null);
+  const clearFirestoreError = useCallback(() => setFirestoreError(null), []);
 
   useEffect(() => {
     let active = true;
@@ -121,10 +127,6 @@ export function useRobotixData() {
             id: d.id,
             nomEcole: String(d.data().nomEcole ?? ''),
             codeEcole: String(d.data().codeEcole ?? ''),
-            codeProf:
-              typeof d.data().codeProf === 'string' && d.data().codeProf.trim()
-                ? d.data().codeProf.trim()
-                : undefined,
           }))
         );
         setLoadedFlags((prev) => ({ ...prev, schools: true }));
@@ -439,41 +441,58 @@ export function useRobotixData() {
 
   // --- MUTATIONS ---
 
-  const saveSchool = useCallback(async (nomEcole: string, codeEcole: string, existingId?: string) => {
-    const id = existingId || 'ecole_principale';
-    try {
-      await setDoc(
-        doc(db, 'schools', id),
-        {
-          nomEcole: nomEcole.trim(),
-          codeEcole: codeEcole.trim().toUpperCase(),
-        },
-        { merge: true }
-      );
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `schools/${id}`);
-      throw error;
-    }
-  }, []);
+  const reportWriteError = useCallback(
+    (error: unknown, operationType: OperationType, path: string, actionLabel: string): never => {
+      handleFirestoreError(error, operationType, path);
+      const friendly = formatFirestoreWriteError(error, actionLabel);
+      setFirestoreError(friendly);
+      throw new Error(friendly);
+    },
+    []
+  );
 
-  const saveProfCode = useCallback(async (newCode: string, existingSchool?: School | null) => {
-    const id = existingSchool?.id || 'ecole_principale';
-    try {
-      await setDoc(
-        doc(db, 'schools', id),
-        {
-          codeProf: newCode.trim(),
-        },
-        { merge: true }
-      );
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `schools/${id}`);
-      throw error;
-    }
-  }, []);
+  const requireProfAuthForWrite = useCallback(
+    (actionLabel: string) => {
+      try {
+        assertAuthenticatedProfUser(auth?.currentUser, actionLabel);
+      } catch (err) {
+        const msg = formatFirestoreWriteError(err, actionLabel);
+        setFirestoreError(msg);
+        throw new Error(msg);
+      }
+    },
+    []
+  );
+
+  const saveSchool = useCallback(
+    async (nomEcole: string, codeEcole: string, existingId?: string) => {
+      const id = existingId || 'ecole_principale';
+      requireProfAuthForWrite('enregistrer les paramètres de l’école');
+      setFirestoreError(null);
+      try {
+        await setDoc(
+          doc(db, 'schools', id),
+          {
+            nomEcole: nomEcole.trim(),
+            codeEcole: codeEcole.trim().toUpperCase(),
+          },
+          { merge: true }
+        );
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.WRITE,
+          `schools/${id}`,
+          'enregistrer les paramètres de l’école'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
 
   const createStudentRequest = useCallback(
     async (payload: Omit<StudentRequest, 'id' | 'createdAt' | 'codeEleve'>): Promise<string> => {
+      setFirestoreError(null);
       try {
         const validClasse = assertValidClasse(payload.classe);
         const cleanNom = payload.nom.trim().toUpperCase();
@@ -494,15 +513,21 @@ export function useRobotixData() {
         });
         return ref.id;
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, 'requests');
-        throw error;
+        return reportWriteError(
+          error,
+          OperationType.CREATE,
+          'requests',
+          'envoyer la demande d’inscription'
+        );
       }
     },
-    []
+    [reportWriteError]
   );
 
   const acceptStudentRequest = useCallback(
     async (request: StudentRequest, existingCodes: string[] = []) => {
+      requireProfAuthForWrite('valider la demande d’un élève');
+      setFirestoreError(null);
       try {
         const validClasse = assertValidClasse(request.classe);
         const cleanNom = request.nom.trim().toUpperCase();
@@ -527,11 +552,15 @@ export function useRobotixData() {
         });
         await deleteDoc(doc(db, 'requests', request.id));
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, `students/${request.id}`);
-        throw error;
+        reportWriteError(
+          error,
+          OperationType.WRITE,
+          `students/${request.id}`,
+          'valider la demande de l’élève'
+        );
       }
     },
-    []
+    [requireProfAuthForWrite, reportWriteError]
   );
 
   const ensureStudentCode = useCallback(
@@ -546,15 +575,21 @@ export function useRobotixData() {
         });
         return nextCode;
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `students/${student.id}`);
-        throw error;
+        return reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `students/${student.id}`,
+          'attribuer le code élève'
+        );
       }
     },
-    []
+    [reportWriteError]
   );
 
   const regenerateStudentCode = useCallback(
     async (student: Student, existingCodes: string[] = []): Promise<string> => {
+      requireProfAuthForWrite('régénérer le code de l’élève');
+      setFirestoreError(null);
       const taken = [...existingCodes, student.codeEleve ?? ''].filter(Boolean);
       const nextCode = generateStudentCode(student.prenom, student.classe, taken);
       try {
@@ -568,11 +603,15 @@ export function useRobotixData() {
         }
         return nextCode;
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `students/${student.id}`);
-        throw error;
+        return reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `students/${student.id}`,
+          'régénérer le code de l’élève'
+        );
       }
     },
-    []
+    [requireProfAuthForWrite, reportWriteError]
   );
 
   const linkParentToStudent = useCallback(
@@ -581,6 +620,7 @@ export function useRobotixData() {
       codeEcole: string;
       student: Student;
     }): Promise<string> => {
+      setFirestoreError(null);
       const cleanNom = params.parentNom.trim();
       const cleanSchool = params.codeEcole.trim().toUpperCase();
       const cleanCodeEleve = (params.student.codeEleve ?? '').trim().toUpperCase();
@@ -598,30 +638,52 @@ export function useRobotixData() {
         });
         return parentRef.id;
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, 'parents');
-        throw error;
+        return reportWriteError(
+          error,
+          OperationType.WRITE,
+          'parents',
+          'lier le compte parent à l’élève'
+        );
       }
     },
-    []
+    [reportWriteError]
   );
 
-  const refuseStudentRequest = useCallback(async (requestId: string) => {
-    try {
-      await deleteDoc(doc(db, 'requests', requestId));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `requests/${requestId}`);
-      throw error;
-    }
-  }, []);
+  const refuseStudentRequest = useCallback(
+    async (requestId: string) => {
+      requireProfAuthForWrite('refuser la demande d’un élève');
+      setFirestoreError(null);
+      try {
+        await deleteDoc(doc(db, 'requests', requestId));
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `requests/${requestId}`,
+          'refuser la demande de l’élève'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
 
-  const deleteStudent = useCallback(async (studentId: string) => {
-    try {
-      await deleteDoc(doc(db, 'students', studentId));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `students/${studentId}`);
-      throw error;
-    }
-  }, []);
+  const deleteStudent = useCallback(
+    async (studentId: string) => {
+      requireProfAuthForWrite('supprimer un élève');
+      setFirestoreError(null);
+      try {
+        await deleteDoc(doc(db, 'students', studentId));
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `students/${studentId}`,
+          'supprimer l’élève'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
 
   const createLesson = useCallback(
     async (
@@ -630,6 +692,8 @@ export function useRobotixData() {
       groupe: TargetGroupe,
       codeEcole: string
     ): Promise<string> => {
+      requireProfAuthForWrite('créer une leçon');
+      setFirestoreError(null);
       try {
         const validClasse = assertValidClasse(classe);
         const ref = await addDoc(collection(db, 'lessons'), {
@@ -651,54 +715,71 @@ export function useRobotixData() {
         });
         return ref.id;
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, 'lessons');
-        throw error;
+        return reportWriteError(error, OperationType.CREATE, 'lessons', 'créer la leçon');
       }
     },
-    []
+    [requireProfAuthForWrite, reportWriteError]
   );
 
-  const updateLesson = useCallback(async (lessonId: string, patch: Partial<Lesson>) => {
-    try {
-      const cleanPatch: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(patch)) {
-        if (v !== undefined && k !== 'id') {
-          cleanPatch[k] = v;
+  const updateLesson = useCallback(
+    async (lessonId: string, patch: Partial<Lesson>) => {
+      requireProfAuthForWrite('modifier une leçon');
+      setFirestoreError(null);
+      try {
+        const cleanPatch: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(patch)) {
+          if (v !== undefined && k !== 'id') {
+            cleanPatch[k] = v;
+          }
         }
+        if (patch.classe !== undefined) {
+          const validClasse = assertValidClasse(patch.classe);
+          cleanPatch.classe = validClasse;
+          cleanPatch.niveau = validClasse;
+        } else if (patch.niveau !== undefined) {
+          const validClasse = assertValidClasse(patch.niveau);
+          cleanPatch.classe = validClasse;
+          cleanPatch.niveau = validClasse;
+        }
+        if (patch.resume !== undefined && patch.contenu === undefined) {
+          cleanPatch.contenu = patch.resume;
+        }
+        if (patch.contenu !== undefined && patch.resume === undefined) {
+          cleanPatch.resume = patch.contenu;
+        }
+        if (patch.groupe) {
+          cleanPatch.groupe = normalizeTargetGroup(patch.groupe);
+        }
+        await updateDoc(doc(db, 'lessons', lessonId), cleanPatch);
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `lessons/${lessonId}`,
+          'mettre à jour la leçon'
+        );
       }
-      if (patch.classe !== undefined) {
-        const validClasse = assertValidClasse(patch.classe);
-        cleanPatch.classe = validClasse;
-        cleanPatch.niveau = validClasse;
-      } else if (patch.niveau !== undefined) {
-        const validClasse = assertValidClasse(patch.niveau);
-        cleanPatch.classe = validClasse;
-        cleanPatch.niveau = validClasse;
-      }
-      if (patch.resume !== undefined && patch.contenu === undefined) {
-        cleanPatch.contenu = patch.resume;
-      }
-      if (patch.contenu !== undefined && patch.resume === undefined) {
-        cleanPatch.resume = patch.contenu;
-      }
-      if (patch.groupe) {
-        cleanPatch.groupe = normalizeTargetGroup(patch.groupe);
-      }
-      await updateDoc(doc(db, 'lessons', lessonId), cleanPatch);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `lessons/${lessonId}`);
-      throw error;
-    }
-  }, []);
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
 
-  const deleteLesson = useCallback(async (lessonId: string) => {
-    try {
-      await deleteDoc(doc(db, 'lessons', lessonId));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `lessons/${lessonId}`);
-      throw error;
-    }
-  }, []);
+  const deleteLesson = useCallback(
+    async (lessonId: string) => {
+      requireProfAuthForWrite('supprimer une leçon');
+      setFirestoreError(null);
+      try {
+        await deleteDoc(doc(db, 'lessons', lessonId));
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `lessons/${lessonId}`,
+          'supprimer la leçon'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
 
   const saveExerciseDoc = useCallback(
     async (
@@ -717,6 +798,10 @@ export function useRobotixData() {
         fichier_type?: 'pdf' | 'image' | 'url' | '';
       }
     ) => {
+      requireProfAuthForWrite(
+        type === 'evaluation' ? 'enregistrer l’évaluation' : 'enregistrer l’exercice'
+      );
+      setFirestoreError(null);
       const docId = `${lessonId}_${type}`;
       try {
         const validClasse = assertValidClasse(meta.classe);
@@ -741,11 +826,15 @@ export function useRobotixData() {
           updatedAt: new Date().toISOString(),
         });
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, `exercises/${docId}`);
-        throw error;
+        reportWriteError(
+          error,
+          OperationType.WRITE,
+          `exercises/${docId}`,
+          type === 'evaluation' ? 'enregistrer l’évaluation' : 'enregistrer l’exercice'
+        );
       }
     },
-    []
+    [requireProfAuthForWrite, reportWriteError]
   );
 
   const recordQuizResult = useCallback(
@@ -759,6 +848,7 @@ export function useRobotixData() {
       medalLabel?: string;
       answers?: Record<string, string>;
     }) => {
+      setFirestoreError(null);
       const now = new Date().toISOString();
       try {
         await addDoc(collection(db, 'results'), {
@@ -787,11 +877,15 @@ export function useRobotixData() {
           derniereActivite: now,
         });
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, 'results');
-        throw error;
+        reportWriteError(
+          error,
+          OperationType.WRITE,
+          'results',
+          'enregistrer le résultat du quiz'
+        );
       }
     },
-    []
+    [reportWriteError]
   );
 
   const createAtelier = useCallback(
@@ -804,6 +898,7 @@ export function useRobotixData() {
       description: string;
       student: Student;
     }) => {
+      setFirestoreError(null);
       try {
         await addDoc(collection(db, 'ateliers'), {
           photo_URL: payload.photo_URL,
@@ -824,15 +919,16 @@ export function useRobotixData() {
           createdAt: new Date().toISOString(),
         });
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, 'ateliers');
-        throw error;
+        reportWriteError(error, OperationType.CREATE, 'ateliers', 'publier le projet atelier');
       }
     },
-    []
+    [reportWriteError]
   );
 
   const publishAtelier = useCallback(
     async (atelier: Atelier, studentList: Student[]) => {
+      requireProfAuthForWrite('publier un projet atelier');
+      setFirestoreError(null);
       try {
         await updateDoc(doc(db, 'ateliers', atelier.id), { statut: 'publie' });
         const owner = studentList.find((s) => s.id === atelier.studentId);
@@ -846,42 +942,65 @@ export function useRobotixData() {
           });
         }
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `ateliers/${atelier.id}`);
-        throw error;
+        reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `ateliers/${atelier.id}`,
+          'valider et publier l’atelier'
+        );
       }
     },
-    []
+    [requireProfAuthForWrite, reportWriteError]
   );
 
-  const deleteAtelier = useCallback(async (atelierId: string) => {
-    try {
-      await deleteDoc(doc(db, 'ateliers', atelierId));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `ateliers/${atelierId}`);
-      throw error;
-    }
-  }, []);
+  const deleteAtelier = useCallback(
+    async (atelierId: string) => {
+      requireProfAuthForWrite('supprimer un projet atelier');
+      setFirestoreError(null);
+      try {
+        await deleteDoc(doc(db, 'ateliers', atelierId));
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `ateliers/${atelierId}`,
+          'supprimer l’atelier'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
 
-  const toggleAtelierLike = useCallback(async (atelier: Atelier, actorId: string) => {
-    try {
-      const currentLikedBy = Array.isArray(atelier.likedBy) ? atelier.likedBy : [];
-      const alreadyLiked = currentLikedBy.includes(actorId);
-      const nextLikedBy = alreadyLiked
-        ? currentLikedBy.filter((id) => id !== actorId)
-        : [...currentLikedBy, actorId];
-      const nextLikes = Math.max(0, alreadyLiked ? atelier.likes - 1 : atelier.likes + 1);
-      await updateDoc(doc(db, 'ateliers', atelier.id), {
-        likes: nextLikes,
-        likedBy: nextLikedBy,
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `ateliers/${atelier.id}`);
-      throw error;
-    }
-  }, []);
+  const toggleAtelierLike = useCallback(
+    async (atelier: Atelier, actorId: string) => {
+      setFirestoreError(null);
+      try {
+        const currentLikedBy = Array.isArray(atelier.likedBy) ? atelier.likedBy : [];
+        const alreadyLiked = currentLikedBy.includes(actorId);
+        const nextLikedBy = alreadyLiked
+          ? currentLikedBy.filter((id) => id !== actorId)
+          : [...currentLikedBy, actorId];
+        const nextLikes = Math.max(0, alreadyLiked ? atelier.likes - 1 : atelier.likes + 1);
+        await updateDoc(doc(db, 'ateliers', atelier.id), {
+          likes: nextLikes,
+          likedBy: nextLikedBy,
+        });
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `ateliers/${atelier.id}`,
+          'enregistrer le J’aime'
+        );
+      }
+    },
+    [reportWriteError]
+  );
 
   const toggleProjetSemaine = useCallback(
     async (atelier: Atelier, studentList: Student[]) => {
+      requireProfAuthForWrite('élire le Projet de la semaine');
+      setFirestoreError(null);
       try {
         const nextValue = !atelier.projetSemaine;
         await updateDoc(doc(db, 'ateliers', atelier.id), {
@@ -904,11 +1023,15 @@ export function useRobotixData() {
           }
         }
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `ateliers/${atelier.id}`);
-        throw error;
+        reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `ateliers/${atelier.id}`,
+          'mettre à jour le Projet de la semaine'
+        );
       }
     },
-    []
+    [requireProfAuthForWrite, reportWriteError]
   );
 
   const createScratchExercise = useCallback(
@@ -922,6 +1045,8 @@ export function useRobotixData() {
       niveau: ScratchDifficulty;
       nomProf?: string;
     }) => {
+      requireProfAuthForWrite('créer un exercice Scratch');
+      setFirestoreError(null);
       try {
         const validClasse = assertValidClasse(payload.classe);
         await addDoc(collection(db, 'exercices_scratch'), {
@@ -936,21 +1061,34 @@ export function useRobotixData() {
           createdAt: new Date().toISOString(),
         });
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, 'exercices_scratch');
-        throw error;
+        reportWriteError(
+          error,
+          OperationType.CREATE,
+          'exercices_scratch',
+          'créer l’exercice Scratch'
+        );
       }
     },
-    []
+    [requireProfAuthForWrite, reportWriteError]
   );
 
-  const deleteScratchExercise = useCallback(async (exerciseId: string) => {
-    try {
-      await deleteDoc(doc(db, 'exercices_scratch', exerciseId));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `exercices_scratch/${exerciseId}`);
-      throw error;
-    }
-  }, []);
+  const deleteScratchExercise = useCallback(
+    async (exerciseId: string) => {
+      requireProfAuthForWrite('supprimer un exercice Scratch');
+      setFirestoreError(null);
+      try {
+        await deleteDoc(doc(db, 'exercices_scratch', exerciseId));
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `exercices_scratch/${exerciseId}`,
+          'supprimer l’exercice Scratch'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
 
   const saveScratchProject = useCallback(
     async (payload: {
@@ -962,6 +1100,7 @@ export function useRobotixData() {
       fichier_taille_ko: number;
       exerciceId?: string;
     }) => {
+      setFirestoreError(null);
       try {
         await addDoc(collection(db, 'projets_scratch'), {
           eleveId: payload.student.id,
@@ -981,11 +1120,15 @@ export function useRobotixData() {
           commentaireProf: '',
         });
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, 'projets_scratch');
-        throw error;
+        reportWriteError(
+          error,
+          OperationType.CREATE,
+          'projets_scratch',
+          'envoyer le projet Scratch'
+        );
       }
     },
-    []
+    [reportWriteError]
   );
 
   const reviewScratchProject = useCallback(
@@ -997,6 +1140,8 @@ export function useRobotixData() {
         commentaireProf: string;
       }
     ) => {
+      requireProfAuthForWrite('évaluer un projet Scratch');
+      setFirestoreError(null);
       try {
         await updateDoc(doc(db, 'projets_scratch', projectId), {
           note: review.note.trim(),
@@ -1004,21 +1149,34 @@ export function useRobotixData() {
           commentaireProf: review.commentaireProf.trim(),
         });
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `projets_scratch/${projectId}`);
-        throw error;
+        reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `projets_scratch/${projectId}`,
+          'enregistrer l’évaluation Scratch'
+        );
       }
     },
-    []
+    [requireProfAuthForWrite, reportWriteError]
   );
 
-  const deleteScratchProject = useCallback(async (projectId: string) => {
-    try {
-      await deleteDoc(doc(db, 'projets_scratch', projectId));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `projets_scratch/${projectId}`);
-      throw error;
-    }
-  }, []);
+  const deleteScratchProject = useCallback(
+    async (projectId: string) => {
+      requireProfAuthForWrite('supprimer un projet Scratch');
+      setFirestoreError(null);
+      try {
+        await deleteDoc(doc(db, 'projets_scratch', projectId));
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `projets_scratch/${projectId}`,
+          'supprimer le projet Scratch'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
 
   const loading = !(loadedFlags.schools && loadedFlags.students && loadedFlags.requests);
 
@@ -1035,8 +1193,9 @@ export function useRobotixData() {
     scratchProjects,
     loading,
     firestoreWarning,
+    firestoreError,
+    clearFirestoreError,
     saveSchool,
-    saveProfCode,
     createStudentRequest,
     acceptStudentRequest,
     ensureStudentCode,

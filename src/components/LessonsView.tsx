@@ -249,8 +249,14 @@ export function LessonsView({
   };
 
   const handleDeleteRecherche = async (lesson: Lesson) => {
-    await onUpdateLesson(lesson.id, { recherche_URL: '' });
-    setRechercheNotice(`🗑️ Recherche supprimée pour « ${lesson.titre} ».`);
+    try {
+      await onUpdateLesson(lesson.id, { recherche_URL: '' });
+      setRechercheNotice(`🗑️ Recherche supprimée pour « ${lesson.titre} ».`);
+    } catch (err) {
+      setRechercheNotice(
+        `⚠️ ${err instanceof Error ? err.message : 'Erreur lors de la suppression.'}`
+      );
+    }
   };
 
   const handleToggleLessonVisibility = async (lesson: Lesson, nextMasquee: boolean) => {
@@ -261,6 +267,10 @@ export function LessonsView({
         nextMasquee
           ? `🙈 La leçon « ${lesson.titre} » est maintenant masquée pour les élèves.`
           : `👁️ La leçon « ${lesson.titre} » est maintenant visible pour les élèves.`
+      );
+    } catch (err) {
+      setRechercheNotice(
+        `⚠️ ${err instanceof Error ? err.message : 'Impossible de modifier la visibilité.'}`
       );
     } finally {
       setTogglingVisibilityId(null);
@@ -287,6 +297,10 @@ export function LessonsView({
       });
       setEditingLesson(null);
       setRechercheNotice('✅ Leçon mise à jour avec succès !');
+    } catch (err) {
+      setRechercheNotice(
+        `⚠️ ${err instanceof Error ? err.message : 'Impossible de modifier la leçon.'}`
+      );
     } finally {
       setSavingEditLesson(false);
     }
@@ -303,6 +317,10 @@ export function LessonsView({
         onClearInitialLesson?.();
       }
       setLessonToDelete(null);
+    } catch (err) {
+      setRechercheNotice(
+        `⚠️ ${err instanceof Error ? err.message : 'Impossible de supprimer la leçon.'}`
+      );
     } finally {
       setDeletingLesson(false);
     }
@@ -428,11 +446,11 @@ export function LessonsView({
                   onChange={(e) => {
                     const nextClasse = e.target.value;
                     if (!isValidNiveauClasse(nextClasse)) return;
-                    onUpdateLesson(activeLesson.id, {
+                    void onUpdateLesson(activeLesson.id, {
                       classe: nextClasse,
                       niveau: nextClasse,
                       codeEcole: activeLesson.codeEcole || school?.codeEcole || '',
-                    });
+                    }).catch(() => {});
                   }}
                   className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800"
                 >
@@ -446,10 +464,10 @@ export function LessonsView({
                   aria-label="Changer le groupe de la leçon"
                   value={activeLesson.groupe}
                   onChange={(e) =>
-                    onUpdateLesson(activeLesson.id, {
+                    void onUpdateLesson(activeLesson.id, {
                       groupe: e.target.value as TargetGroupe,
                       codeEcole: activeLesson.codeEcole || school?.codeEcole || '',
-                    })
+                    }).catch(() => {})
                   }
                   className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800"
                 >

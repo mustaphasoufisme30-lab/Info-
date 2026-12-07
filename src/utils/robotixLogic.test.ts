@@ -38,7 +38,10 @@ import {
   parseGoogleGeminiHttpResponse,
   resolveRechercheLink,
   sanitizeFrenchNameInput,
-  validateProfCodeChange,
+  assertAuthenticatedProfUser,
+  formatFirebaseAuthError,
+  formatFirestoreWriteError,
+  shouldFallbackToRedirectAuth,
   validateProjectFileSize,
   validateRechercheUrl,
   validateSb3File,
@@ -630,42 +633,30 @@ test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate 
   );
 });
 
-test('validateProfCodeChange verifies current code, minimum length, and confirmation', () => {
-  assert.equal(
-    validateProfCodeChange({
-      currentInput: '0000',
-      expectedCode: '1234',
-      newCode: '5678',
-      confirmCode: '5678',
-    }).ok,
-    false
+test('Prof Google Auth guard and Firestore/Auth error helpers work accurately', () => {
+  assert.throws(
+    () => assertAuthenticatedProfUser(null, 'créer une leçon'),
+    /Authentification Google Professeur requise/
   );
-  assert.equal(
-    validateProfCodeChange({
-      currentInput: '1234',
-      expectedCode: '1234',
-      newCode: '12',
-      confirmCode: '12',
-    }).ok,
-    false
+  assert.doesNotThrow(() =>
+    assertAuthenticatedProfUser({ uid: 'prof-1', email: 'prof@ecole.ma' }, 'créer une leçon')
   );
+
+  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/popup-blocked' }, false), true);
   assert.equal(
-    validateProfCodeChange({
-      currentInput: '1234',
-      expectedCode: '1234',
-      newCode: '5678',
-      confirmCode: '9999',
-    }).ok,
-    false
+    shouldFallbackToRedirectAuth({ code: 'auth/operation-not-supported-in-this-environment' }, false),
+    true
   );
-  const valid = validateProfCodeChange({
-    currentInput: ' 1234 ',
-    expectedCode: '1234',
-    newCode: ' 2026 ',
-    confirmCode: '2026',
-  });
-  assert.equal(valid.ok, true);
-  assert.equal(valid.nextCode, '2026');
+  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/popup-closed-by-user' }, true), false);
+  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/unauthorized-domain' }, true), false);
+  assert.equal(shouldFallbackToRedirectAuth({ code: 'auth/internal-error' }, true), true);
+
+  assert.match(formatFirebaseAuthError({ code: 'auth/unauthorized-domain' }), /Authorized domains/);
+  assert.match(formatFirebaseAuthError({ code: 'auth/popup-closed-by-user' }), /annulée/);
+  assert.match(
+    formatFirestoreWriteError({ code: 'permission-denied' }, 'supprimer la leçon'),
+    /Permission Firestore refusée/
+  );
 });
 
 test('generateStudentCode formats PRENOM-CLASSE-XXXX uppercase without accents or spaces', () => {

@@ -700,30 +700,90 @@ export function filterScratchProjectsForProf(
   });
 }
 
-export function validateProfCodeChange(params: {
-  currentInput: string;
-  expectedCode: string;
-  newCode: string;
-  confirmCode: string;
-}): { ok: boolean; nextCode?: string; error?: string } {
-  const current = params.currentInput.trim();
-  const expected = (params.expectedCode || '1234').trim();
-  const next = params.newCode.trim();
-  const confirm = params.confirmCode.trim();
+export function assertAuthenticatedProfUser(
+  currentUser: { uid?: string; email?: string | null } | null | undefined,
+  actionLabel = 'effectuer cette opération dans Firestore'
+): void {
+  if (!currentUser) {
+    throw new Error(
+      `Authentification Google Professeur requise pour ${actionLabel}. Connecte-toi avec Google dans « Mode Prof ».`
+    );
+  }
+}
 
-  if (current !== expected) {
-    return { ok: false, error: 'Le code Professeur actuel est incorrect.' };
+export function shouldFallbackToRedirectAuth(error: unknown, inIframe: boolean): boolean {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : '';
+
+  if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+    return true;
   }
-  if (next.length < 4) {
-    return {
-      ok: false,
-      error: 'Le nouveau code doit contenir au moins 4 caractères ou chiffres.',
-    };
+
+  if (
+    inIframe &&
+    code !== 'auth/popup-closed-by-user' &&
+    code !== 'auth/cancelled-popup-request' &&
+    code !== 'auth/unauthorized-domain' &&
+    code !== 'auth/invalid-api-key' &&
+    code !== 'auth/network-request-failed'
+  ) {
+    return true;
   }
-  if (next !== confirm) {
-    return { ok: false, error: 'La confirmation ne correspond pas au nouveau code.' };
+
+  return false;
+}
+
+export function formatFirebaseAuthError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : '';
+  const message = error instanceof Error ? error.message : String(error ?? '');
+
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Connexion Google annulée avant la fin.';
+    case 'auth/popup-blocked':
+      return 'La fenêtre pop-up Google a été bloquée par le navigateur. Redirection en cours…';
+    case 'auth/unauthorized-domain':
+      return 'Ce domaine n’est pas encore autorisé dans Firebase Authentication (Console Firebase > Authentication > Settings > Authorized domains).';
+    case 'auth/operation-not-allowed':
+      return 'Le fournisseur Google n’est pas activé dans Firebase Authentication (Console Firebase > Sign-in method).';
+    case 'auth/invalid-api-key':
+      return 'Clé API Firebase invalide ou manquante dans Settings > Secrets.';
+    case 'auth/network-request-failed':
+      return 'Erreur réseau lors de la connexion Google. Vérifie ta connexion Internet.';
+    default:
+      return message || 'Impossible de se connecter avec Google pour le moment.';
   }
-  return { ok: true, nextCode: next };
+}
+
+export function formatFirestoreWriteError(
+  error: unknown,
+  actionLabel = 'enregistrer les données'
+): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : '';
+  const message = error instanceof Error ? error.message : String(error ?? '');
+
+  if (message.includes('Authentification Google Professeur requise')) {
+    return message;
+  }
+  if (code === 'permission-denied' || message.toLowerCase().includes('permission')) {
+    return `Permission Firestore refusée pour ${actionLabel}. Vérifie que tu es connecté avec Google et que les règles Firestore de info-f6979 autorisent cet accès.`;
+  }
+  if (code === 'unauthenticated') {
+    return `Session expirée ou non authentifiée pour ${actionLabel}. Reconnecte-toi avec Google dans l’espace Professeur.`;
+  }
+  if (code === 'unavailable' || message.toLowerCase().includes('offline')) {
+    return `Service Firestore temporairement indisponible pour ${actionLabel}. Vérifie ta connexion et réessaie.`;
+  }
+  return `Erreur Firestore lors de l’opération (${actionLabel}) : ${message || 'échec inconnu'}.`;
 }
 
 function sanitizeCodeToken(value: string, fallback: string): string {

@@ -30,6 +30,7 @@ interface IdentificationViewProps {
   pendingRequest: StudentRequest | null;
   wasRefused: boolean;
   firestoreWarning: string | null;
+  firestoreError?: string | null;
   onSubmitRequest: (payload: {
     codeEcole: string;
     nom: string;
@@ -52,6 +53,7 @@ export function IdentificationView({
   pendingRequest,
   wasRefused,
   firestoreWarning,
+  firestoreError = null,
   onSubmitRequest,
   onReconnectValidatedStudent,
   onResetPending,
@@ -225,6 +227,15 @@ export function IdentificationView({
           </div>
         )}
 
+        {firestoreError && (
+          <div
+            role="alert"
+            className="mb-6 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-semibold text-rose-800"
+          >
+            <strong>⚠️ Erreur Firestore :</strong> {firestoreError}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
           {/* Colonne gauche : Visuel de bienvenue + explication enfant */}
           <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 flex flex-col justify-between">
@@ -324,9 +335,9 @@ export function IdentificationView({
                         onClick={onOpenProfModal}
                         className="underline font-bold hover:text-blue-950"
                       >
-                        Mode Prof (code 1234)
+                        {t.modeProf}
                       </button>{' '}
-                      pour créer ton École et choisir ton Code École secret (ex : ROBOTIX-FEZ-2026).
+                      pour te connecter avec Google, créer ton École et choisir ton Code École secret (ex : ROBOTIX-FEZ-2026).
                     </p>
                   </div>
                 )}

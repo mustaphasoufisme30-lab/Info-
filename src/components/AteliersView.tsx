@@ -340,7 +340,7 @@ export function AteliersView({
                 <div className="px-6 py-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="button"
-                    onClick={() => onToggleLike(item, actorId)}
+                    onClick={() => void onToggleLike(item, actorId).catch(() => {})}
                     aria-label={`Aimer le projet ${item.titre}`}
                     className={`px-4 py-2 rounded-xl text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap ${
                       hasLiked
@@ -359,7 +359,7 @@ export function AteliersView({
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => onToggleProjetSemaine(item)}
+                        onClick={() => void onToggleProjetSemaine(item).catch(() => {})}
                         className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap ${
                           item.projetSemaine
                             ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
@@ -375,7 +375,7 @@ export function AteliersView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteAtelier(item.id)}
+                        onClick={() => void onDeleteAtelier(item.id).catch(() => {})}
                         className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />

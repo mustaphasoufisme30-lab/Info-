@@ -9,9 +9,11 @@ interface TopNavProps {
   student?: Student | null;
   onLogoutStudent?: () => void;
   isProfMode: boolean;
+  profEmail?: string | null;
   pendingCount: number;
   scratchCount?: number;
   onClickModeProf: () => void;
+  onLogoutProf?: () => void;
 }
 
 function OrangeScratchCatIcon() {
@@ -34,9 +36,11 @@ export function TopNav({
   student,
   onLogoutStudent,
   isProfMode,
+  profEmail = null,
   pendingCount,
   scratchCount = 0,
   onClickModeProf,
+  onLogoutProf,
 }: TopNavProps) {
   const { t } = useLanguage();
 
@@ -129,6 +133,14 @@ export function TopNav({
               <span className="hidden sm:inline">{t.logout}</span>
             </button>
           )}
+          {isProfMode && profEmail && (
+            <span
+              title={profEmail}
+              className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900 max-w-[180px] truncate"
+            >
+              {profEmail}
+            </span>
+          )}
           <button
             type="button"
             onClick={onClickModeProf}
@@ -151,6 +163,18 @@ export function TopNav({
               <span className="font-mono text-[11px] font-bold">({pendingCount})</span>
             )}
           </button>
+          {isProfMode && onLogoutProf && (
+            <button
+              type="button"
+              onClick={onLogoutProf}
+              aria-label="Déconnexion Professeur"
+              title={profEmail ? `Déconnexion (${profEmail})` : 'Déconnexion'}
+              className="px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 border border-rose-200 bg-rose-50/90 text-rose-700 hover:bg-rose-100 hover:border-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Déconnexion</span>
+            </button>
+          )}
         </div>
       </div>
 

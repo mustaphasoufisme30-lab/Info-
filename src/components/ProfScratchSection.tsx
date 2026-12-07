@@ -280,7 +280,7 @@ export function ProfScratchSection({
                       <button
                         type="button"
                         aria-label={`Supprimer le projet ${fileName}`}
-                        onClick={() => onDeleteScratchProject(proj.id)}
+                        onClick={() => void onDeleteScratchProject(proj.id).catch(() => {})}
                         className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -600,7 +600,7 @@ export function ProfScratchSection({
                   <button
                     type="button"
                     aria-label={`Supprimer l'exercice ${ex.titre}`}
-                    onClick={() => onDeleteScratchExercise(ex.id)}
+                    onClick={() => void onDeleteScratchExercise(ex.id).catch(() => {})}
                     className="p-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />

@@ -116,7 +116,8 @@ interface ProfDashboardViewProps {
   ) => Promise<void>;
   onDeleteScratchProject: (projectId: string) => Promise<void>;
   onPreviewScratchAsStudent?: (classe: NiveauClasse) => void;
-  onExitProfMode: () => void;
+  profEmail: string | null;
+  onLogoutProf: () => Promise<void> | void;
 }
 
 type ProfSection = 'dashboard' | 'results' | 'scratch' | 'requests' | 'ateliers' | 'settings';
@@ -144,7 +145,8 @@ export function ProfDashboardView({
   onReviewScratchProject,
   onDeleteScratchProject,
   onPreviewScratchAsStudent,
-  onExitProfMode,
+  profEmail,
+  onLogoutProf,
 }: ProfDashboardViewProps) {
   const { lang, t } = useLanguage();
   const [section, setSection] = useState<ProfSection>(
@@ -169,6 +171,20 @@ export function ProfDashboardView({
   const [savingSchool, setSavingSchool] = useState(false);
   const [schoolMsg, setSchoolMsg] = useState<string | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const runProfAction = async (fn: () => Promise<unknown>) => {
+    setActionError(null);
+    try {
+      await fn();
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Impossible d'effectuer cette opération dans Firestore."
+      );
+    }
+  };
 
   const triggerCopy = async (key: string, text: string) => {
     await copyToClipboard(text);
@@ -236,8 +252,14 @@ export function ProfDashboardView({
     try {
       await onSaveSchool(nomEcole.trim(), codeEcole.trim(), currentSchool?.id);
       setSchoolMsg('✅ École et Code École sauvegardés dans Firestore en temps réel !');
-    } catch {
-      setSchoolMsg('⚠️ Impossible d’enregistrer dans Firestore. Vérifie les règles Firebase.');
+    } catch (err) {
+      setSchoolMsg(
+        `⚠️ ${
+          err instanceof Error
+            ? err.message
+            : 'Impossible d’enregistrer dans Firestore. Vérifie les règles Firebase.'
+        }`
+      );
     } finally {
       setSavingSchool(false);
     }
@@ -259,17 +281,40 @@ export function ProfDashboardView({
               ? `École : ${currentSchool.nomEcole} · Code École : ${currentSchool.codeEcole}`
               : 'Configure ton École dans « Paramètres École » pour commencer.'}
           </p>
+          {profEmail && (
+            <p className="text-xs font-bold text-slate-700 mt-1.5">
+              👤 Connecté avec Google :{' '}
+              <span className="font-mono text-blue-700">{profEmail}</span>
+            </p>
+          )}
         </div>
 
         <button
           type="button"
-          onClick={onExitProfMode}
-          className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+          onClick={() => void onLogoutProf()}
+          className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
         >
           <LogOut className="w-4 h-4" aria-hidden="true" />
-          <span>Quitter Mode Prof</span>
+          <span>Déconnexion</span>
         </button>
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="rounded-2xl bg-rose-50 border border-rose-200 p-4 flex items-center justify-between gap-3 text-sm font-bold text-rose-700"
+        >
+          <span>⚠️ {actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            aria-label="Fermer le message d'erreur"
+            className="p-1 rounded-lg hover:bg-rose-100 text-rose-700 shrink-0"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Statistiques temps réel (4 colonnes) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -646,7 +691,7 @@ export function ProfDashboardView({
                               onClick={async () => {
                                 setRegenBusyId(st.id);
                                 try {
-                                  await onRegenerateStudentCode(st);
+                                  await runProfAction(() => onRegenerateStudentCode(st));
                                 } finally {
                                   setRegenBusyId(null);
                                 }
@@ -901,7 +946,7 @@ export function ProfDashboardView({
                       onClick={async () => {
                         setActionBusyId(req.id);
                         try {
-                          await onAcceptRequest(req);
+                          await runProfAction(() => onAcceptRequest(req));
                         } finally {
                           setActionBusyId(null);
                         }
@@ -917,7 +962,7 @@ export function ProfDashboardView({
                       onClick={async () => {
                         setActionBusyId(req.id);
                         try {
-                          await onRefuseRequest(req.id);
+                          await runProfAction(() => onRefuseRequest(req.id));
                         } finally {
                           setActionBusyId(null);
                         }
@@ -997,7 +1042,7 @@ export function ProfDashboardView({
                     <div className="p-4 border-t border-amber-100 flex items-center gap-2.5">
                       <button
                         type="button"
-                        onClick={() => onPublishAtelier(item)}
+                        onClick={() => void runProfAction(() => onPublishAtelier(item))}
                         className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                       >
                         <Check className="w-4 h-4" aria-hidden="true" />
@@ -1005,7 +1050,7 @@ export function ProfDashboardView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteAtelier(item.id)}
+                        onClick={() => void runProfAction(() => onDeleteAtelier(item.id))}
                         className="flex-1 py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center justify-center gap-1.5"
                       >
                         <X className="w-4 h-4" aria-hidden="true" />
@@ -1069,7 +1114,7 @@ export function ProfDashboardView({
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => onToggleProjetSemaine(item)}
+                        onClick={() => void runProfAction(() => onToggleProjetSemaine(item))}
                         className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
                           item.projetSemaine
                             ? 'bg-amber-400 text-slate-950'
@@ -1083,7 +1128,7 @@ export function ProfDashboardView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteAtelier(item.id)}
+                        onClick={() => void runProfAction(() => onDeleteAtelier(item.id))}
                         className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1373,11 +1418,13 @@ export function ProfDashboardView({
                   const targetId = studentToDelete.id;
                   setDeletingStudent(true);
                   try {
-                    await onDeleteStudent(targetId);
-                    if (selectedStudent?.id === targetId) {
-                      setSelectedStudent(null);
-                    }
-                    setStudentToDelete(null);
+                    await runProfAction(async () => {
+                      await onDeleteStudent(targetId);
+                      if (selectedStudent?.id === targetId) {
+                        setSelectedStudent(null);
+                      }
+                      setStudentToDelete(null);
+                    });
                   } finally {
                     setDeletingStudent(false);
                   }

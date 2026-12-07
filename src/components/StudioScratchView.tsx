@@ -679,7 +679,7 @@ export function StudioScratchView({
                             aria-label={`Supprimer l'exercice ${ex.titre}`}
                             onClick={() => {
                               if (selectedExerciseId === ex.id) setSelectedExerciseId(null);
-                              onDeleteScratchExercise(ex.id);
+                              void onDeleteScratchExercise(ex.id).catch(() => {});
                             }}
                             className="p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200"
                           >
