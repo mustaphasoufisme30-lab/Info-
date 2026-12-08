@@ -21,6 +21,7 @@ import type {
   Exercise,
   ExerciseFileNature,
   ExerciseQuestion,
+  ExerciseSubmissionValidationStatus,
   GroupeClasse,
   Lesson,
   NiveauClasse,
@@ -39,6 +40,8 @@ import type {
 } from '../types';
 import {
   assertAuthenticatedProfUser,
+  canStudentDeleteExerciseSubmission,
+  findUnvalidatedExerciseResultsForSubmission,
   formatFirestoreWriteError,
   generateStudentCode,
   isValidNiveauClasse,
@@ -155,6 +158,10 @@ export function useRobotixData() {
             classe: toValidClasse(data.classe),
             groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
             avatar: (data.avatar === 'fille' ? 'fille' : 'garcon') as AvatarKey,
+            photo_URL:
+              typeof data.photo_URL === 'string' && data.photo_URL.trim()
+                ? data.photo_URL.trim()
+                : undefined,
             codeEcole: String(data.codeEcole ?? ''),
             codeEleve:
               typeof data.codeEleve === 'string' && data.codeEleve.trim()
@@ -200,6 +207,10 @@ export function useRobotixData() {
                 ? data.parentNom.trim()
                 : undefined,
             avatar: (data.avatar === 'fille' ? 'fille' : 'garcon') as AvatarKey,
+            photo_URL:
+              typeof data.photo_URL === 'string' && data.photo_URL.trim()
+                ? data.photo_URL.trim()
+                : undefined,
             points: Number(data.points ?? 0),
             badges: Array.isArray(data.badges) ? data.badges.map(String) : [],
             derniereActivite: String(data.derniereActivite ?? ''),
@@ -451,6 +462,10 @@ export function useRobotixData() {
             fichier_taille_ko: Number(data.fichier_taille_ko ?? 0),
             commentaireEleve:
               typeof data.commentaireEleve === 'string' ? data.commentaireEleve : '',
+            statutValidation:
+              data.statutValidation === 'valide' || data.statutValidation === 'non_valide'
+                ? (data.statutValidation as ExerciseSubmissionValidationStatus)
+                : '',
             dateEnvoi: String(data.dateEnvoi ?? ''),
           };
         });
@@ -545,6 +560,7 @@ export function useRobotixData() {
           prenom: cleanPrenom,
           nomArabe: cleanNomArabe,
           prenomArabe: cleanPrenomArabe,
+          photo_URL: payload.photo_URL?.trim() || '',
           codeEcole: payload.codeEcole.trim().toUpperCase(),
           codeEleve: autoCode,
           createdAt: new Date().toISOString(),
@@ -586,6 +602,7 @@ export function useRobotixData() {
           points: 0,
           badges: [],
           avatar: request.avatar,
+          photo_URL: request.photo_URL?.trim() || '',
           derniereActivite: new Date().toISOString(),
         });
         await deleteDoc(doc(db, 'requests', request.id));
@@ -1264,6 +1281,7 @@ export function useRobotixData() {
           fichier_data: payload.fichier_data,
           fichier_taille_ko: payload.fichier_taille_ko,
           commentaireEleve: payload.commentaireEleve?.trim() || '',
+          statutValidation: '',
           dateEnvoi: new Date().toISOString(),
         });
       } catch (error) {
@@ -1294,6 +1312,103 @@ export function useRobotixData() {
       }
     },
     [requireProfAuthForWrite, reportWriteError]
+  );
+
+  const validateExerciseSubmission = useCallback(
+    async (submissionId: string, statutValidation: 'valide' | 'non_valide') => {
+      requireProfAuthForWrite('valider un exercice envoyé');
+      setFirestoreError(null);
+      try {
+        await updateDoc(doc(db, 'exercise_submissions', submissionId), {
+          statutValidation,
+        });
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `exercise_submissions/${submissionId}`,
+          statutValidation === 'valide' ? 'valider l’exercice' : 'marquer l’exercice non validé'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
+  const deleteOwnExerciseSubmission = useCallback(
+    async (
+      submission: StudentExerciseSubmission,
+      currentStudentId: string,
+      allResults: Result[]
+    ) => {
+      setFirestoreError(null);
+      const permission = canStudentDeleteExerciseSubmission(submission, currentStudentId);
+      if (!permission.allowed) {
+        const reason = permission.reason || 'Suppression impossible.';
+        setFirestoreError(reason);
+        throw new Error(reason);
+      }
+
+      try {
+        await deleteDoc(doc(db, 'exercise_submissions', submission.id));
+        const matchingResults = findUnvalidatedExerciseResultsForSubmission(
+          allResults,
+          submission
+        );
+        if (matchingResults.length > 0) {
+          await Promise.all(
+            matchingResults.map((res) =>
+              deleteDoc(doc(db, 'results', res.id)).catch(() => {})
+            )
+          );
+        }
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `exercise_submissions/${submission.id}`,
+          'supprimer votre fichier d’exercice'
+        );
+      }
+    },
+    [reportWriteError]
+  );
+
+  const deleteResult = useCallback(
+    async (resultId: string) => {
+      requireProfAuthForWrite('supprimer un résultat');
+      setFirestoreError(null);
+      try {
+        await deleteDoc(doc(db, 'results', resultId));
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `results/${resultId}`,
+          'supprimer le résultat'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
+  const updateStudentProfileAppearance = useCallback(
+    async (studentId: string, avatar: AvatarKey, photoUrl: string) => {
+      setFirestoreError(null);
+      try {
+        await updateDoc(doc(db, 'students', studentId), {
+          avatar,
+          photo_URL: photoUrl.trim(),
+        });
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `students/${studentId}`,
+          'mettre à jour l’avatar ou la photo de profil'
+        );
+      }
+    },
+    [reportWriteError]
   );
 
   const loading = !(loadedFlags.schools && loadedFlags.students && loadedFlags.requests);
@@ -1340,5 +1455,9 @@ export function useRobotixData() {
     deleteScratchProject,
     submitStudentExerciseFile,
     deleteExerciseSubmission,
+    validateExerciseSubmission,
+    deleteOwnExerciseSubmission,
+    deleteResult,
+    updateStudentProfileAppearance,
   };
 }

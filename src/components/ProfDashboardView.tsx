@@ -47,11 +47,11 @@ import {
   filterValidatedStudentsForProf,
   formatProfStudentNames,
   formatShortDate,
-  getAvatarEmoji,
   getRobotixLevel,
 } from '../utils/robotixLogic';
 import { triggerExerciseSubmissionDownload } from '../utils/mediaAndPdf';
 import { ProfScratchSection } from './ProfScratchSection';
+import { StudentAvatar } from './StudentAvatar';
 import { useLanguage } from '../context/LanguageContext';
 import { formatLevelForLang, formatTargetGroupForLang } from '../utils/i18n';
 
@@ -120,6 +120,11 @@ interface ProfDashboardViewProps {
   ) => Promise<void>;
   onDeleteScratchProject: (projectId: string) => Promise<void>;
   onDeleteExerciseSubmission: (submissionId: string) => Promise<void>;
+  onValidateExerciseSubmission: (
+    submissionId: string,
+    statutValidation: 'valide' | 'non_valide'
+  ) => Promise<void>;
+  onDeleteResult: (resultId: string) => Promise<void>;
   onPreviewScratchAsStudent?: (classe: NiveauClasse) => void;
   profEmail: string | null;
   onLogoutProf: () => Promise<void> | void;
@@ -151,6 +156,8 @@ export function ProfDashboardView({
   onReviewScratchProject,
   onDeleteScratchProject,
   onDeleteExerciseSubmission,
+  onValidateExerciseSubmission,
+  onDeleteResult,
   onPreviewScratchAsStudent,
   profEmail,
   onLogoutProf,
@@ -168,6 +175,9 @@ export function ProfDashboardView({
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
   const [deletingStudent, setDeletingStudent] = useState(false);
+  const [resultToDelete, setResultToDelete] = useState<Result | null>(null);
+  const [deletingResult, setDeletingResult] = useState(false);
+  const [validatingSubId, setValidatingSubId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [regenBusyId, setRegenBusyId] = useState<string | null>(null);
 
@@ -595,12 +605,14 @@ export function ProfDashboardView({
                     return (
                       <tr key={st.id} className="hover:bg-slate-50/70 align-middle">
                         <td className="py-3.5 pe-3">
-                          <div
-                            aria-hidden="true"
-                            className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-2xl shrink-0"
-                          >
-                            {getAvatarEmoji(st.avatar)}
-                          </div>
+                          <StudentAvatar
+                            avatar={st.avatar}
+                            photoUrl={st.photo_URL}
+                            alt={frenchFullName}
+                            sizeClass="w-10 h-10"
+                            textClass="text-2xl"
+                            roundedClass="rounded-xl"
+                          />
                         </td>
                         <td className="py-3.5 px-3 whitespace-nowrap">
                           <div className="font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
@@ -837,7 +849,8 @@ export function ProfDashboardView({
                     <th className="py-3 px-3">Leçon</th>
                     <th className="py-3 px-3">Type</th>
                     <th className="py-3 px-3">Note /20</th>
-                    <th className="py-3 pl-3">Date</th>
+                    <th className="py-3 px-3">Date</th>
+                    <th className="py-3 ps-3 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -847,16 +860,22 @@ export function ProfDashboardView({
                       lessons.find((l) => l.id === res.lessonId)?.titre ?? 'Leçon ROBOTIX';
                     const classe = res.classe ?? st?.classe ?? '—';
                     const groupe = res.groupe ?? st?.groupe ?? '—';
+                    const studentDisplayName = st ? `${st.prenom} ${st.nom}` : 'Élève';
                     return (
-                      <tr key={res.id} className="hover:bg-slate-50/70">
+                      <tr key={res.id} className="hover:bg-slate-50/70 align-middle">
                         <td className="py-3 pr-4 font-bold text-slate-900 whitespace-nowrap">
                           {st ? (
-                            <>
-                              <span className="mr-2" aria-hidden="true">
-                                {getAvatarEmoji(st.avatar)}
-                              </span>
-                              {st.prenom} {st.nom}
-                            </>
+                            <div className="flex items-center gap-2">
+                              <StudentAvatar
+                                avatar={st.avatar}
+                                photoUrl={st.photo_URL}
+                                alt={studentDisplayName}
+                                sizeClass="w-8 h-8"
+                                textClass="text-lg"
+                                roundedClass="rounded-lg"
+                              />
+                              <span>{studentDisplayName}</span>
+                            </div>
                           ) : (
                             'Élève'
                           )}
@@ -879,8 +898,19 @@ export function ProfDashboardView({
                         <td className="py-3 px-3 font-mono font-bold text-blue-600 tabular-nums whitespace-nowrap">
                           {res.score} / 20
                         </td>
-                        <td className="py-3 pl-3 text-xs text-slate-500 whitespace-nowrap">
+                        <td className="py-3 px-3 text-xs text-slate-500 whitespace-nowrap">
                           {formatShortDate(res.date)}
+                        </td>
+                        <td className="py-3 ps-3 text-end whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setResultToDelete(res)}
+                            aria-label={`Supprimer le résultat de ${studentDisplayName} pour ${lessonTitle}`}
+                            className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Supprimer</span>
+                          </button>
                         </td>
                       </tr>
                     );
@@ -907,66 +937,140 @@ export function ProfDashboardView({
               </div>
             ) : (
               <div className="space-y-3">
-                {filteredExerciseSubmissions.map((sub) => (
-                  <div
-                    key={sub.id}
-                    className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase border ${
-                            sub.natureFichier === 'word'
-                              ? 'bg-blue-50 text-blue-700 border-blue-200'
-                              : sub.natureFichier === 'image'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-rose-50 text-rose-700 border-rose-200'
-                          }`}
-                        >
-                          {sub.natureFichier}
-                        </span>
-                        <span className="font-bold text-slate-900 text-sm">
-                          {sub.elevePrenom} {sub.eleveNom}
-                        </span>
-                        <span className="text-xs text-slate-600">
-                          ({formatLevelForLang(sub.classe, lang)} · {sub.groupe})
-                        </span>
-                        <span className="text-xs font-semibold text-indigo-700">
-                          · {sub.lessonTitre}
-                        </span>
+                {filteredExerciseSubmissions.map((sub) => {
+                  const matchedStudent = students.find((s) => s.id === sub.studentId);
+                  const isBusy = validatingSubId === sub.id;
+                  return (
+                    <div
+                      key={sub.id}
+                      className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 flex items-start gap-3">
+                        <StudentAvatar
+                          avatar={matchedStudent?.avatar ?? 'garcon'}
+                          photoUrl={matchedStudent?.photo_URL}
+                          alt={`${sub.elevePrenom} ${sub.eleveNom}`}
+                          sizeClass="w-9 h-9"
+                          textClass="text-lg"
+                          roundedClass="rounded-xl"
+                        />
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase border ${
+                                sub.natureFichier === 'word'
+                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                  : sub.natureFichier === 'image'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                              }`}
+                            >
+                              {sub.natureFichier}
+                            </span>
+                            <span className="font-bold text-slate-900 text-sm">
+                              {sub.elevePrenom} {sub.eleveNom}
+                            </span>
+                            <span className="text-xs text-slate-600">
+                              ({formatLevelForLang(sub.classe, lang)} · {sub.groupe})
+                            </span>
+                            <span className="text-xs font-semibold text-indigo-700">
+                              · {sub.lessonTitre}
+                            </span>
+                            {sub.statutValidation === 'valide' ? (
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-extrabold">
+                                ✅ Validé
+                              </span>
+                            ) : sub.statutValidation === 'non_valide' ? (
+                              <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-extrabold">
+                                ❌ Pas validé
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                                ⏳ En attente
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-mono text-slate-600 break-all">
+                            {sub.fichier_nom} · {sub.fichier_taille_ko} Ko ·{' '}
+                            {formatShortDate(sub.dateEnvoi)}
+                          </p>
+                          {sub.commentaireEleve && (
+                            <p className="text-xs text-slate-700">💬 {sub.commentaireEleve}</p>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-xs font-mono text-slate-600 break-all">
-                        {sub.fichier_nom} · {sub.fichier_taille_ko} Ko · {formatShortDate(sub.dateEnvoi)}
-                      </p>
-                      {sub.commentaireEleve && (
-                        <p className="text-xs text-slate-700">💬 {sub.commentaireEleve}</p>
-                      )}
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          triggerExerciseSubmissionDownload(sub.fichier_data, sub.fichier_nom)
-                        }
-                        className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                      >
-                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{t.exDownloadFileBtn}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          runProfAction(() => onDeleteExerciseSubmission(sub.id))
-                        }
-                        className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{t.lessonsDeleteBtn}</span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={async () => {
+                            setValidatingSubId(sub.id);
+                            try {
+                              await runProfAction(() =>
+                                onValidateExerciseSubmission(sub.id, 'valide')
+                              );
+                            } finally {
+                              setValidatingSubId(null);
+                            }
+                          }}
+                          aria-pressed={sub.statutValidation === 'valide'}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
+                            sub.statutValidation === 'valide'
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                          } disabled:opacity-60`}
+                        >
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Valider</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={async () => {
+                            setValidatingSubId(sub.id);
+                            try {
+                              await runProfAction(() =>
+                                onValidateExerciseSubmission(sub.id, 'non_valide')
+                              );
+                            } finally {
+                              setValidatingSubId(null);
+                            }
+                          }}
+                          aria-pressed={sub.statutValidation === 'non_valide'}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
+                            sub.statutValidation === 'non_valide'
+                              ? 'bg-rose-600 text-white border-rose-600'
+                              : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                          } disabled:opacity-60`}
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Pas validé</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            triggerExerciseSubmissionDownload(sub.fichier_data, sub.fichier_nom)
+                          }
+                          className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                        >
+                          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t.exDownloadFileBtn}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            runProfAction(() => onDeleteExerciseSubmission(sub.id))
+                          }
+                          className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t.lessonsDeleteBtn}</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1015,9 +1119,14 @@ export function ProfDashboardView({
                   className="rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 bg-slate-50/50"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-3xl shrink-0">
-                      {getAvatarEmoji(req.avatar)}
-                    </div>
+                    <StudentAvatar
+                      avatar={req.avatar}
+                      photoUrl={req.photo_URL}
+                      alt={formatProfStudentNames(req).frenchFullName}
+                      sizeClass="w-12 h-12"
+                      textClass="text-3xl"
+                      roundedClass="rounded-2xl"
+                    />
                     <div>
                       <p className="font-display text-lg font-extrabold text-slate-900 flex flex-wrap items-center gap-1.5">
                         <span dir="ltr">{formatProfStudentNames(req).frenchFullName}</span>
@@ -1353,9 +1462,14 @@ export function ProfDashboardView({
           <div className="bg-white rounded-3xl border border-slate-200 max-w-xl w-full p-6 sm:p-7 space-y-5 shadow-xl my-8">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-4xl">
-                  {getAvatarEmoji(selectedStudent.avatar)}
-                </div>
+                <StudentAvatar
+                  avatar={selectedStudent.avatar}
+                  photoUrl={selectedStudent.photo_URL}
+                  alt={`${selectedStudent.prenom} ${selectedStudent.nom}`}
+                  sizeClass="w-14 h-14"
+                  textClass="text-4xl"
+                  roundedClass="rounded-2xl"
+                />
                 <div>
                   <h3
                     id="student-detail-title"
@@ -1527,6 +1641,58 @@ export function ProfDashboardView({
                 className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-bold transition-colors"
               >
                 {deletingStudent ? 'Suppression…' : 'Oui'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CONFIRMATION SUPPRESSION RÉSULTAT */}
+      {resultToDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-result-title"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3
+              id="confirm-delete-result-title"
+              className="font-display text-lg font-extrabold text-slate-900"
+            >
+              Supprimer ce résultat ?
+            </h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Ce résultat ({resultToDelete.score}/20) sera supprimé définitivement. L&apos;élève ne
+              sera pas supprimé.
+            </p>
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingResult}
+                onClick={() => setResultToDelete(null)}
+                className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition-colors"
+              >
+                Non
+              </button>
+              <button
+                type="button"
+                disabled={deletingResult}
+                onClick={async () => {
+                  const targetId = resultToDelete.id;
+                  setDeletingResult(true);
+                  try {
+                    await runProfAction(async () => {
+                      await onDeleteResult(targetId);
+                      setResultToDelete(null);
+                    });
+                  } finally {
+                    setDeletingResult(false);
+                  }
+                }}
+                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-bold transition-colors"
+              >
+                {deletingResult ? 'Suppression…' : 'Oui'}
               </button>
             </div>
           </div>

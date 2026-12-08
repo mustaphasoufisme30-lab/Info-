@@ -366,6 +366,12 @@ export default function App() {
             onRecordResult={data.recordQuizResult}
             onSubmitExerciseFile={data.submitStudentExerciseFile}
             onDeleteExerciseSubmission={data.deleteExerciseSubmission}
+            onValidateExerciseSubmission={data.validateExerciseSubmission}
+            onDeleteOwnExerciseSubmission={(sub) =>
+              activeStudent
+                ? data.deleteOwnExerciseSubmission(sub, activeStudent.id, data.results)
+                : Promise.reject(new Error('Non connecté'))
+            }
           />
         )}
 
@@ -409,6 +415,7 @@ export default function App() {
             scratchCount={studentScratchCount}
             onOpenScratch={() => setActiveTab('scratch')}
             onSwitchStudent={handleStudentLogout}
+            onUpdateAppearance={data.updateStudentProfileAppearance}
           />
         )}
 
@@ -443,6 +450,8 @@ export default function App() {
             onReviewScratchProject={data.reviewScratchProject}
             onDeleteScratchProject={data.deleteScratchProject}
             onDeleteExerciseSubmission={data.deleteExerciseSubmission}
+            onValidateExerciseSubmission={data.validateExerciseSubmission}
+            onDeleteResult={data.deleteResult}
             onPreviewScratchAsStudent={(classe) => {
               setScratchPreviewClasse(classe);
               setActiveTab('scratch');

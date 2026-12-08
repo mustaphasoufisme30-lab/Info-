@@ -99,6 +99,11 @@ interface LessonsViewProps {
     commentaireEleve?: string;
   }) => Promise<void>;
   onDeleteExerciseSubmission: (submissionId: string) => Promise<void>;
+  onValidateExerciseSubmission?: (
+    submissionId: string,
+    statutValidation: 'valide' | 'non_valide'
+  ) => Promise<void>;
+  onDeleteOwnExerciseSubmission?: (submission: StudentExerciseSubmission) => Promise<void>;
 }
 
 const LEVEL_EMOJIS: Record<NiveauClasse, string> = {
@@ -125,6 +130,8 @@ export function LessonsView({
   onRecordResult,
   onSubmitExerciseFile,
   onDeleteExerciseSubmission,
+  onValidateExerciseSubmission,
+  onDeleteOwnExerciseSubmission,
 }: LessonsViewProps) {
   const { lang, t } = useLanguage();
   // Filtres Mode Prof uniquement ("Voir par Classe : Tous / 1APIC / 2APIC / 3APIC")
@@ -612,6 +619,8 @@ export function LessonsView({
               submissions={exerciseSubmissions}
               onSubmitExerciseFile={onSubmitExerciseFile}
               onDeleteExerciseSubmission={onDeleteExerciseSubmission}
+              onValidateExerciseSubmission={onValidateExerciseSubmission}
+              onDeleteOwnExerciseSubmission={onDeleteOwnExerciseSubmission}
             />
           </div>
         )}

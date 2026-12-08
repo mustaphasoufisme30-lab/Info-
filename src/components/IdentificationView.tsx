@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
-import { Lock, CheckCircle2, Clock, Sparkles, ArrowRight, RotateCcw, LogIn } from 'lucide-react';
+import {
+  Lock,
+  CheckCircle2,
+  Clock,
+  Sparkles,
+  ArrowRight,
+  RotateCcw,
+  LogIn,
+  Camera,
+  ImagePlus,
+} from 'lucide-react';
 import { db } from '../firebase';
 import type {
   AvatarKey,
@@ -15,14 +25,16 @@ import {
   CLASSES,
   GROUPES,
   findStudentByNomPrenom,
-  getAvatarEmoji,
   isValidNiveauClasse,
   sanitizeFrenchNameInput,
+  validateAvatarOrPhotoSelection,
   verifySchoolCode,
 } from '../utils/robotixLogic';
+import { compressImageToBase64 } from '../utils/mediaAndPdf';
 import { useLanguage } from '../context/LanguageContext';
 import { LANGUAGE_OPTIONS, formatLevelForLang, formatTargetGroupForLang } from '../utils/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { StudentAvatar } from './StudentAvatar';
 
 interface IdentificationViewProps {
   schools: School[];
@@ -35,11 +47,10 @@ interface IdentificationViewProps {
     codeEcole: string;
     nom: string;
     prenom: string;
-    nomArabe?: string;
-    prenomArabe?: string;
     classe: NiveauClasse;
     groupe: GroupeClasse;
     avatar: AvatarKey;
+    photo_URL?: string;
   }) => Promise<void>;
   onReconnectValidatedStudent: (studentId: string) => void;
   onResetPending: () => void;
@@ -64,11 +75,13 @@ export function IdentificationView({
   const [codeEcole, setCodeEcole] = useState('');
   const [nomFr, setNomFr] = useState('');
   const [prenomFr, setPrenomFr] = useState('');
-  const [nomArabe, setNomArabe] = useState('');
-  const [prenomArabe, setPrenomArabe] = useState('');
   const [classe, setClasse] = useState<'' | NiveauClasse>('');
   const [groupe, setGroupe] = useState<GroupeClasse>('Groupe A');
+  const [avatarMode, setAvatarMode] = useState<'avatar' | 'photo'>('avatar');
   const [avatar, setAvatar] = useState<AvatarKey>('fille');
+  const [photoUrl, setPhotoUrl] = useState('');
+  const [photoSizeKb, setPhotoSizeKb] = useState<number | null>(null);
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [imgError, setImgError] = useState(false);
@@ -127,6 +140,26 @@ export function IdentificationView({
     }
   };
 
+    const handlePhotoFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErrorMsg(null);
+    setCompressingPhoto(true);
+    try {
+      const compressed = await compressImageToBase64(file, 400, 0.72);
+      setAvatarMode('photo');
+      setPhotoUrl(compressed.dataUrl);
+      setPhotoSizeKb(compressed.sizeKb);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Impossible de traiter la photo sélectionnée.'
+      );
+    } finally {
+      setCompressingPhoto(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -141,6 +174,12 @@ export function IdentificationView({
 
     if (!isValidNiveauClasse(classe)) {
       setErrorMsg(t.idClassRequiredError);
+      return;
+    }
+
+    const appearance = validateAvatarOrPhotoSelection(avatarMode, avatar, photoUrl);
+    if (!appearance.ok) {
+      setErrorMsg(appearance.error);
       return;
     }
 
@@ -163,11 +202,10 @@ export function IdentificationView({
         codeEcole: matchedSchool.codeEcole,
         nom: cleanNomFr,
         prenom: cleanPrenomFr,
-        nomArabe: nomArabe.trim(),
-        prenomArabe: prenomArabe.trim(),
         classe,
         groupe,
-        avatar,
+        avatar: appearance.avatar,
+        photo_URL: appearance.photo_URL,
       });
     } catch {
       setErrorMsg(
@@ -281,8 +319,15 @@ export function IdentificationView({
           <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 flex flex-col justify-center">
             {pendingRequest ? (
               <div className="text-center py-8 px-4 max-w-md mx-auto">
-                <div className="w-20 h-20 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-5xl mx-auto mb-5">
-                  {getAvatarEmoji(pendingRequest.avatar)}
+                <div className="flex justify-center mb-5">
+                  <StudentAvatar
+                    avatar={pendingRequest.avatar}
+                    photoUrl={pendingRequest.photo_URL}
+                    alt={`${pendingRequest.prenom} ${pendingRequest.nom}`}
+                    sizeClass="w-20 h-20"
+                    textClass="text-5xl"
+                    roundedClass="rounded-2xl"
+                  />
                 </div>
                 <div className="inline-flex items-center gap-2 text-emerald-700 font-semibold text-sm mb-3">
                   <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
@@ -478,46 +523,6 @@ export function IdentificationView({
                     <p className="text-xs font-semibold text-red-700/90">{t.idFrenchNameHint}</p>
                   </div>
 
-                  {/* Nom & Prénom en arabe (affichés en AR comme avant, facultatifs en FR/EN) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label
-                        htmlFor="id-prenom-ar"
-                        className="block text-sm font-semibold text-slate-700 mb-1.5"
-                      >
-                        {t.idFirstNameArLabel}
-                      </label>
-                      <input
-                        id="id-prenom-ar"
-                        data-testid="input-prenom-ar"
-                        type="text"
-                        dir="rtl"
-                        value={prenomArabe}
-                        onChange={(e) => setPrenomArabe(e.target.value)}
-                        placeholder="آية"
-                        className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-slate-900"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="id-nom-ar"
-                        className="block text-sm font-semibold text-slate-700 mb-1.5"
-                      >
-                        {t.idLastNameArLabel}
-                      </label>
-                      <input
-                        id="id-nom-ar"
-                        data-testid="input-nom-ar"
-                        type="text"
-                        dir="rtl"
-                        value={nomArabe}
-                        onChange={(e) => setNomArabe(e.target.value)}
-                        placeholder="بنعلي"
-                        className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-slate-900"
-                      />
-                    </div>
-                  </div>
-
                   {/* Classe et Groupe */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
@@ -571,43 +576,141 @@ export function IdentificationView({
                     </div>
                   </div>
 
-                  {/* Choix Avatar (Fille ou Garçon) */}
-                  <div>
-                    <span className="block text-sm font-semibold text-slate-700 mb-2">
-                      {t.idAvatarLabel}
+                  {/* Choix OBLIGATOIRE : Option 1 (Avatar parmi 2) OU Option 2 (Photo Caméra / Galerie compressée) */}
+                  <div
+                    data-testid="avatar-or-photo-picker"
+                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3"
+                  >
+                    <span className="block text-sm font-bold text-slate-800">
+                      🎭 Choisis ton image de profil (1 option obligatoire)
                     </span>
-                    <div className="grid grid-cols-2 gap-3">
-                      {AVATARS.map((item) => {
-                        const selected = avatar === item.key;
-                        const avatarLabel = item.key === 'fille' ? t.idGirl : t.idBoy;
-                        return (
-                          <button
-                            key={item.key}
-                            type="button"
-                            onClick={() => setAvatar(item.key)}
-                            aria-label={avatarLabel}
-                            aria-pressed={selected}
-                            className={`flex items-center justify-center gap-3 py-3.5 px-4 rounded-2xl border-2 transition-all ${
-                              selected
-                                ? 'border-blue-600 bg-blue-50 shadow-sm'
-                                : 'border-slate-200 bg-white hover:border-slate-300'
-                            }`}
-                          >
-                            <span className="text-4xl" aria-hidden="true">
-                              {item.emoji}
-                            </span>
-                            <span className="text-sm font-bold text-slate-800">
-                              {avatarLabel}
-                            </span>
-                          </button>
-                        );
-                      })}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        aria-pressed={avatarMode === 'avatar'}
+                        onClick={() => {
+                          setAvatarMode('avatar');
+                          setErrorMsg(null);
+                        }}
+                        className={`px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-bold transition-all text-start ${
+                          avatarMode === 'avatar'
+                            ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-xs'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300'
+                        }`}
+                      >
+                        Option 1 : Choisir un avatar (2 choix)
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={avatarMode === 'photo'}
+                        onClick={() => {
+                          setAvatarMode('photo');
+                          setErrorMsg(null);
+                        }}
+                        className={`px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-bold transition-all text-start ${
+                          avatarMode === 'photo'
+                            ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-xs'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300'
+                        }`}
+                      >
+                        Option 2 : Photo (Caméra ou Galerie)
+                      </button>
                     </div>
+
+                    {avatarMode === 'avatar' ? (
+                      <div className="grid grid-cols-2 gap-3 pt-1">
+                        {AVATARS.map((item) => {
+                          const selected = avatar === item.key;
+                          const avatarLabel = item.key === 'fille' ? t.idGirl : t.idBoy;
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() => {
+                                setAvatarMode('avatar');
+                                setAvatar(item.key);
+                              }}
+                              aria-label={avatarLabel}
+                              aria-pressed={selected}
+                              className={`flex items-center justify-center gap-3 py-3.5 px-4 rounded-2xl border-2 transition-all ${
+                                selected
+                                  ? 'border-blue-600 bg-white shadow-sm'
+                                  : 'border-slate-200 bg-white/80 hover:border-slate-300'
+                              }`}
+                            >
+                              <span className="text-4xl" aria-hidden="true">
+                                {item.emoji}
+                              </span>
+                              <span className="text-sm font-bold text-slate-800">
+                                {avatarLabel}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+                            <Camera className="w-4 h-4" aria-hidden="true" />
+                            <span>Prendre une photo (Caméra)</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              capture="user"
+                              disabled={compressingPhoto || submitting}
+                              onChange={handlePhotoFileSelected}
+                              className="sr-only"
+                            />
+                          </label>
+                          <label className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+                            <ImagePlus className="w-4 h-4 text-blue-600" aria-hidden="true" />
+                            <span>Choisir dans la galerie</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              disabled={compressingPhoto || submitting}
+                              onChange={handlePhotoFileSelected}
+                              className="sr-only"
+                            />
+                          </label>
+                        </div>
+
+                        {compressingPhoto && (
+                          <p className="text-xs font-semibold text-blue-700">
+                            Compression de la photo en cours…
+                          </p>
+                        )}
+
+                        {photoUrl ? (
+                          <div className="flex items-center gap-3 pt-1">
+                            <img
+                              src={photoUrl}
+                              alt="Aperçu photo élève"
+                              className="w-16 h-16 rounded-2xl object-cover border-2 border-blue-200"
+                            />
+                            <div className="text-xs text-slate-600">
+                              <p className="font-bold text-emerald-700">✅ Photo prête et compressée</p>
+                              {photoSizeKb !== null && (
+                                <p className="font-mono text-[11px] text-slate-500">
+                                  Taille : {photoSizeKb} Ko
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-500">
+                            Prends une photo avec ton téléphone ou choisis une image dans ta galerie.
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || compressingPhoto}
                     className="w-full py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-base transition-colors flex items-center justify-center gap-2 shadow-sm"
                   >
                     <Sparkles className="w-5 h-5" aria-hidden="true" />

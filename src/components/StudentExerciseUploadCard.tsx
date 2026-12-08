@@ -8,16 +8,19 @@ import {
   Trash2,
   CheckCircle2,
   AlertCircle,
+  Check,
   X,
 } from 'lucide-react';
 import type {
   ExerciseFileNature,
+  ExerciseSubmissionValidationStatus,
   Lesson,
   School,
   Student,
   StudentExerciseSubmission,
 } from '../types';
 import {
+  canStudentDeleteExerciseSubmission,
   filterExerciseSubmissionsForProf,
   filterExerciseSubmissionsForStudent,
   formatShortDate,
@@ -47,6 +50,11 @@ interface StudentExerciseUploadCardProps {
     commentaireEleve?: string;
   }) => Promise<void>;
   onDeleteExerciseSubmission?: (submissionId: string) => Promise<void>;
+  onValidateExerciseSubmission?: (
+    submissionId: string,
+    statutValidation: 'valide' | 'non_valide'
+  ) => Promise<void>;
+  onDeleteOwnExerciseSubmission?: (submission: StudentExerciseSubmission) => Promise<void>;
 }
 
 const ACCEPT_BY_NATURE: Record<ExerciseFileNature, string> = {
@@ -80,6 +88,28 @@ function NatureBadge({ nature }: { nature: ExerciseFileNature }) {
   );
 }
 
+function ValidationBadge({ status }: { status?: ExerciseSubmissionValidationStatus }) {
+  if (status === 'valide') {
+    return (
+      <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-extrabold">
+        ✅ Validé
+      </span>
+    );
+  }
+  if (status === 'non_valide') {
+    return (
+      <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-extrabold">
+        ❌ Pas validé
+      </span>
+    );
+  }
+  return (
+    <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+      ⏳ En attente
+    </span>
+  );
+}
+
 export function StudentExerciseUploadCard({
   lesson,
   student,
@@ -88,6 +118,8 @@ export function StudentExerciseUploadCard({
   submissions,
   onSubmitExerciseFile,
   onDeleteExerciseSubmission,
+  onValidateExerciseSubmission,
+  onDeleteOwnExerciseSubmission,
 }: StudentExerciseUploadCardProps) {
   const { lang, t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -105,6 +137,8 @@ export function StudentExerciseUploadCard({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [validatingId, setValidatingId] = useState<string | null>(null);
+  const [ownSubToDelete, setOwnSubToDelete] = useState<StudentExerciseSubmission | null>(null);
 
   const studentOwnSubmissions = filterExerciseSubmissionsForStudent(
     submissions,
@@ -196,6 +230,41 @@ export function StudentExerciseUploadCard({
     }
   };
 
+  const handleValidateSubmission = async (
+    id: string,
+    statutValidation: 'valide' | 'non_valide'
+  ) => {
+    if (!onValidateExerciseSubmission) return;
+    setValidatingId(id);
+    try {
+      await onValidateExerciseSubmission(id, statutValidation);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Impossible de mettre à jour la validation.'
+      );
+    } finally {
+      setValidatingId(null);
+    }
+  };
+
+  const handleConfirmDeleteOwnSubmission = async () => {
+    if (!ownSubToDelete || !onDeleteOwnExerciseSubmission) return;
+    setDeletingId(ownSubToDelete.id);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      await onDeleteOwnExerciseSubmission(ownSubToDelete);
+      setOwnSubToDelete(null);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Impossible de supprimer ce fichier.'
+      );
+      setOwnSubToDelete(null);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   if (isProfMode) {
     return (
       <section
@@ -228,6 +297,7 @@ export function StudentExerciseUploadCard({
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <NatureBadge nature={sub.natureFichier} />
+                      <ValidationBadge status={sub.statutValidation} />
                       <span className="font-bold text-slate-900 text-sm">
                         {sub.elevePrenom} {sub.eleveNom}
                       </span>
@@ -246,6 +316,36 @@ export function StudentExerciseUploadCard({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {onValidateExerciseSubmission && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={validatingId === sub.id}
+                          onClick={() => handleValidateSubmission(sub.id, 'valide')}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
+                            sub.statutValidation === 'valide'
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                          }`}
+                        >
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Valider</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={validatingId === sub.id}
+                          onClick={() => handleValidateSubmission(sub.id, 'non_valide')}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
+                            sub.statutValidation === 'non_valide'
+                              ? 'bg-rose-600 text-white border-rose-600'
+                              : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Pas validé</span>
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() =>
@@ -468,39 +568,113 @@ export function StudentExerciseUploadCard({
             {t.exSentListTitle} ({studentOwnSubmissions.length})
           </h4>
           <div className="space-y-2">
-            {studentOwnSubmissions.map((sub) => (
-              <div
-                key={sub.id}
-                className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <NatureBadge nature={sub.natureFichier} />
-                    <span className="text-sm font-bold text-slate-900 truncate">
-                      {sub.fichier_nom}
-                    </span>
-                    <span className="text-xs font-mono text-slate-500">
-                      ({sub.fichier_taille_ko} Ko)
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    {formatShortDate(sub.dateEnvoi)}
-                    {sub.commentaireEleve ? ` · ${sub.commentaireEleve}` : ''}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    triggerExerciseSubmissionDownload(sub.fichier_data, sub.fichier_nom)
-                  }
-                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 text-blue-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            {studentOwnSubmissions.map((sub) => {
+              const delCheck = canStudentDeleteExerciseSubmission(sub, student.id);
+              const isAlreadyValidated = sub.statutValidation === 'valide';
+              return (
+                <div
+                  key={sub.id}
+                  className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3"
                 >
-                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t.exDownloadFileBtn}</span>
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <NatureBadge nature={sub.natureFichier} />
+                      <ValidationBadge status={sub.statutValidation} />
+                      <span className="text-sm font-bold text-slate-900 truncate">
+                        {sub.fichier_nom}
+                      </span>
+                      <span className="text-xs font-mono text-slate-500">
+                        ({sub.fichier_taille_ko} Ko)
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {formatShortDate(sub.dateEnvoi)}
+                      {sub.commentaireEleve ? ` · ${sub.commentaireEleve}` : ''}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        triggerExerciseSubmissionDownload(sub.fichier_data, sub.fichier_nom)
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 text-blue-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t.exDownloadFileBtn}</span>
+                    </button>
+
+                    {onDeleteOwnExerciseSubmission &&
+                      (isAlreadyValidated ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                            Déjà corrigé par le prof
+                          </span>
+                          <button
+                            type="button"
+                            disabled
+                            title="Déjà corrigé par le prof"
+                            className="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 text-xs font-bold inline-flex items-center gap-1 cursor-not-allowed whitespace-nowrap"
+                          >
+                            <span>🗑️ Supprimer</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!delCheck.allowed || deletingId === sub.id}
+                          onClick={() => setOwnSubToDelete(sub)}
+                          className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                        >
+                          <span>🗑️ Supprimer</span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Modal confirmation suppression fichier par l'élève */}
+      {ownSubToDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-own-exercise-title"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3
+              id="confirm-delete-own-exercise-title"
+              className="font-display text-lg font-extrabold text-slate-900"
+            >
+              Tu veux vraiment supprimer ce fichier ?
+            </h3>
+            <p className="text-sm text-slate-600">
+              Le fichier <strong>{ownSubToDelete.fichier_nom}</strong> sera supprimé de tes
+              exercices envoyés.
+            </p>
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingId === ownSubToDelete.id}
+                onClick={() => setOwnSubToDelete(null)}
+                className="px-5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold"
+              >
+                Non
+              </button>
+              <button
+                type="button"
+                disabled={deletingId === ownSubToDelete.id}
+                onClick={handleConfirmDeleteOwnSubmission}
+                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-bold"
+              >
+                {deletingId === ownSubToDelete.id ? 'Suppression…' : 'Oui'}
+              </button>
+            </div>
           </div>
         </div>
       )}

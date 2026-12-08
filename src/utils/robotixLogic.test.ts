@@ -43,8 +43,11 @@ import {
   formatFirestoreWriteError,
   shouldFallbackToRedirectAuth,
   EXERCISE_FILE_NATURES,
+  canStudentDeleteExerciseSubmission,
   filterExerciseSubmissionsForProf,
   filterExerciseSubmissionsForStudent,
+  findUnvalidatedExerciseResultsForSubmission,
+  validateAvatarOrPhotoSelection,
   validateExerciseSubmissionFile,
   validateProjectFileSize,
   validateRechercheUrl,
@@ -1294,4 +1297,73 @@ test('validateExerciseSubmissionFile and submission filters enforce Word, Image,
   );
 });
 
+test('canStudentDeleteExerciseSubmission enforces student ownership and blocks validated files', () => {
+  const unvalidatedOwn: StudentExerciseSubmission = {
+    id: 'sub-own',
+    studentId: 'st-1',
+    eleveNom: 'BENALI',
+    elevePrenom: 'AYA',
+    classe: '1APIC',
+    groupe: 'Groupe A',
+    codeEcole: 'ECOLE-1',
+    lessonId: 'l-1',
+    lessonTitre: 'Clavier',
+    natureFichier: 'pdf',
+    fichier_nom: 'devoir.pdf',
+    fichier_data: 'data:application/pdf;base64,AAA=',
+    fichier_taille_ko: 40,
+    statutValidation: '',
+    dateEnvoi: '2026-12-08T10:00:00Z',
+  };
 
+  assert.deepEqual(canStudentDeleteExerciseSubmission(unvalidatedOwn, 'st-1'), { allowed: true });
+
+  const notValidatedYet: StudentExerciseSubmission = {
+    ...unvalidatedOwn,
+    statutValidation: 'non_valide',
+  };
+  assert.deepEqual(canStudentDeleteExerciseSubmission(notValidatedYet, 'st-1'), { allowed: true });
+
+  const otherStudentAttempt = canStudentDeleteExerciseSubmission(unvalidatedOwn, 'st-2');
+  assert.equal(otherStudentAttempt.allowed, false);
+
+  const validatedByProf: StudentExerciseSubmission = {
+    ...unvalidatedOwn,
+    statutValidation: 'valide',
+  };
+  const blocked = canStudentDeleteExerciseSubmission(validatedByProf, 'st-1');
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.reason, 'Déjà corrigé par le prof');
+
+  const sampleResults: Result[] = [
+    { id: 'r-ex', studentId: 'st-1', lessonId: 'l-1', type: 'exercice', score: 15, date: '2026-12-08' },
+    { id: 'r-eval', studentId: 'st-1', lessonId: 'l-1', type: 'evaluation', score: 18, date: '2026-12-08' },
+    { id: 'r-other', studentId: 'st-2', lessonId: 'l-1', type: 'exercice', score: 12, date: '2026-12-08' },
+  ];
+  assert.deepEqual(
+    findUnvalidatedExerciseResultsForSubmission(sampleResults, unvalidatedOwn).map((r) => r.id),
+    ['r-ex']
+  );
+  assert.deepEqual(findUnvalidatedExerciseResultsForSubmission(sampleResults, validatedByProf), []);
+});
+
+test('validateAvatarOrPhotoSelection enforces choosing either an avatar or a valid photo', () => {
+  const avatarChoice = validateAvatarOrPhotoSelection('avatar', 'fille', 'data:image/jpeg;base64,ignore');
+  assert.equal(avatarChoice.ok, true);
+  if (avatarChoice.ok) {
+    assert.equal(avatarChoice.avatar, 'fille');
+    assert.equal(avatarChoice.photo_URL, '');
+  }
+
+  const missingPhoto = validateAvatarOrPhotoSelection('photo', 'garcon', '');
+  assert.equal(missingPhoto.ok, false);
+
+  const invalidPhoto = validateAvatarOrPhotoSelection('photo', 'garcon', 'not-a-data-url');
+  assert.equal(invalidPhoto.ok, false);
+
+  const validPhoto = validateAvatarOrPhotoSelection('photo', 'garcon', 'data:image/jpeg;base64,/9j/4AAQ');
+  assert.equal(validPhoto.ok, true);
+  if (validPhoto.ok) {
+    assert.equal(validPhoto.photo_URL, 'data:image/jpeg;base64,/9j/4AAQ');
+  }
+});

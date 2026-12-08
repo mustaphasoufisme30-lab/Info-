@@ -1,18 +1,21 @@
 import { useState } from 'react';
-import { Check, Copy, Lock, LogOut } from 'lucide-react';
-import type { Lesson, Result, Student } from '../types';
+import { Camera, Check, Copy, ImagePlus, Lock, LogOut, Pencil, Save, X } from 'lucide-react';
+import type { AvatarKey, Lesson, Result, Student } from '../types';
 import {
+  AVATARS,
   BADGE_CATALOG,
   formatShortDate,
-  getAvatarEmoji,
   getRobotixLevel,
+  validateAvatarOrPhotoSelection,
 } from '../utils/robotixLogic';
+import { compressImageToBase64 } from '../utils/mediaAndPdf';
 import { useLanguage } from '../context/LanguageContext';
 import {
   formatLevelForLang,
   getTranslatedLessonTitle,
   translateRobotixLevelName,
 } from '../utils/i18n';
+import { StudentAvatar } from './StudentAvatar';
 
 interface ProfileViewProps {
   student: Student | null;
@@ -20,6 +23,7 @@ interface ProfileViewProps {
   lessons: Lesson[];
   scratchCount?: number;
   onOpenScratch?: () => void;
+  onUpdateAppearance?: (studentId: string, avatar: AvatarKey, photoUrl: string) => Promise<void>;
   onSwitchStudent: () => void;
 }
 
@@ -61,10 +65,21 @@ export function ProfileView({
   lessons,
   scratchCount = 0,
   onOpenScratch,
+  onUpdateAppearance,
   onSwitchStudent,
 }: ProfileViewProps) {
   const { lang, t } = useLanguage();
   const [copiedCode, setCopiedCode] = useState(false);
+  const [editingAppearance, setEditingAppearance] = useState(false);
+  const [appearanceMode, setAppearanceMode] = useState<'avatar' | 'photo'>(
+    student?.photo_URL ? 'photo' : 'avatar'
+  );
+  const [draftAvatar, setDraftAvatar] = useState<AvatarKey>(student?.avatar ?? 'fille');
+  const [draftPhotoUrl, setDraftPhotoUrl] = useState(student?.photo_URL ?? '');
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
+  const [savingAppearance, setSavingAppearance] = useState(false);
+  const [appearanceMsg, setAppearanceMsg] = useState<string | null>(null);
+  const [appearanceError, setAppearanceError] = useState<string | null>(null);
 
   if (!student) {
     return (
@@ -165,12 +180,17 @@ export function ProfileView({
       )}
 
       {/* Carte Identité & Progression */}
-      <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8">
+      <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-5">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-blue-50 border-2 border-blue-200 flex items-center justify-center text-5xl sm:text-6xl shrink-0">
-              {getAvatarEmoji(student.avatar)}
-            </div>
+            <StudentAvatar
+              avatar={student.avatar}
+              photoUrl={student.photo_URL}
+              alt={`${student.prenom} ${student.nom}`}
+              sizeClass="w-20 h-20 sm:w-24 sm:h-24"
+              textClass="text-5xl sm:text-6xl"
+              roundedClass="rounded-3xl"
+            />
             <div>
               <p className="text-xs font-semibold text-blue-600 mb-1">
                 {formatLevelForLang(student.classe, lang)} · {student.groupe}
@@ -181,6 +201,23 @@ export function ProfileView({
               <p className="text-sm font-bold text-slate-700 mt-1">
                 {levelInfo.emoji} {translateRobotixLevelName(levelInfo.nom, lang)}
               </p>
+              {onUpdateAppearance && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppearanceMode(student.photo_URL ? 'photo' : 'avatar');
+                    setDraftAvatar(student.avatar);
+                    setDraftPhotoUrl(student.photo_URL ?? '');
+                    setAppearanceError(null);
+                    setAppearanceMsg(null);
+                    setEditingAppearance((prev) => !prev);
+                  }}
+                  className="mt-2.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-xs font-bold text-slate-700 hover:text-blue-700 inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Changer mon avatar ou ma photo</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -199,6 +236,223 @@ export function ProfileView({
             </div>
           </div>
         </div>
+
+        {appearanceMsg && (
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-800">
+            {appearanceMsg}
+          </div>
+        )}
+
+        {editingAppearance && onUpdateAppearance && (
+          <div className="rounded-2xl border border-blue-200 bg-slate-50/80 p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-base font-extrabold text-slate-900">
+                🎭 Avatar ou Photo de profil
+              </h2>
+              <button
+                type="button"
+                aria-label="Fermer la modification d'avatar ou photo"
+                onClick={() => setEditingAppearance(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {appearanceError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700"
+              >
+                ⚠️ {appearanceError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                aria-pressed={appearanceMode === 'avatar'}
+                onClick={() => {
+                  setAppearanceMode('avatar');
+                  setAppearanceError(null);
+                }}
+                className={`px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-bold text-start transition-all ${
+                  appearanceMode === 'avatar'
+                    ? 'border-blue-600 bg-blue-50 text-blue-900'
+                    : 'border-slate-200 bg-white text-slate-700'
+                }`}
+              >
+                Option 1 : Choisir un avatar (2 choix)
+              </button>
+              <button
+                type="button"
+                aria-pressed={appearanceMode === 'photo'}
+                onClick={() => {
+                  setAppearanceMode('photo');
+                  setAppearanceError(null);
+                }}
+                className={`px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-bold text-start transition-all ${
+                  appearanceMode === 'photo'
+                    ? 'border-blue-600 bg-blue-50 text-blue-900'
+                    : 'border-slate-200 bg-white text-slate-700'
+                }`}
+              >
+                Option 2 : Photo (Caméra ou Galerie)
+              </button>
+            </div>
+
+            {appearanceMode === 'avatar' ? (
+              <div className="grid grid-cols-2 gap-3">
+                {AVATARS.map((item) => {
+                  const selected = draftAvatar === item.key;
+                  const label = item.key === 'fille' ? t.idGirl : t.idBoy;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setDraftAvatar(item.key)}
+                      aria-pressed={selected}
+                      className={`flex items-center justify-center gap-3 py-3 px-4 rounded-2xl border-2 transition-all ${
+                        selected
+                          ? 'border-blue-600 bg-white shadow-xs'
+                          : 'border-slate-200 bg-white/70 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="text-3xl" aria-hidden="true">
+                        {item.emoji}
+                      </span>
+                      <span className="text-sm font-bold text-slate-800">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                    <Camera className="w-4 h-4" aria-hidden="true" />
+                    <span>Prendre une photo (Caméra)</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="user"
+                      disabled={compressingPhoto || savingAppearance}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setAppearanceError(null);
+                        setCompressingPhoto(true);
+                        try {
+                          const compressed = await compressImageToBase64(file, 400, 0.72);
+                          setAppearanceMode('photo');
+                          setDraftPhotoUrl(compressed.dataUrl);
+                        } catch (err) {
+                          setAppearanceError(
+                            err instanceof Error ? err.message : 'Impossible de compresser la photo.'
+                          );
+                        } finally {
+                          setCompressingPhoto(false);
+                        }
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                  <label className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                    <ImagePlus className="w-4 h-4 text-blue-600" aria-hidden="true" />
+                    <span>Choisir dans la galerie</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={compressingPhoto || savingAppearance}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setAppearanceError(null);
+                        setCompressingPhoto(true);
+                        try {
+                          const compressed = await compressImageToBase64(file, 400, 0.72);
+                          setAppearanceMode('photo');
+                          setDraftPhotoUrl(compressed.dataUrl);
+                        } catch (err) {
+                          setAppearanceError(
+                            err instanceof Error ? err.message : 'Impossible de compresser la photo.'
+                          );
+                        } finally {
+                          setCompressingPhoto(false);
+                        }
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                {compressingPhoto && (
+                  <p className="text-xs font-semibold text-blue-700">
+                    Compression de la photo en cours…
+                  </p>
+                )}
+
+                {draftPhotoUrl && (
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={draftPhotoUrl}
+                      alt="Aperçu photo profil"
+                      className="w-16 h-16 rounded-2xl object-cover border-2 border-blue-200"
+                    />
+                    <span className="text-xs font-bold text-emerald-700">
+                      ✅ Photo compressée prête
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={savingAppearance || compressingPhoto}
+                onClick={() => setEditingAppearance(false)}
+                className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                disabled={savingAppearance || compressingPhoto}
+                onClick={async () => {
+                  setAppearanceError(null);
+                  const validated = validateAvatarOrPhotoSelection(
+                    appearanceMode,
+                    draftAvatar,
+                    draftPhotoUrl
+                  );
+                  if (!validated.ok) {
+                    setAppearanceError(validated.error);
+                    return;
+                  }
+                  setSavingAppearance(true);
+                  try {
+                    await onUpdateAppearance(student.id, validated.avatar, validated.photo_URL);
+                    setEditingAppearance(false);
+                    setAppearanceMsg('✅ Ton profil a bien été mis à jour !');
+                  } catch (err) {
+                    setAppearanceError(
+                      err instanceof Error ? err.message : 'Erreur lors de la sauvegarde.'
+                    );
+                  } finally {
+                    setSavingAppearance(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{savingAppearance ? 'Enregistrement…' : 'Enregistrer'}</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Barre de progression vers le niveau suivant */}
         <div className="mt-7 pt-6 border-t border-slate-100 space-y-3">

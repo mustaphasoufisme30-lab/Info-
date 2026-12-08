@@ -1432,4 +1432,65 @@ export function filterExerciseSubmissionsForProf(
     .sort((a, b) => (b.dateEnvoi ?? '').localeCompare(a.dateEnvoi ?? ''));
 }
 
+export function canStudentDeleteExerciseSubmission(
+  submission: Pick<StudentExerciseSubmission, 'studentId' | 'statutValidation'>,
+  currentStudentId: string | null | undefined
+): { allowed: boolean; reason?: string } {
+  if (!currentStudentId || submission.studentId !== currentStudentId) {
+    return {
+      allowed: false,
+      reason: 'Tu ne peux supprimer que tes propres fichiers.',
+    };
+  }
+  if (submission.statutValidation === 'valide') {
+    return {
+      allowed: false,
+      reason: 'Déjà corrigé par le prof',
+    };
+  }
+  return { allowed: true };
+}
+
+export function findUnvalidatedExerciseResultsForSubmission(
+  results: Result[],
+  submission: Pick<StudentExerciseSubmission, 'studentId' | 'lessonId' | 'statutValidation'>
+): Result[] {
+  if (submission.statutValidation === 'valide') {
+    return [];
+  }
+  return results.filter(
+    (r) =>
+      r.studentId === submission.studentId &&
+      r.lessonId === submission.lessonId &&
+      (r.type ?? 'exercice') === 'exercice'
+  );
+}
+
+export function validateAvatarOrPhotoSelection(
+  mode: 'avatar' | 'photo',
+  avatar: AvatarKey | undefined,
+  photoUrl: string | undefined
+): { ok: true; avatar: AvatarKey; photo_URL: string } | { ok: false; error: string } {
+  const safeAvatar: AvatarKey = avatar === 'fille' ? 'fille' : 'garcon';
+  if (mode === 'photo') {
+    const cleanPhoto = (photoUrl ?? '').trim();
+    if (!cleanPhoto || !cleanPhoto.startsWith('data:image/')) {
+      return {
+        ok: false,
+        error:
+          'Prends une photo avec la caméra ou choisis une photo de la galerie, ou sélectionne un avatar.',
+      };
+    }
+    return {
+      ok: true,
+      avatar: safeAvatar,
+      photo_URL: cleanPhoto,
+    };
+  }
+  return {
+    ok: true,
+    avatar: safeAvatar,
+    photo_URL: '',
+  };
+}
 

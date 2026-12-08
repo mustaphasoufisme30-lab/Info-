@@ -24,6 +24,7 @@ export interface StudentRequest {
   classe: NiveauClasse;
   groupe: GroupeClasse;
   avatar: AvatarKey;
+  photo_URL?: string;
   codeEcole: string;
   codeEleve?: string;
   createdAt: string;
@@ -42,6 +43,7 @@ export interface Student {
   parentId?: string;
   parentNom?: string;
   avatar: AvatarKey;
+  photo_URL?: string;
   points: number;
   badges: string[];
   derniereActivite: string;
@@ -104,6 +106,7 @@ export interface Exercise {
 }
 
 export type ExerciseFileNature = 'word' | 'image' | 'pdf';
+export type ExerciseSubmissionValidationStatus = '' | 'valide' | 'non_valide';
 
 export interface StudentExerciseSubmission {
   id: string;
@@ -120,6 +123,7 @@ export interface StudentExerciseSubmission {
   fichier_data: string;
   fichier_taille_ko: number;
   commentaireEleve?: string;
+  statutValidation?: ExerciseSubmissionValidationStatus;
   dateEnvoi: string;
 }
 
