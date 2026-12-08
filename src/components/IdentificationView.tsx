@@ -32,7 +32,7 @@ import {
 } from '../utils/robotixLogic';
 import { compressImageToBase64 } from '../utils/mediaAndPdf';
 import { useLanguage } from '../context/LanguageContext';
-import { LANGUAGE_OPTIONS, formatLevelForLang, formatTargetGroupForLang } from '../utils/i18n';
+import { formatLevelForLang, formatTargetGroupForLang } from '../utils/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { StudentAvatar } from './StudentAvatar';
 
@@ -71,7 +71,7 @@ export function IdentificationView({
   onOpenProfModal,
   onOpenParentModal,
 }: IdentificationViewProps) {
-  const { lang, setLang, t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [codeEcole, setCodeEcole] = useState('');
   const [nomFr, setNomFr] = useState('');
   const [prenomFr, setPrenomFr] = useState('');
@@ -407,45 +407,6 @@ export function IdentificationView({
                 )}
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-5">
-                  {/* 1. Choix de la langue d'abord : [ AR ] [ FR ] [ EN ] */}
-                  <div
-                    data-testid="registration-lang-picker"
-                    className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5"
-                  >
-                    <span className="block text-xs font-extrabold text-slate-700 mb-2">
-                      {t.idChooseLangLabel}
-                    </span>
-                    <div
-                      role="group"
-                      aria-label={t.idChooseLangLabel}
-                      dir="ltr"
-                      className="grid grid-cols-3 gap-2"
-                    >
-                      {LANGUAGE_OPTIONS.map((opt) => {
-                        const active = lang === opt.code;
-                        return (
-                          <button
-                            key={opt.code}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => {
-                              setLang(opt.code);
-                              if (errorMsg) setErrorMsg(null);
-                            }}
-                            className={`py-2 px-3 rounded-xl text-sm font-extrabold border transition-all flex items-center justify-center gap-1.5 ${
-                              active
-                                ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
-                            }`}
-                          >
-                            <span aria-hidden="true">{opt.flag}</span>
-                            <span>{opt.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
                   {/* Code École */}
                   <div>
                     <label
