@@ -9,10 +9,17 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import {
+  deleteObject,
+  getDownloadURL,
+  ref,
+  uploadBytes,
+} from 'firebase/storage';
+import {
   auth,
   db,
   handleFirestoreError,
   OperationType,
+  storage,
   testFirestoreConnection,
 } from '../firebase';
 import type {
@@ -27,6 +34,7 @@ import type {
   NiveauClasse,
   ParentAccount,
   PublicationStatut,
+  RechercheWorkStatus,
   Result,
   School,
   ScratchDifficulty,
@@ -35,19 +43,24 @@ import type {
   ScratchProject,
   Student,
   StudentExerciseSubmission,
+  StudentRechercheWork,
   StudentRequest,
   TargetGroupe,
 } from '../types';
 import {
   assertAuthenticatedProfUser,
+  buildRechercheRecordFields,
   canStudentDeleteExerciseSubmission,
+  canStudentDeleteRechercheWork,
   findUnvalidatedExerciseResultsForSubmission,
   formatFirestoreWriteError,
   generateStudentCode,
   isValidNiveauClasse,
   mergeStudentBadges,
   normalizeTargetGroup,
+  validateRechercheDocxFile,
 } from '../utils/robotixLogic';
+import { extractDocxTextFromFile } from '../utils/mediaAndPdf';
 
 function toValidClasse(value: unknown): NiveauClasse {
   return isValidNiveauClasse(value) ? value : '1APIC';
@@ -72,6 +85,7 @@ export interface RobotixDataState {
   scratchExercises: ScratchExercise[];
   scratchProjects: ScratchProject[];
   exerciseSubmissions: StudentExerciseSubmission[];
+  recherches: StudentRechercheWork[];
   loading: boolean;
   firestoreWarning: string | null;
   firestoreError: string | null;
@@ -89,6 +103,7 @@ export function useRobotixData() {
   const [scratchExercises, setScratchExercises] = useState<ScratchExercise[]>([]);
   const [scratchProjects, setScratchProjects] = useState<ScratchProject[]>([]);
   const [exerciseSubmissions, setExerciseSubmissions] = useState<StudentExerciseSubmission[]>([]);
+  const [recherches, setRecherches] = useState<StudentRechercheWork[]>([]);
   const [loadedFlags, setLoadedFlags] = useState({
     schools: false,
     students: false,
@@ -475,6 +490,38 @@ export function useRobotixData() {
       handleSnapError('exercise_submissions')
     );
 
+    const unsubRecherches = onSnapshot(
+      collection(db, 'recherches'),
+      (snap) => {
+        const list: StudentRechercheWork[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            eleveId: String(data.eleveId ?? ''),
+            nomEleve: String(data.nomEleve ?? ''),
+            classe: toValidClasse(data.classe),
+            groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
+            prof: String(data.prof ?? 'Mahfoud Mustapha'),
+            type: data.type === 'docx' ? 'docx' : 'texte',
+            contenu: String(data.contenu ?? ''),
+            fichierNom: typeof data.fichierNom === 'string' ? data.fichierNom : undefined,
+            fichierUrl: typeof data.fichierUrl === 'string' ? data.fichierUrl : undefined,
+            storagePath: typeof data.storagePath === 'string' ? data.storagePath : undefined,
+            fichierTailleKo:
+              typeof data.fichierTailleKo === 'number' ? data.fichierTailleKo : undefined,
+            lessonId: typeof data.lessonId === 'string' ? data.lessonId : undefined,
+            lessonTitre: typeof data.lessonTitre === 'string' ? data.lessonTitre : undefined,
+            codeEcole: typeof data.codeEcole === 'string' ? data.codeEcole : undefined,
+            date: String(data.date ?? ''),
+            statut: data.statut === 'valide' ? 'valide' : 'en_attente',
+          };
+        });
+        list.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+        setRecherches(list);
+      },
+      handleSnapError('recherches')
+    );
+
     return () => {
       active = false;
       window.clearTimeout(loadingFallbackTimer);
@@ -489,6 +536,7 @@ export function useRobotixData() {
       unsubScratchExercises();
       unsubScratchProjects();
       unsubExerciseSubmissions();
+      unsubRecherches();
     };
   }, []);
 
@@ -1411,6 +1459,154 @@ export function useRobotixData() {
     [reportWriteError]
   );
 
+  const saveStudentRechercheText = useCallback(
+    async (payload: {
+      student: Student;
+      codeEcole: string;
+      lessonId: string;
+      lessonTitre: string;
+      contenu: string;
+    }): Promise<string> => {
+      setFirestoreError(null);
+      const cleanContent = payload.contenu.trim();
+      if (!cleanContent) {
+        const msg = 'Tape d’abord le texte de ta recherche avant de télécharger le PDF.';
+        setFirestoreError(msg);
+        throw new Error(msg);
+      }
+      try {
+        const record = buildRechercheRecordFields({
+          student: payload.student,
+          type: 'texte',
+          contenu: cleanContent,
+          lessonId: payload.lessonId,
+          lessonTitre: payload.lessonTitre,
+          codeEcole: payload.codeEcole,
+        });
+        const created = await addDoc(collection(db, 'recherches'), record);
+        return created.id;
+      } catch (error) {
+        return reportWriteError(
+          error,
+          OperationType.CREATE,
+          'recherches',
+          'enregistrer le travail de recherche'
+        );
+      }
+    },
+    [reportWriteError]
+  );
+
+  const uploadStudentRechercheDocx = useCallback(
+    async (payload: {
+      student: Student;
+      codeEcole: string;
+      lessonId: string;
+      lessonTitre: string;
+      file: File;
+    }): Promise<StudentRechercheWork> => {
+      setFirestoreError(null);
+      const check = validateRechercheDocxFile(payload.file.name, payload.file.size);
+      if (!check.ok) {
+        setFirestoreError(check.error);
+        throw new Error(check.error);
+      }
+      try {
+        const extractedText = await extractDocxTextFromFile(payload.file);
+        const safeFileName = check.fileName.replace(/[^a-zA-Z0-9._-]+/g, '_');
+        const storagePath = `recherches/${payload.student.id}/${Date.now()}_${safeFileName}`;
+        const storageRef = ref(storage, storagePath);
+        await uploadBytes(storageRef, payload.file, {
+          contentType:
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        });
+        const fichierUrl = await getDownloadURL(storageRef);
+
+        const record = buildRechercheRecordFields({
+          student: payload.student,
+          type: 'docx',
+          contenu: extractedText,
+          lessonId: payload.lessonId,
+          lessonTitre: payload.lessonTitre,
+          codeEcole: payload.codeEcole,
+          fichierNom: check.fileName,
+          fichierUrl,
+          storagePath,
+          fichierTailleKo: check.sizeKb,
+        });
+        const created = await addDoc(collection(db, 'recherches'), record);
+        return {
+          id: created.id,
+          ...record,
+        };
+      } catch (error) {
+        return reportWriteError(
+          error,
+          OperationType.CREATE,
+          'recherches',
+          'envoyer le fichier DOCX de recherche'
+        );
+      }
+    },
+    [reportWriteError]
+  );
+
+  const deleteStudentRechercheWork = useCallback(
+    async (work: StudentRechercheWork, currentStudentId: string) => {
+      setFirestoreError(null);
+      const permission = canStudentDeleteRechercheWork(work, currentStudentId);
+      if (!permission.allowed) {
+        const msg = permission.reason || 'Action non autorisée.';
+        setFirestoreError(msg);
+        throw new Error(msg);
+      }
+      try {
+        if (work.storagePath) {
+          try {
+            await deleteObject(ref(storage, work.storagePath));
+          } catch (storageErr) {
+            const code =
+              typeof storageErr === 'object' && storageErr !== null && 'code' in storageErr
+                ? String((storageErr as { code?: unknown }).code)
+                : '';
+            if (code !== 'storage/object-not-found') {
+              throw storageErr;
+            }
+          }
+        }
+        await deleteDoc(doc(db, 'recherches', work.id));
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `recherches/${work.id}`,
+          'supprimer le fichier de recherche'
+        );
+      }
+    },
+    [reportWriteError]
+  );
+
+  const validateRechercheWork = useCallback(
+    async (workId: string, statut: RechercheWorkStatus) => {
+      requireProfAuthForWrite(
+        statut === 'valide' ? 'valider la recherche' : 'remettre la recherche en attente'
+      );
+      setFirestoreError(null);
+      try {
+        await updateDoc(doc(db, 'recherches', workId), { statut });
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `recherches/${workId}`,
+          'mettre à jour le statut de la recherche'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
   const loading = !(loadedFlags.schools && loadedFlags.students && loadedFlags.requests);
 
   return {
@@ -1425,6 +1621,7 @@ export function useRobotixData() {
     scratchExercises,
     scratchProjects,
     exerciseSubmissions,
+    recherches,
     loading,
     firestoreWarning,
     firestoreError,
@@ -1459,5 +1656,9 @@ export function useRobotixData() {
     deleteOwnExerciseSubmission,
     deleteResult,
     updateStudentProfileAppearance,
+    saveStudentRechercheText,
+    uploadStudentRechercheDocx,
+    deleteStudentRechercheWork,
+    validateRechercheWork,
   };
 }

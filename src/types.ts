@@ -193,3 +193,27 @@ export interface ScratchProject {
   statutEvaluation?: ScratchFeedbackStatus;
   commentaireProf?: string;
 }
+
+export type RechercheWorkType = 'texte' | 'docx';
+export type RechercheWorkStatus = 'en_attente' | 'valide';
+
+export interface StudentRechercheWork {
+  id: string;
+  eleveId: string;
+  nomEleve: string;
+  classe: NiveauClasse;
+  groupe: GroupeClasse;
+  prof: string;
+  type: RechercheWorkType;
+  contenu: string;
+  fichierNom?: string;
+  fichierUrl?: string;
+  storagePath?: string;
+  fichierTailleKo?: number;
+  lessonId?: string;
+  lessonTitre?: string;
+  codeEcole?: string;
+  date: string;
+  statut: RechercheWorkStatus;
+}
+

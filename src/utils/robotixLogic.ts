@@ -13,6 +13,7 @@ import type {
   ScratchProject,
   Student,
   StudentExerciseSubmission,
+  StudentRechercheWork,
   TargetGroupe,
 } from '../types';
 
@@ -1493,4 +1494,128 @@ export function validateAvatarOrPhotoSelection(
     photo_URL: '',
   };
 }
+
+export const MAX_RECHERCHE_DOCX_BYTES = 10 * 1024 * 1024;
+export const DEFAULT_RECHERCHE_PROF_NAME = 'Mahfoud Mustapha';
+
+export function validateRechercheDocxFile(
+  fileName: string,
+  fileSizeBytes: number
+): { ok: true; fileName: string; sizeKb: number } | { ok: false; error: string } {
+  const cleanName = (fileName || '').trim();
+  const lower = cleanName.toLowerCase();
+  if (!cleanName || !lower.endsWith('.docx')) {
+    return {
+      ok: false,
+      error: 'Format non autorisé : sélectionne uniquement un fichier Word (.docx).',
+    };
+  }
+  if (!Number.isFinite(fileSizeBytes) || fileSizeBytes <= 0) {
+    return {
+      ok: false,
+      error: 'Le fichier .docx sélectionné est vide.',
+    };
+  }
+  if (fileSizeBytes > MAX_RECHERCHE_DOCX_BYTES) {
+    return {
+      ok: false,
+      error: 'Ce fichier dépasse la taille maximale autorisée (10 Mo).',
+    };
+  }
+  return {
+    ok: true,
+    fileName: cleanName,
+    sizeKb: Math.max(1, Math.round(fileSizeBytes / 1024)),
+  };
+}
+
+export function canStudentDeleteRechercheWork(
+  work: Pick<StudentRechercheWork, 'eleveId' | 'statut'>,
+  currentStudentId: string | null | undefined
+): { allowed: boolean; reason?: string } {
+  if (!currentStudentId || work.eleveId !== currentStudentId) {
+    return {
+      allowed: false,
+      reason: 'Tu ne peux supprimer que tes propres fichiers.',
+    };
+  }
+  if (work.statut === 'valide') {
+    return {
+      allowed: false,
+      reason: '✅ Votre fichier validé par votre prof',
+    };
+  }
+  return { allowed: true };
+}
+
+export function buildRechercheRecordFields(params: {
+  student: Pick<Student, 'id' | 'nom' | 'prenom' | 'classe' | 'groupe' | 'codeEcole'>;
+  type: 'texte' | 'docx';
+  contenu: string;
+  lessonId?: string;
+  lessonTitre?: string;
+  codeEcole?: string;
+  fichierNom?: string;
+  fichierUrl?: string;
+  storagePath?: string;
+  fichierTailleKo?: number;
+  date?: string;
+}): Omit<StudentRechercheWork, 'id'> {
+  const nomEleve = `${params.student.nom ?? ''} ${params.student.prenom ?? ''}`.trim();
+  return {
+    eleveId: params.student.id,
+    nomEleve,
+    classe: params.student.classe,
+    groupe: params.student.groupe,
+    prof: DEFAULT_RECHERCHE_PROF_NAME,
+    type: params.type,
+    contenu: (params.contenu ?? '').trim(),
+    ...(params.fichierNom ? { fichierNom: params.fichierNom } : {}),
+    ...(params.fichierUrl ? { fichierUrl: params.fichierUrl } : {}),
+    ...(params.storagePath ? { storagePath: params.storagePath } : {}),
+    ...(typeof params.fichierTailleKo === 'number'
+      ? { fichierTailleKo: params.fichierTailleKo }
+      : {}),
+    ...(params.lessonId ? { lessonId: params.lessonId } : {}),
+    ...(params.lessonTitre ? { lessonTitre: params.lessonTitre } : {}),
+    codeEcole: normaliserCodeEcole(params.codeEcole ?? params.student.codeEcole ?? ''),
+    date: params.date ?? new Date().toISOString(),
+    statut: 'en_attente',
+  };
+}
+
+export function filterRecherchesForStudentAndLesson(
+  recherches: StudentRechercheWork[],
+  studentId: string | null | undefined,
+  lessonId: string | null | undefined
+): StudentRechercheWork[] {
+  if (!studentId) return [];
+  return recherches
+    .filter((item) => {
+      if (item.eleveId !== studentId) return false;
+      if (lessonId && item.lessonId && item.lessonId !== lessonId) return false;
+      return true;
+    })
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+}
+
+export function filterRecherchesForProf(
+  recherches: StudentRechercheWork[],
+  schoolCode?: string,
+  classe: 'Toutes' | NiveauClasse = 'Toutes',
+  groupe: 'Tous' | GroupeClasse = 'Tous'
+): StudentRechercheWork[] {
+  const cleanSchool = normaliserCodeEcole(schoolCode);
+  return recherches
+    .filter((item) => {
+      if (cleanSchool && item.codeEcole && normaliserCodeEcole(item.codeEcole) !== cleanSchool) {
+        return false;
+      }
+      if (classe !== 'Toutes' && item.classe !== classe) return false;
+      if (groupe !== 'Tous' && item.groupe !== groupe) return false;
+      return true;
+    })
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+}
+
 

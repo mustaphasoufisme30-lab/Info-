@@ -1,9 +1,18 @@
 import { jsPDF } from 'jspdf';
-import type { ExerciseFileNature, ExerciseQuestion, NiveauClasse, Student } from '../types';
+import mammoth from 'mammoth';
+import type {
+  ExerciseFileNature,
+  ExerciseQuestion,
+  GroupeClasse,
+  NiveauClasse,
+  Student,
+} from '../types';
 import {
+  DEFAULT_RECHERCHE_PROF_NAME,
   isAnswerCorrect,
   validateExerciseSubmissionFile,
   validateProjectFileSize,
+  validateRechercheDocxFile,
   validateSb3File,
 } from './robotixLogic';
 import { TRANSLATIONS, type AppLang } from './i18n';
@@ -1593,3 +1602,360 @@ export async function downloadExercisePdf(params: {
     .slice(0, 32)}.pdf`;
   doc.save(fileName);
 }
+
+/**
+ * Extrait le texte brut d'un fichier .docx côté navigateur via mammoth.
+ */
+export async function extractDocxTextFromFile(file: File): Promise<string> {
+  const check = validateRechercheDocxFile(file.name, file.size);
+  if (!check.ok) {
+    throw new Error(check.error);
+  }
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await mammoth.extractRawText({ arrayBuffer });
+    return (result.value ?? '').replace(/\r\n/g, '\n').trim();
+  } catch {
+    throw new Error('Impossible de lire le contenu du fichier .docx.');
+  }
+}
+
+/**
+ * Fallback pour extraire le texte d'un .docx déjà stocké sur Firebase Storage.
+ */
+export async function extractDocxTextFromUrl(url: string): Promise<string> {
+  if (!url) return '';
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return '';
+    const arrayBuffer = await res.arrayBuffer();
+    const result = await mammoth.extractRawText({ arrayBuffer });
+    return (result.value ?? '').replace(/\r\n/g, '\n').trim();
+  } catch {
+    return '';
+  }
+}
+
+export interface StudentRecherchePdfParams {
+  schoolName: string;
+  studentNom: string;
+  studentPrenom: string;
+  classe: NiveauClasse | string;
+  groupe: GroupeClasse | string;
+  lessonTitle?: string;
+  profName?: string;
+  contenu: string;
+  date?: string;
+}
+
+interface ArabicParagraphImage {
+  dataUrl: string;
+  heightMm: number;
+}
+
+async function renderArabicParagraphToImage(
+  text: string,
+  contentWidthMm: number
+): Promise<ArabicParagraphImage | null> {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return null;
+  try {
+    if (document.fonts?.ready) {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise((resolve) => window.setTimeout(resolve, 1500)),
+      ]);
+    }
+  } catch {
+    // Continue
+  }
+
+  const pxPerMm = 96 / 25.4;
+  const scale = 2;
+  const widthCssPx = contentWidthMm * pxPerMm;
+  const fontSizePx = 16; // 12pt
+  const lineHeightPx = 24;
+  const fontFamily = '"Cairo", "Tahoma", "Arial", sans-serif';
+
+  const measure = document.createElement('canvas');
+  measure.width = Math.ceil(widthCssPx * scale);
+  measure.height = 100;
+  const mCtx = measure.getContext('2d');
+  if (!mCtx) return null;
+
+  mCtx.font = `500 ${fontSizePx}px ${fontFamily}`;
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const cand = cur ? `${cur} ${w}` : w;
+    if (mCtx.measureText(cand).width <= widthCssPx - 4) {
+      cur = cand;
+    } else {
+      if (cur) lines.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length === 0) return null;
+
+  const totalCssH = lines.length * lineHeightPx + 4;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(widthCssPx * scale);
+  canvas.height = Math.ceil(totalCssH * scale);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, widthCssPx, totalCssH);
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  ctx.font = `500 ${fontSizePx}px ${fontFamily}`;
+  ctx.fillStyle = '#1E293B';
+
+  let yPx = 2;
+  for (const l of lines) {
+    ctx.fillText(l, widthCssPx - 2, yPx);
+    yPx += lineHeightPx;
+  }
+
+  return {
+    dataUrl: canvas.toDataURL('image/png'),
+    heightMm: totalCssH / pxPerMm,
+  };
+}
+
+function drawRecherchePageHeader(
+  doc: jsPDF,
+  params: StudentRecherchePdfParams,
+  logo: PdfLogoAsset | null,
+  margin: number
+): number {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const contentWidth = pageWidth - margin * 2;
+  const topY = 10;
+
+  let logoBlockRightX = margin;
+  let logoHeightMm = 0;
+
+  if (logo && logo.dataUrl) {
+    const targetPx = 72;
+    const { widthMm, heightMm } = computePdfLogoDimensionsMm(
+      logo.naturalWidth,
+      logo.naturalHeight,
+      targetPx
+    );
+    if (widthMm > 0 && heightMm > 0) {
+      const clampedH = Math.min(heightMm, 15);
+      const clampedW = widthMm * (clampedH / heightMm);
+      try {
+        doc.addImage(logo.dataUrl, logo.format ?? 'PNG', margin, topY, clampedW, clampedH);
+        logoBlockRightX = margin + clampedW + 4;
+        logoHeightMm = clampedH;
+      } catch {
+        // Continue cleanly without logo
+      }
+    }
+  }
+
+  const schoolLabel = cleanPdfText(params.schoolName || SCHOOL_HEADER_TITLE) || SCHOOL_HEADER_TITLE;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(15, 23, 42);
+  doc.text(schoolLabel, logoBlockRightX, topY + 5, { align: 'left' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Informatique college · Recherche Eleve', logoBlockRightX, topY + 10, {
+    align: 'left',
+  });
+
+  // Professeur à droite
+  const profLabel = cleanPdfText(params.profName || DEFAULT_RECHERCHE_PROF_NAME);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(30, 58, 138);
+  doc.text(`Prof : ${profLabel}`, pageWidth - margin, topY + 5, { align: 'right' });
+
+  const dateLabel = params.date
+    ? new Date(params.date).toLocaleDateString('fr-FR')
+    : new Date().toLocaleDateString('fr-FR');
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Date : ${dateLabel}`, pageWidth - margin, topY + 10, { align: 'right' });
+
+  const infoBoxY = topY + Math.max(logoHeightMm, 13) + 3;
+  const infoBoxH = 14;
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.35);
+  doc.roundedRect(margin, infoBoxY, contentWidth, infoBoxH, 2.5, 2.5, 'FD');
+
+  const fullStudentName = cleanPdfText(
+    `${params.studentNom || ''} ${params.studentPrenom || ''}`.trim() || 'Eleve'
+  );
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Eleve : ${fullStudentName}`, margin + 4, infoBoxY + 5.5, { align: 'left' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(51, 65, 85);
+  const metaRight = [
+    `Classe : ${cleanPdfText(String(params.classe || '-'))}`,
+    `Groupe : ${cleanPdfText(String(params.groupe || '-'))}`,
+    params.lessonTitle ? `Lecon : ${cleanPdfText(params.lessonTitle).slice(0, 38)}` : '',
+  ]
+    .filter(Boolean)
+    .join('   |   ');
+  doc.text(metaRight, margin + 4, infoBoxY + 11, { align: 'left' });
+
+  const dividerY = infoBoxY + infoBoxH + 3.5;
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.35);
+  doc.line(margin, dividerY, pageWidth - margin, dividerY);
+
+  return dividerY + 6;
+}
+
+/**
+ * Construit le PDF d'une recherche élève (texte tapé ou contenu DOCX)
+ * avec l'en-tête complet répété en haut de CHAQUE page et le contenu en taille 12.
+ */
+export function buildStudentRecherchePdfDoc(
+  params: StudentRecherchePdfParams,
+  logo: PdfLogoAsset | null = null,
+  arabicImagesByParagraph: Map<number, ArabicParagraphImage> = new Map()
+): jsPDF {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 16;
+  const contentWidth = pageWidth - margin * 2;
+  const bottomLimitY = pageHeight - 16;
+
+  let cursorY = drawRecherchePageHeader(doc, params, logo, margin);
+
+  // Titre du document
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13.5);
+  doc.setTextColor(30, 58, 138);
+  doc.text('Travail de recherche', margin, cursorY, { align: 'left' });
+  cursorY += 7;
+
+  const bodyFontPt = 12; // Taille 12 demandée
+  const lineHeightMm = bodyFontPt * 0.352778 * 1.48; // ~6.26 mm
+  const rawParagraphs = (params.contenu || '')
+    .replace(/\r\n/g, '\n')
+    .split(/\n/)
+    .map((line) => line.replace(/[ \t]+$/g, ''));
+
+  const hasNonEmpty = rawParagraphs.some((p) => p.trim().length > 0);
+  const paragraphs = hasNonEmpty ? rawParagraphs : ['(Aucun contenu texte detecte dans ce document.)'];
+
+  paragraphs.forEach((rawPara, pIdx) => {
+    const trimmed = rawPara.trim();
+    if (!trimmed) {
+      cursorY += lineHeightMm * 0.65;
+      if (cursorY > bottomLimitY) {
+        doc.addPage();
+        cursorY = drawRecherchePageHeader(doc, params, logo, margin);
+      }
+      return;
+    }
+
+    const arabicImg = arabicImagesByParagraph.get(pIdx);
+    if (arabicImg && arabicImg.dataUrl && arabicImg.heightMm > 0) {
+      if (cursorY + arabicImg.heightMm > bottomLimitY) {
+        doc.addPage();
+        cursorY = drawRecherchePageHeader(doc, params, logo, margin);
+      }
+      const drawH = Math.min(arabicImg.heightMm, bottomLimitY - cursorY);
+      doc.addImage(arabicImg.dataUrl, 'PNG', margin, cursorY, contentWidth, drawH);
+      cursorY += drawH + 2.5;
+      return;
+    }
+
+    const safeText = cleanPdfText(trimmed) || trimmed;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(bodyFontPt);
+    doc.setTextColor(30, 41, 59);
+
+    const wrappedLines = wrapPdfTextSafely(doc, safeText, contentWidth);
+    for (const line of wrappedLines) {
+      if (cursorY + lineHeightMm > bottomLimitY) {
+        doc.addPage();
+        cursorY = drawRecherchePageHeader(doc, params, logo, margin);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(bodyFontPt);
+        doc.setTextColor(30, 41, 59);
+      }
+      doc.text(line, margin, cursorY, { align: 'left' });
+      cursorY += lineHeightMm;
+    }
+    cursorY += 1.5;
+  });
+
+  // Pied de page discret sur toutes les pages
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.line(margin, pageHeight - 13, pageWidth - margin, pageHeight - 13);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      `Informatique college · Prof ${cleanPdfText(params.profName || DEFAULT_RECHERCHE_PROF_NAME)}`,
+      margin,
+      pageHeight - 8,
+      { align: 'left' }
+    );
+    doc.text(`Page ${p} / ${totalPages}`, pageWidth - margin, pageHeight - 8, { align: 'right' });
+  }
+
+  return doc;
+}
+
+export async function downloadStudentRecherchePdf(
+  params: StudentRecherchePdfParams,
+  options?: { skipSave?: boolean }
+): Promise<jsPDF> {
+  const logo = await loadSchoolLogoForPdf();
+  const rawParagraphs = (params.contenu || '')
+    .replace(/\r\n/g, '\n')
+    .split(/\n/)
+    .map((line) => line.replace(/[ \t]+$/g, ''));
+
+  const arabicImages = new Map<number, ArabicParagraphImage>();
+  const margin = 16;
+  const contentWidth = 210 - margin * 2;
+  for (let i = 0; i < rawParagraphs.length; i++) {
+    const trimmed = rawParagraphs[i].trim();
+    if (trimmed && /[\u0600-\u06FF]/.test(trimmed)) {
+      const rendered = await renderArabicParagraphToImage(trimmed, contentWidth);
+      if (rendered) {
+        arabicImages.set(i, rendered);
+      }
+    }
+  }
+
+  const doc = buildStudentRecherchePdfDoc(params, logo, arabicImages);
+  if (!options?.skipSave) {
+    const safeStudent = cleanPdfText(`${params.studentNom}_${params.studentPrenom}` || 'Eleve')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .slice(0, 32);
+    const safeClasse = cleanPdfText(String(params.classe || 'College')).replace(
+      /[^a-zA-Z0-9_-]+/g,
+      '_'
+    );
+    doc.save(`Recherche_${safeStudent}_${safeClasse}.pdf`);
+  }
+  return doc;
+}
+

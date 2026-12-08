@@ -353,6 +353,7 @@ export default function App() {
             exercises={data.exercises}
             results={data.results}
             exerciseSubmissions={data.exerciseSubmissions}
+            recherches={data.recherches}
             student={activeStudent}
             school={primarySchool}
             isProfMode={isProfMode}
@@ -372,6 +373,9 @@ export default function App() {
                 ? data.deleteOwnExerciseSubmission(sub, activeStudent.id, data.results)
                 : Promise.reject(new Error('Non connecté'))
             }
+            onSaveRechercheText={data.saveStudentRechercheText}
+            onUploadRechercheDocx={data.uploadStudentRechercheDocx}
+            onDeleteRechercheWork={data.deleteStudentRechercheWork}
           />
         )}
 
@@ -431,6 +435,7 @@ export default function App() {
             scratchExercises={data.scratchExercises}
             scratchProjects={data.scratchProjects}
             exerciseSubmissions={data.exerciseSubmissions}
+            recherches={data.recherches}
             onSaveSchool={data.saveSchool}
             onAcceptRequest={(req) => data.acceptStudentRequest(req, existingStudentCodes)}
             onRefuseRequest={data.refuseStudentRequest}
@@ -451,6 +456,7 @@ export default function App() {
             onDeleteScratchProject={data.deleteScratchProject}
             onDeleteExerciseSubmission={data.deleteExerciseSubmission}
             onValidateExerciseSubmission={data.validateExerciseSubmission}
+            onValidateRechercheWork={data.validateRechercheWork}
             onDeleteResult={data.deleteResult}
             onPreviewScratchAsStudent={(classe) => {
               setScratchPreviewClasse(classe);

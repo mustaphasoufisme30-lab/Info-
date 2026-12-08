@@ -43,13 +43,18 @@ import {
   formatFirestoreWriteError,
   shouldFallbackToRedirectAuth,
   EXERCISE_FILE_NATURES,
+  buildRechercheRecordFields,
   canStudentDeleteExerciseSubmission,
+  canStudentDeleteRechercheWork,
   filterExerciseSubmissionsForProf,
   filterExerciseSubmissionsForStudent,
+  filterRecherchesForProf,
+  filterRecherchesForStudentAndLesson,
   findUnvalidatedExerciseResultsForSubmission,
   validateAvatarOrPhotoSelection,
   validateExerciseSubmissionFile,
   validateProjectFileSize,
+  validateRechercheDocxFile,
   validateRechercheUrl,
   validateSb3File,
   validateStudentClasse,
@@ -68,6 +73,7 @@ import type {
   ScratchProject,
   Student,
   StudentExerciseSubmission,
+  StudentRechercheWork,
 } from '../types';
 
 test('AVATARS exposes only Fille and Garçon options', () => {
@@ -1367,3 +1373,90 @@ test('validateAvatarOrPhotoSelection enforces choosing either an avatar or a val
     assert.equal(validPhoto.photo_URL, 'data:image/jpeg;base64,/9j/4AAQ');
   }
 });
+
+test('validateRechercheDocxFile accepts ONLY non-empty .docx files within size limit', () => {
+  const valid = validateRechercheDocxFile('Mon_Travail.docx', 24_576);
+  assert.equal(valid.ok, true);
+  if (valid.ok) {
+    assert.equal(valid.fileName, 'Mon_Travail.docx');
+    assert.equal(valid.sizeKb, 24);
+  }
+
+  assert.equal(validateRechercheDocxFile('ancien.doc', 1024).ok, false);
+  assert.equal(validateRechercheDocxFile('rapport.pdf', 1024).ok, false);
+  assert.equal(validateRechercheDocxFile('image.png', 1024).ok, false);
+  assert.equal(validateRechercheDocxFile('vide.docx', 0).ok, false);
+  assert.equal(validateRechercheDocxFile('trop-gros.docx', 11 * 1024 * 1024).ok, false);
+});
+
+test('canStudentDeleteRechercheWork blocks validated files and other students files', () => {
+  const pendingOwn: StudentRechercheWork = {
+    id: 'r-1',
+    eleveId: 'st-1',
+    nomEleve: 'BENALI AYA',
+    classe: '1APIC',
+    groupe: 'Groupe A',
+    prof: 'Mahfoud Mustapha',
+    type: 'docx',
+    contenu: 'Texte recherche',
+    fichierNom: 'recherche.docx',
+    date: '2026-12-08T10:00:00Z',
+    statut: 'en_attente',
+  };
+
+  assert.deepEqual(canStudentDeleteRechercheWork(pendingOwn, 'st-1'), { allowed: true });
+  assert.equal(canStudentDeleteRechercheWork(pendingOwn, 'st-2').allowed, false);
+
+  const validatedOwn: StudentRechercheWork = { ...pendingOwn, statut: 'valide' };
+  const blocked = canStudentDeleteRechercheWork(validatedOwn, 'st-1');
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.reason, '✅ Votre fichier validé par votre prof');
+});
+
+test('buildRechercheRecordFields builds exact Firestore schema and filters scope properly', () => {
+  const payload = buildRechercheRecordFields({
+    student: {
+      id: 'st-1',
+      nom: 'BENALI',
+      prenom: 'AYA',
+      classe: '2APIC',
+      groupe: 'Groupe B',
+      codeEcole: 'info-2026',
+    },
+    type: 'texte',
+    contenu: 'Les réseaux informatiques relient plusieurs ordinateurs.',
+    lessonId: 'l-5',
+    lessonTitre: 'Réseaux',
+    date: '2026-12-08T12:00:00Z',
+  });
+
+  assert.equal(payload.eleveId, 'st-1');
+  assert.equal(payload.nomEleve, 'BENALI AYA');
+  assert.equal(payload.classe, '2APIC');
+  assert.equal(payload.groupe, 'Groupe B');
+  assert.equal(payload.prof, 'Mahfoud Mustapha');
+  assert.equal(payload.type, 'texte');
+  assert.equal(payload.statut, 'en_attente');
+  assert.equal(payload.codeEcole, 'INFO-2026');
+
+  const items: StudentRechercheWork[] = [
+    { id: 'rec-1', ...payload },
+    {
+      id: 'rec-2',
+      ...payload,
+      eleveId: 'st-2',
+      classe: '1APIC',
+      groupe: 'Groupe A',
+      lessonId: 'l-9',
+    },
+  ];
+  assert.deepEqual(
+    filterRecherchesForStudentAndLesson(items, 'st-1', 'l-5').map((x) => x.id),
+    ['rec-1']
+  );
+  assert.deepEqual(
+    filterRecherchesForProf(items, 'INFO-2026', '2APIC', 'Groupe B').map((x) => x.id),
+    ['rec-1']
+  );
+});
+

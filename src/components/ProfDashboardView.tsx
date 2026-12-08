@@ -18,6 +18,7 @@ import {
   RefreshCw,
   MessageSquare,
   Search,
+  Printer,
 } from 'lucide-react';
 import type {
   Atelier,
@@ -25,6 +26,7 @@ import type {
   Lesson,
   NiveauClasse,
   ParentAccount,
+  RechercheWorkStatus,
   Result,
   School,
   ScratchDifficulty,
@@ -33,6 +35,7 @@ import type {
   ScratchProject,
   Student,
   StudentExerciseSubmission,
+  StudentRechercheWork,
   StudentRequest,
   TargetGroupe,
 } from '../types';
@@ -43,13 +46,18 @@ import {
   buildParentShareMessage,
   computeDashboardStats,
   filterExerciseSubmissionsForProf,
+  filterRecherchesForProf,
   filterResultsForProf,
   filterValidatedStudentsForProf,
   formatProfStudentNames,
   formatShortDate,
   getRobotixLevel,
 } from '../utils/robotixLogic';
-import { triggerExerciseSubmissionDownload } from '../utils/mediaAndPdf';
+import {
+  downloadStudentRecherchePdf,
+  extractDocxTextFromUrl,
+  triggerExerciseSubmissionDownload,
+} from '../utils/mediaAndPdf';
 import { ProfScratchSection } from './ProfScratchSection';
 import { StudentAvatar } from './StudentAvatar';
 import { useLanguage } from '../context/LanguageContext';
@@ -91,6 +99,7 @@ interface ProfDashboardViewProps {
   scratchExercises: ScratchExercise[];
   scratchProjects: ScratchProject[];
   exerciseSubmissions: StudentExerciseSubmission[];
+  recherches: StudentRechercheWork[];
   onSaveSchool: (nomEcole: string, codeEcole: string, existingId?: string) => Promise<void>;
   onAcceptRequest: (req: StudentRequest) => Promise<void>;
   onRefuseRequest: (reqId: string) => Promise<void>;
@@ -124,6 +133,7 @@ interface ProfDashboardViewProps {
     submissionId: string,
     statutValidation: 'valide' | 'non_valide'
   ) => Promise<void>;
+  onValidateRechercheWork: (workId: string, statut: RechercheWorkStatus) => Promise<void>;
   onDeleteResult: (resultId: string) => Promise<void>;
   onPreviewScratchAsStudent?: (classe: NiveauClasse) => void;
   profEmail: string | null;
@@ -143,6 +153,7 @@ export function ProfDashboardView({
   scratchExercises,
   scratchProjects,
   exerciseSubmissions,
+  recherches,
   onSaveSchool,
   onAcceptRequest,
   onRefuseRequest,
@@ -157,6 +168,7 @@ export function ProfDashboardView({
   onDeleteScratchProject,
   onDeleteExerciseSubmission,
   onValidateExerciseSubmission,
+  onValidateRechercheWork,
   onDeleteResult,
   onPreviewScratchAsStudent,
   profEmail,
@@ -178,6 +190,7 @@ export function ProfDashboardView({
   const [resultToDelete, setResultToDelete] = useState<Result | null>(null);
   const [deletingResult, setDeletingResult] = useState(false);
   const [validatingSubId, setValidatingSubId] = useState<string | null>(null);
+  const [validatingRechercheId, setValidatingRechercheId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [regenBusyId, setRegenBusyId] = useState<string | null>(null);
 
@@ -260,6 +273,13 @@ export function ProfDashboardView({
 
   const filteredExerciseSubmissions = filterExerciseSubmissionsForProf(
     exerciseSubmissions,
+    currentSchool?.codeEcole,
+    filterClasse,
+    filterGroupe
+  );
+
+  const filteredRecherches = filterRecherchesForProf(
+    recherches,
     currentSchool?.codeEcole,
     filterClasse,
     filterGroupe
@@ -1066,6 +1086,142 @@ export function ProfDashboardView({
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{t.lessonsDeleteBtn}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Recherches envoyées par les élèves (Texte & DOCX) */}
+          <div className="pt-6 border-t border-slate-200 space-y-4">
+            <div>
+              <h3 className="font-display text-lg font-extrabold text-slate-900">
+                🔍 Recherches envoyées par les élèves ({filteredRecherches.length})
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Travaux rédigés ou fichiers DOCX envoyés depuis l&apos;onglet Recherche.
+              </p>
+            </div>
+
+            {filteredRecherches.length === 0 ? (
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center text-sm text-slate-500">
+                Aucune recherche reçue pour ce filtre.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredRecherches.map((rec) => {
+                  const matchedStudent = students.find((s) => s.id === rec.eleveId);
+                  const isValidated = rec.statut === 'valide';
+                  const isBusy = validatingRechercheId === rec.id;
+                  return (
+                    <div
+                      key={rec.id}
+                      className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 flex items-start gap-3">
+                        <StudentAvatar
+                          avatar={matchedStudent?.avatar ?? 'garcon'}
+                          photoUrl={matchedStudent?.photo_URL}
+                          alt={rec.nomEleve}
+                          sizeClass="w-9 h-9"
+                          textClass="text-lg"
+                          roundedClass="rounded-xl"
+                        />
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2 text-sm">
+                            <span className="font-bold text-slate-900">{rec.nomEleve}</span>
+                            <span className="text-xs text-slate-600">
+                              · {formatLevelForLang(rec.classe, lang)} · {rec.groupe}
+                            </span>
+                            {rec.lessonTitre && (
+                              <span className="text-xs font-semibold text-indigo-700">
+                                · {rec.lessonTitre}
+                              </span>
+                            )}
+                            <span className="text-xs font-bold text-slate-600">
+                              · {rec.type === 'docx' ? 'DOCX' : 'Texte'}
+                            </span>
+                            <span
+                              className={`text-xs font-extrabold ${
+                                isValidated ? 'text-emerald-700' : 'text-amber-700'
+                              }`}
+                            >
+                              · {isValidated ? '✅ Validé' : '⏳ En attente'}
+                            </span>
+                          </div>
+                          {rec.fichierNom ? (
+                            <p className="text-xs font-mono text-slate-600 break-all">
+                              {rec.fichierNom}
+                              {rec.fichierTailleKo ? ` · ${rec.fichierTailleKo} Ko` : ''} ·{' '}
+                              {formatShortDate(rec.date)}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-slate-600 line-clamp-2">
+                              {rec.contenu} · {formatShortDate(rec.date)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await runProfAction(async () => {
+                              let content = (rec.contenu || '').trim();
+                              if (!content && rec.fichierUrl) {
+                                content = await extractDocxTextFromUrl(rec.fichierUrl);
+                              }
+                              await downloadStudentRecherchePdf({
+                                schoolName: currentSchool?.nomEcole || 'Collège Informatique',
+                                studentNom:
+                                  matchedStudent?.nom || rec.nomEleve.split(' ')[0] || rec.nomEleve,
+                                studentPrenom:
+                                  matchedStudent?.prenom ||
+                                  rec.nomEleve.split(' ').slice(1).join(' ') ||
+                                  '',
+                                classe: rec.classe,
+                                groupe: rec.groupe,
+                                lessonTitle: rec.lessonTitre || 'Recherche',
+                                profName: rec.prof || 'Mahfoud Mustapha',
+                                contenu: content || rec.fichierNom || '',
+                                date: rec.date,
+                              });
+                            });
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                        >
+                          <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Imprimer PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={async () => {
+                            setValidatingRechercheId(rec.id);
+                            try {
+                              await runProfAction(() =>
+                                onValidateRechercheWork(
+                                  rec.id,
+                                  isValidated ? 'en_attente' : 'valide'
+                                )
+                              );
+                            } finally {
+                              setValidatingRechercheId(null);
+                            }
+                          }}
+                          aria-pressed={isValidated}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
+                            isValidated
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                          } disabled:opacity-60`}
+                        >
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{isValidated ? 'Validé' : 'Valider'}</span>
                         </button>
                       </div>
                     </div>

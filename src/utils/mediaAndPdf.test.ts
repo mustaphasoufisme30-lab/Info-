@@ -6,6 +6,7 @@ import {
   buildEvaluationPdfDoc,
   buildExercisePdfDoc,
   buildResumePdfDoc,
+  buildStudentRecherchePdfDoc,
   computePdfLogoDimensionsMm,
   computeResumePdfImageDimensionsMm,
   downloadResumePdf,
@@ -403,6 +404,47 @@ test('buildResumePdfDoc supports EN and AR (with canvas-rendered Arabic pages) w
   assert.ok(arRaw.includes('mouse.jpg'), 'AR PDF should keep mouse.jpg caption and photo');
   assert.ok(arRaw.includes('Prof MAHFOUD Mustapha'), 'AR PDF should preserve Prof MAHFOUD Mustapha footer');
 });
+
+test('buildStudentRecherchePdfDoc includes logo, Prof Mahfoud Mustapha, student info on every page and uses 12pt text', () => {
+  const logoFilePath = path.resolve(process.cwd(), 'public/logo-ecole.png');
+  const rawBase64 = fs.readFileSync(logoFilePath).toString('base64');
+  const logo: PdfLogoAsset = {
+    dataUrl: `data:image/png;base64,${rawBase64}`,
+    naturalWidth: 200,
+    naturalHeight: 120,
+    format: 'PNG',
+  };
+
+  const longParagraphs = Array.from(
+    { length: 65 },
+    (_, i) => `Paragraphe ${i + 1} : L'informatique au college permet d'apprendre l'algorithmique, les reseaux et la bureautique.`
+  ).join('\n');
+
+  const doc = buildStudentRecherchePdfDoc(
+    {
+      schoolName: 'College Al Amal',
+      studentNom: 'BENALI',
+      studentPrenom: 'AYA',
+      classe: '2APIC',
+      groupe: 'Groupe A',
+      lessonTitle: 'Reseaux informatiques',
+      contenu: longParagraphs,
+      date: '2026-12-08T12:00:00Z',
+    },
+    logo
+  );
+
+  assert.ok(doc.getNumberOfPages() >= 2, 'Long research text should paginate across multiple pages');
+  const raw = doc.output();
+  assert.ok(raw.startsWith('%PDF-'));
+  assert.ok(raw.includes('Prof : Mahfoud Mustapha'));
+  assert.ok(raw.includes('Eleve : BENALI AYA'));
+  assert.ok(raw.includes('Classe : 2APIC'));
+  assert.ok(raw.includes('Groupe : Groupe A'));
+  assert.ok(raw.includes('/Subtype /Image'), 'School logo should be embedded');
+  assert.ok(raw.includes('Page 2 /'), 'Second page should exist with footer');
+});
+
 
 
 

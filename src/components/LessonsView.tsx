@@ -19,6 +19,7 @@ import type {
   School,
   Student,
   StudentExerciseSubmission,
+  StudentRechercheWork,
   TargetGroupe,
 } from '../types';
 import {
@@ -47,6 +48,7 @@ interface LessonsViewProps {
   exercises: Exercise[];
   results: Result[];
   exerciseSubmissions: StudentExerciseSubmission[];
+  recherches: StudentRechercheWork[];
   student: Student | null;
   school: School | null;
   isProfMode: boolean;
@@ -104,6 +106,21 @@ interface LessonsViewProps {
     statutValidation: 'valide' | 'non_valide'
   ) => Promise<void>;
   onDeleteOwnExerciseSubmission?: (submission: StudentExerciseSubmission) => Promise<void>;
+  onSaveRechercheText: (payload: {
+    student: Student;
+    codeEcole: string;
+    lessonId: string;
+    lessonTitre: string;
+    contenu: string;
+  }) => Promise<string>;
+  onUploadRechercheDocx: (payload: {
+    student: Student;
+    codeEcole: string;
+    lessonId: string;
+    lessonTitre: string;
+    file: File;
+  }) => Promise<StudentRechercheWork>;
+  onDeleteRechercheWork: (work: StudentRechercheWork, currentStudentId: string) => Promise<void>;
 }
 
 const LEVEL_EMOJIS: Record<NiveauClasse, string> = {
@@ -117,6 +134,7 @@ export function LessonsView({
   exercises,
   results,
   exerciseSubmissions,
+  recherches,
   student,
   school,
   isProfMode,
@@ -132,6 +150,9 @@ export function LessonsView({
   onDeleteExerciseSubmission,
   onValidateExerciseSubmission,
   onDeleteOwnExerciseSubmission,
+  onSaveRechercheText,
+  onUploadRechercheDocx,
+  onDeleteRechercheWork,
 }: LessonsViewProps) {
   const { lang, t } = useLanguage();
   // Filtres Mode Prof uniquement ("Voir par Classe : Tous / 1APIC / 2APIC / 3APIC")
@@ -652,6 +673,9 @@ export function LessonsView({
         {subTab === 'recherche' && (
           <LessonRechercheTab
             lesson={activeLesson}
+            student={student}
+            school={school}
+            recherches={recherches}
             isProfMode={isProfMode}
             onBackToLessons={() => {
               setSelectedLessonId(null);
@@ -663,6 +687,9 @@ export function LessonsView({
                 : undefined
             }
             onDeleteRecherche={isProfMode ? handleDeleteRecherche : undefined}
+            onSaveRechercheText={onSaveRechercheText}
+            onUploadRechercheDocx={onUploadRechercheDocx}
+            onDeleteRechercheWork={onDeleteRechercheWork}
           />
         )}
 
