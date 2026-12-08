@@ -207,8 +207,8 @@ export interface StudentRechercheWork {
   type: RechercheWorkType;
   contenu: string;
   fichierNom?: string;
-  fichierUrl?: string;
-  storagePath?: string;
+  fichier_data?: string;
+  fichier_taille_ko?: number;
   fichierTailleKo?: number;
   lessonId?: string;
   lessonTitre?: string;

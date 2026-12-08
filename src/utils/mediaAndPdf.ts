@@ -1604,6 +1604,30 @@ export async function downloadExercisePdf(params: {
 }
 
 /**
+ * Lit un fichier .docx en Data URL base64 côté navigateur (même logique que exercise_submissions).
+ */
+export async function readRechercheDocxAsDataUrl(
+  file: File
+): Promise<{ dataUrl: string; fileName: string; sizeKb: number }> {
+  const check = validateRechercheDocxFile(file.name, file.size);
+  if (!check.ok) {
+    throw new Error(check.error);
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Impossible de lire le fichier .docx sélectionné.'));
+    reader.onload = () => {
+      resolve({
+        dataUrl: String(reader.result),
+        fileName: check.fileName,
+        sizeKb: check.sizeKb,
+      });
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
  * Extrait le texte brut d'un fichier .docx côté navigateur via mammoth.
  */
 export async function extractDocxTextFromFile(file: File): Promise<string> {
@@ -1621,15 +1645,20 @@ export async function extractDocxTextFromFile(file: File): Promise<string> {
 }
 
 /**
- * Fallback pour extraire le texte d'un .docx déjà stocké sur Firebase Storage.
+ * Extrait le texte brut d'un fichier .docx stocké en base64 (fichier_data) dans Firestore.
  */
-export async function extractDocxTextFromUrl(url: string): Promise<string> {
-  if (!url) return '';
+export async function extractDocxTextFromBase64(fichierData: string): Promise<string> {
+  const raw = (fichierData || '').trim();
+  if (!raw) return '';
   try {
-    const res = await fetch(url);
-    if (!res.ok) return '';
-    const arrayBuffer = await res.arrayBuffer();
-    const result = await mammoth.extractRawText({ arrayBuffer });
+    const commaIdx = raw.indexOf(',');
+    const base64 = raw.startsWith('data:') && commaIdx !== -1 ? raw.slice(commaIdx + 1) : raw;
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const result = await mammoth.extractRawText({ arrayBuffer: bytes.buffer });
     return (result.value ?? '').replace(/\r\n/g, '\n').trim();
   } catch {
     return '';

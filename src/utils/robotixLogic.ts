@@ -1495,7 +1495,7 @@ export function validateAvatarOrPhotoSelection(
   };
 }
 
-export const MAX_RECHERCHE_DOCX_BYTES = 10 * 1024 * 1024;
+export const MAX_RECHERCHE_DOCX_BYTES = MAX_EXERCISE_FILE_BYTES; // 650 Ko (limite Firestore base64)
 export const DEFAULT_RECHERCHE_PROF_NAME = 'Mahfoud Mustapha';
 
 export function validateRechercheDocxFile(
@@ -1516,16 +1516,17 @@ export function validateRechercheDocxFile(
       error: 'Le fichier .docx sélectionné est vide.',
     };
   }
+  const sizeKb = Math.max(1, Math.round(fileSizeBytes / 1024));
   if (fileSizeBytes > MAX_RECHERCHE_DOCX_BYTES) {
     return {
       ok: false,
-      error: 'Ce fichier dépasse la taille maximale autorisée (10 Mo).',
+      error: `Ce fichier .docx pèse ${sizeKb} Ko (limite : 650 Ko). Réduis sa taille avant l’envoi.`,
     };
   }
   return {
     ok: true,
     fileName: cleanName,
-    sizeKb: Math.max(1, Math.round(fileSizeBytes / 1024)),
+    sizeKb,
   };
 }
 
@@ -1556,9 +1557,8 @@ export function buildRechercheRecordFields(params: {
   lessonTitre?: string;
   codeEcole?: string;
   fichierNom?: string;
-  fichierUrl?: string;
-  storagePath?: string;
-  fichierTailleKo?: number;
+  fichier_data?: string;
+  fichier_taille_ko?: number;
   date?: string;
 }): Omit<StudentRechercheWork, 'id'> {
   const nomEleve = `${params.student.nom ?? ''} ${params.student.prenom ?? ''}`.trim();
@@ -1571,10 +1571,9 @@ export function buildRechercheRecordFields(params: {
     type: params.type,
     contenu: (params.contenu ?? '').trim(),
     ...(params.fichierNom ? { fichierNom: params.fichierNom } : {}),
-    ...(params.fichierUrl ? { fichierUrl: params.fichierUrl } : {}),
-    ...(params.storagePath ? { storagePath: params.storagePath } : {}),
-    ...(typeof params.fichierTailleKo === 'number'
-      ? { fichierTailleKo: params.fichierTailleKo }
+    ...(params.fichier_data ? { fichier_data: params.fichier_data } : {}),
+    ...(typeof params.fichier_taille_ko === 'number'
+      ? { fichier_taille_ko: params.fichier_taille_ko }
       : {}),
     ...(params.lessonId ? { lessonId: params.lessonId } : {}),
     ...(params.lessonTitre ? { lessonTitre: params.lessonTitre } : {}),

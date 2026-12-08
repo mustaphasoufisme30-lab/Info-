@@ -1386,7 +1386,7 @@ test('validateRechercheDocxFile accepts ONLY non-empty .docx files within size l
   assert.equal(validateRechercheDocxFile('rapport.pdf', 1024).ok, false);
   assert.equal(validateRechercheDocxFile('image.png', 1024).ok, false);
   assert.equal(validateRechercheDocxFile('vide.docx', 0).ok, false);
-  assert.equal(validateRechercheDocxFile('trop-gros.docx', 11 * 1024 * 1024).ok, false);
+  assert.equal(validateRechercheDocxFile('trop-gros.docx', 700 * 1024).ok, false);
 });
 
 test('canStudentDeleteRechercheWork blocks validated files and other students files', () => {
@@ -1400,6 +1400,8 @@ test('canStudentDeleteRechercheWork blocks validated files and other students fi
     type: 'docx',
     contenu: 'Texte recherche',
     fichierNom: 'recherche.docx',
+    fichier_data: 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,UEsDBBQ=',
+    fichier_taille_ko: 12,
     date: '2026-12-08T10:00:00Z',
     statut: 'en_attente',
   };
@@ -1423,8 +1425,11 @@ test('buildRechercheRecordFields builds exact Firestore schema and filters scope
       groupe: 'Groupe B',
       codeEcole: 'info-2026',
     },
-    type: 'texte',
+    type: 'docx',
     contenu: 'Les réseaux informatiques relient plusieurs ordinateurs.',
+    fichierNom: 'reseaux.docx',
+    fichier_data: 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,UEsDBBQ=',
+    fichier_taille_ko: 18,
     lessonId: 'l-5',
     lessonTitre: 'Réseaux',
     date: '2026-12-08T12:00:00Z',
@@ -1435,7 +1440,10 @@ test('buildRechercheRecordFields builds exact Firestore schema and filters scope
   assert.equal(payload.classe, '2APIC');
   assert.equal(payload.groupe, 'Groupe B');
   assert.equal(payload.prof, 'Mahfoud Mustapha');
-  assert.equal(payload.type, 'texte');
+  assert.equal(payload.type, 'docx');
+  assert.equal(payload.fichierNom, 'reseaux.docx');
+  assert.equal(payload.fichier_taille_ko, 18);
+  assert.ok(payload.fichier_data?.startsWith('data:'));
   assert.equal(payload.statut, 'en_attente');
   assert.equal(payload.codeEcole, 'INFO-2026');
 

@@ -20,7 +20,7 @@ import {
 } from '../utils/robotixLogic';
 import {
   downloadStudentRecherchePdf,
-  extractDocxTextFromUrl,
+  extractDocxTextFromBase64,
 } from '../utils/mediaAndPdf';
 
 interface StudentRechercheWorkspaceProps {
@@ -182,8 +182,8 @@ export function StudentRechercheWorkspace({
     setPrintingId(work.id);
     try {
       let content = (work.contenu || '').trim();
-      if (!content && work.fichierUrl) {
-        content = await extractDocxTextFromUrl(work.fichierUrl);
+      if (!content && work.fichier_data) {
+        content = await extractDocxTextFromBase64(work.fichier_data);
       }
 
       const studentNom = student?.nom || work.nomEleve.split(' ')[0] || work.nomEleve;
@@ -410,7 +410,7 @@ export function StudentRechercheWorkspace({
                 {uploadingDocx ? 'Envoi en cours…' : 'Envoyer votre recherche (DOCX)'}
               </span>
             </label>
-            <p className="text-xs text-slate-500">Format accepté uniquement : .docx (max 10 Mo)</p>
+            <p className="text-xs text-slate-500">Format accepté uniquement : .docx (max 650 Ko)</p>
           </div>
 
           {errorMsg && (
@@ -454,7 +454,9 @@ export function StudentRechercheWorkspace({
                         </p>
                       </div>
                       <p className="text-xs text-slate-500">
-                        {work.fichierTailleKo ? `${work.fichierTailleKo} Ko · ` : ''}
+                        {(work.fichier_taille_ko ?? work.fichierTailleKo)
+                          ? `${work.fichier_taille_ko ?? work.fichierTailleKo} Ko · `
+                          : ''}
                         {formatShortDate(work.date)}
                       </p>
                       {isValidated && (

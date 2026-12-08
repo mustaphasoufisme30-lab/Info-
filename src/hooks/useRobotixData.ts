@@ -9,17 +9,10 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import {
-  deleteObject,
-  getDownloadURL,
-  ref,
-  uploadBytes,
-} from 'firebase/storage';
-import {
   auth,
   db,
   handleFirestoreError,
   OperationType,
-  storage,
   testFirestoreConnection,
 } from '../firebase';
 import type {
@@ -60,7 +53,7 @@ import {
   normalizeTargetGroup,
   validateRechercheDocxFile,
 } from '../utils/robotixLogic';
-import { extractDocxTextFromFile } from '../utils/mediaAndPdf';
+import { extractDocxTextFromFile, readRechercheDocxAsDataUrl } from '../utils/mediaAndPdf';
 
 function toValidClasse(value: unknown): NiveauClasse {
   return isValidNiveauClasse(value) ? value : '1APIC';
@@ -505,10 +498,19 @@ export function useRobotixData() {
             type: data.type === 'docx' ? 'docx' : 'texte',
             contenu: String(data.contenu ?? ''),
             fichierNom: typeof data.fichierNom === 'string' ? data.fichierNom : undefined,
-            fichierUrl: typeof data.fichierUrl === 'string' ? data.fichierUrl : undefined,
-            storagePath: typeof data.storagePath === 'string' ? data.storagePath : undefined,
+            fichier_data: typeof data.fichier_data === 'string' ? data.fichier_data : undefined,
+            fichier_taille_ko:
+              typeof data.fichier_taille_ko === 'number'
+                ? data.fichier_taille_ko
+                : typeof data.fichierTailleKo === 'number'
+                  ? data.fichierTailleKo
+                  : undefined,
             fichierTailleKo:
-              typeof data.fichierTailleKo === 'number' ? data.fichierTailleKo : undefined,
+              typeof data.fichierTailleKo === 'number'
+                ? data.fichierTailleKo
+                : typeof data.fichier_taille_ko === 'number'
+                  ? data.fichier_taille_ko
+                  : undefined,
             lessonId: typeof data.lessonId === 'string' ? data.lessonId : undefined,
             lessonTitre: typeof data.lessonTitre === 'string' ? data.lessonTitre : undefined,
             codeEcole: typeof data.codeEcole === 'string' ? data.codeEcole : undefined,
@@ -1512,15 +1514,10 @@ export function useRobotixData() {
         throw new Error(check.error);
       }
       try {
-        const extractedText = await extractDocxTextFromFile(payload.file);
-        const safeFileName = check.fileName.replace(/[^a-zA-Z0-9._-]+/g, '_');
-        const storagePath = `recherches/${payload.student.id}/${Date.now()}_${safeFileName}`;
-        const storageRef = ref(storage, storagePath);
-        await uploadBytes(storageRef, payload.file, {
-          contentType:
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        });
-        const fichierUrl = await getDownloadURL(storageRef);
+        const [{ dataUrl, fileName, sizeKb }, extractedText] = await Promise.all([
+          readRechercheDocxAsDataUrl(payload.file),
+          extractDocxTextFromFile(payload.file).catch(() => ''),
+        ]);
 
         const record = buildRechercheRecordFields({
           student: payload.student,
@@ -1529,10 +1526,9 @@ export function useRobotixData() {
           lessonId: payload.lessonId,
           lessonTitre: payload.lessonTitre,
           codeEcole: payload.codeEcole,
-          fichierNom: check.fileName,
-          fichierUrl,
-          storagePath,
-          fichierTailleKo: check.sizeKb,
+          fichierNom: fileName,
+          fichier_data: dataUrl,
+          fichier_taille_ko: sizeKb,
         });
         const created = await addDoc(collection(db, 'recherches'), record);
         return {
@@ -1561,19 +1557,6 @@ export function useRobotixData() {
         throw new Error(msg);
       }
       try {
-        if (work.storagePath) {
-          try {
-            await deleteObject(ref(storage, work.storagePath));
-          } catch (storageErr) {
-            const code =
-              typeof storageErr === 'object' && storageErr !== null && 'code' in storageErr
-                ? String((storageErr as { code?: unknown }).code)
-                : '';
-            if (code !== 'storage/object-not-found') {
-              throw storageErr;
-            }
-          }
-        }
         await deleteDoc(doc(db, 'recherches', work.id));
       } catch (error) {
         reportWriteError(

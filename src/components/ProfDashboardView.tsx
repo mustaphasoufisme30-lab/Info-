@@ -55,7 +55,7 @@ import {
 } from '../utils/robotixLogic';
 import {
   downloadStudentRecherchePdf,
-  extractDocxTextFromUrl,
+  extractDocxTextFromBase64,
   triggerExerciseSubmissionDownload,
 } from '../utils/mediaAndPdf';
 import { ProfScratchSection } from './ProfScratchSection';
@@ -1277,7 +1277,9 @@ export function ProfDashboardView({
                         {rec.fichierNom ? (
                           <p className="text-xs font-mono text-slate-600 break-all">
                             {rec.fichierNom}
-                            {rec.fichierTailleKo ? ` · ${rec.fichierTailleKo} Ko` : ''}
+                            {(rec.fichier_taille_ko ?? rec.fichierTailleKo)
+                              ? ` · ${rec.fichier_taille_ko ?? rec.fichierTailleKo} Ko`
+                              : ''}
                           </p>
                         ) : (
                           <p className="text-xs text-slate-600 line-clamp-2">{rec.contenu}</p>
@@ -1295,8 +1297,8 @@ export function ProfDashboardView({
                           try {
                             await runProfAction(async () => {
                               let content = (rec.contenu || '').trim();
-                              if (!content && rec.fichierUrl) {
-                                content = await extractDocxTextFromUrl(rec.fichierUrl);
+                              if (!content && rec.fichier_data) {
+                                content = await extractDocxTextFromBase64(rec.fichier_data);
                               }
                               const studentNom =
                                 matchedStudent?.nom || rec.nomEleve.split(' ')[0] || rec.nomEleve;
