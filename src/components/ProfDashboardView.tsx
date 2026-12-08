@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   X,
@@ -140,7 +140,14 @@ interface ProfDashboardViewProps {
   onLogoutProf: () => Promise<void> | void;
 }
 
-type ProfSection = 'dashboard' | 'results' | 'scratch' | 'requests' | 'ateliers' | 'settings';
+type ProfSection =
+  | 'dashboard'
+  | 'results'
+  | 'recherches'
+  | 'scratch'
+  | 'requests'
+  | 'ateliers'
+  | 'settings';
 
 export function ProfDashboardView({
   schools,
@@ -191,6 +198,13 @@ export function ProfDashboardView({
   const [deletingResult, setDeletingResult] = useState(false);
   const [validatingSubId, setValidatingSubId] = useState<string | null>(null);
   const [validatingRechercheId, setValidatingRechercheId] = useState<string | null>(null);
+  const [openingPdfId, setOpeningPdfId] = useState<string | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<{
+    title: string;
+    fileName: string;
+    blobUrl: string;
+  } | null>(null);
+  const pdfIframeRef = useRef<HTMLIFrameElement | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [regenBusyId, setRegenBusyId] = useState<string | null>(null);
 
@@ -236,6 +250,23 @@ export function ProfDashboardView({
       setCodeEcole(currentSchool.codeEcole);
     }
   }, [currentSchool?.id, currentSchool?.nomEcole, currentSchool?.codeEcole]);
+
+  useEffect(() => {
+    return () => {
+      if (pdfPreview?.blobUrl) {
+        URL.revokeObjectURL(pdfPreview.blobUrl);
+      }
+    };
+  }, [pdfPreview]);
+
+  const closePdfPreview = () => {
+    setPdfPreview((prev) => {
+      if (prev?.blobUrl) {
+        URL.revokeObjectURL(prev.blobUrl);
+      }
+      return null;
+    });
+  };
 
   const stats = computeDashboardStats(students, ateliers, results);
   const pendingAteliers = ateliers.filter((a) => a.statut === 'en_attente');
@@ -421,6 +452,21 @@ export function ProfDashboardView({
         >
           <ClipboardList className="w-4 h-4" aria-hidden="true" />
           <span>Résultats ({results.length})</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-testid="prof-tab-recherches"
+          aria-selected={section === 'recherches'}
+          onClick={() => setSection('recherches')}
+          className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-colors ${
+            section === 'recherches'
+              ? 'bg-blue-600 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Search className="w-4 h-4" aria-hidden="true" />
+          <span>Recherche de leçon ({recherches.length})</span>
         </button>
         <button
           type="button"
@@ -1094,142 +1140,243 @@ export function ProfDashboardView({
               </div>
             )}
           </div>
+        </section>
+      )}
 
-          {/* Recherches envoyées par les élèves (Texte & DOCX) */}
-          <div className="pt-6 border-t border-slate-200 space-y-4">
+      {/* SECTION 1C : RECHERCHE DE LEÇON (TRAVAUX REÇUS DES ÉLÈVES) */}
+      {section === 'recherches' && (
+        <section
+          data-testid="prof-recherches-section"
+          className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h3 className="font-display text-lg font-extrabold text-slate-900">
-                🔍 Recherches envoyées par les élèves ({filteredRecherches.length})
-              </h3>
+              <h2 className="font-display text-xl font-extrabold text-slate-900">
+                🔍 Recherche de leçon ({filteredRecherches.length})
+              </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Travaux rédigés ou fichiers DOCX envoyés depuis l&apos;onglet Recherche.
+                Travaux de recherche envoyés par les élèves (Texte ou DOCX).
               </p>
             </div>
 
-            {filteredRecherches.length === 0 ? (
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center text-sm text-slate-500">
-                Aucune recherche reçue pour ce filtre.
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div
+                role="group"
+                aria-label="Filtrer les recherches par classe"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                <button
+                  type="button"
+                  aria-pressed={filterClasse === 'Toutes'}
+                  onClick={() => setFilterClasse('Toutes')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap ${
+                    filterClasse === 'Toutes'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-300'
+                  }`}
+                >
+                  {t.profAllClasses}
+                </button>
+                {CLASSES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={filterClasse === c}
+                    onClick={() => setFilterClasse(c)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap ${
+                      filterClasse === c
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
+                    }`}
+                  >
+                    {formatLevelForLang(c, lang)}
+                  </button>
+                ))}
               </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredRecherches.map((rec) => {
-                  const matchedStudent = students.find((s) => s.id === rec.eleveId);
-                  const isValidated = rec.statut === 'valide';
-                  const isBusy = validatingRechercheId === rec.id;
-                  return (
-                    <div
-                      key={rec.id}
-                      className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0 flex items-start gap-3">
-                        <StudentAvatar
-                          avatar={matchedStudent?.avatar ?? 'garcon'}
-                          photoUrl={matchedStudent?.photo_URL}
-                          alt={rec.nomEleve}
-                          sizeClass="w-9 h-9"
-                          textClass="text-lg"
-                          roundedClass="rounded-xl"
-                        />
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2 text-sm">
-                            <span className="font-bold text-slate-900">{rec.nomEleve}</span>
-                            <span className="text-xs text-slate-600">
-                              · {formatLevelForLang(rec.classe, lang)} · {rec.groupe}
-                            </span>
-                            {rec.lessonTitre && (
-                              <span className="text-xs font-semibold text-indigo-700">
-                                · {rec.lessonTitre}
-                              </span>
-                            )}
-                            <span className="text-xs font-bold text-slate-600">
-                              · {rec.type === 'docx' ? 'DOCX' : 'Texte'}
-                            </span>
-                            <span
-                              className={`text-xs font-extrabold ${
-                                isValidated ? 'text-emerald-700' : 'text-amber-700'
-                              }`}
-                            >
-                              · {isValidated ? '✅ Validé' : '⏳ En attente'}
-                            </span>
-                          </div>
-                          {rec.fichierNom ? (
-                            <p className="text-xs font-mono text-slate-600 break-all">
-                              {rec.fichierNom}
-                              {rec.fichierTailleKo ? ` · ${rec.fichierTailleKo} Ko` : ''} ·{' '}
-                              {formatShortDate(rec.date)}
-                            </p>
-                          ) : (
-                            <p className="text-xs text-slate-600 line-clamp-2">
-                              {rec.contenu} · {formatShortDate(rec.date)}
-                            </p>
-                          )}
-                        </div>
-                      </div>
+              <select
+                aria-label="Filtrer les recherches par groupe"
+                value={filterGroupe}
+                onChange={(e) => setFilterGroupe(e.target.value as 'Tous' | GroupeClasse)}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800"
+              >
+                <option value="Tous">Tous les groupes</option>
+                {GROUPES.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={async () => {
+          {filteredRecherches.length === 0 ? (
+            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-8 text-center text-sm text-slate-500">
+              Aucun travail de recherche reçu pour le moment.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredRecherches.map((rec) => {
+                const matchedStudent = students.find((s) => s.id === rec.eleveId);
+                const studentDisplayName = matchedStudent
+                  ? `${matchedStudent.nom} ${matchedStudent.prenom}`.trim()
+                  : rec.nomEleve;
+                const isValidated = rec.statut === 'valide';
+                const isBusy = validatingRechercheId === rec.id;
+                const isOpeningPdf = openingPdfId === rec.id;
+
+                return (
+                  <div
+                    key={rec.id}
+                    data-testid={`prof-recherche-item-${rec.id}`}
+                    className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <div className="min-w-0 flex items-start gap-3">
+                      <StudentAvatar
+                        avatar={matchedStudent?.avatar ?? 'garcon'}
+                        photoUrl={matchedStudent?.photo_URL}
+                        alt={studentDisplayName}
+                        sizeClass="w-10 h-10"
+                        textClass="text-lg"
+                        roundedClass="rounded-xl"
+                      />
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-sm">
+                          <span className="font-bold text-slate-900">{studentDisplayName}</span>
+                          <span className="text-xs font-semibold text-slate-600">
+                            · {formatLevelForLang(rec.classe, lang)} · {rec.groupe}
+                          </span>
+                          <span className="text-xs text-slate-500">
+                            · {formatShortDate(rec.date)}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase border ${
+                              rec.type === 'docx'
+                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                : 'bg-blue-50 text-blue-700 border-blue-200'
+                            }`}
+                          >
+                            {rec.type === 'docx' ? 'DOCX' : 'Texte'}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${
+                              isValidated
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {isValidated ? '✅ Validé' : '⏳ En attente'}
+                          </span>
+                        </div>
+
+                        {rec.lessonTitre && (
+                          <p className="text-xs font-semibold text-indigo-700">
+                            Leçon : {rec.lessonTitre}
+                          </p>
+                        )}
+
+                        {rec.fichierNom ? (
+                          <p className="text-xs font-mono text-slate-600 break-all">
+                            {rec.fichierNom}
+                            {rec.fichierTailleKo ? ` · ${rec.fichierTailleKo} Ko` : ''}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-slate-600 line-clamp-2">{rec.contenu}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        data-testid={`prof-pdf-recherche-${rec.id}`}
+                        disabled={isOpeningPdf}
+                        onClick={async () => {
+                          setOpeningPdfId(rec.id);
+                          try {
                             await runProfAction(async () => {
                               let content = (rec.contenu || '').trim();
                               if (!content && rec.fichierUrl) {
                                 content = await extractDocxTextFromUrl(rec.fichierUrl);
                               }
-                              await downloadStudentRecherchePdf({
-                                schoolName: currentSchool?.nomEcole || 'Collège Informatique',
-                                studentNom:
-                                  matchedStudent?.nom || rec.nomEleve.split(' ')[0] || rec.nomEleve,
-                                studentPrenom:
-                                  matchedStudent?.prenom ||
-                                  rec.nomEleve.split(' ').slice(1).join(' ') ||
-                                  '',
-                                classe: rec.classe,
-                                groupe: rec.groupe,
-                                lessonTitle: rec.lessonTitre || 'Recherche',
-                                profName: rec.prof || 'Mahfoud Mustapha',
-                                contenu: content || rec.fichierNom || '',
-                                date: rec.date,
+                              const studentNom =
+                                matchedStudent?.nom || rec.nomEleve.split(' ')[0] || rec.nomEleve;
+                              const studentPrenom =
+                                matchedStudent?.prenom ||
+                                rec.nomEleve.split(' ').slice(1).join(' ') ||
+                                '';
+                              const doc = await downloadStudentRecherchePdf(
+                                {
+                                  schoolName: currentSchool?.nomEcole || 'Collège Informatique',
+                                  studentNom,
+                                  studentPrenom,
+                                  classe: rec.classe,
+                                  groupe: rec.groupe,
+                                  lessonTitle: rec.lessonTitre || 'Recherche',
+                                  profName: rec.prof || 'Mahfoud Mustapha',
+                                  contenu: content || rec.fichierNom || '',
+                                  date: rec.date,
+                                },
+                                { skipSave: true }
+                              );
+                              const blobUrl = URL.createObjectURL(doc.output('blob'));
+                              const safeStudent = studentDisplayName
+                                .replace(/[^a-zA-Z0-9_-]+/g, '_')
+                                .slice(0, 32);
+                              setPdfPreview((prev) => {
+                                if (prev?.blobUrl) {
+                                  URL.revokeObjectURL(prev.blobUrl);
+                                }
+                                return {
+                                  title: `Recherche — ${studentDisplayName}`,
+                                  fileName: `Recherche_${safeStudent}_${rec.classe}.pdf`,
+                                  blobUrl,
+                                };
                               });
                             });
-                          }}
-                          className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                          } finally {
+                            setOpeningPdfId(null);
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                      >
+                        <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{isOpeningPdf ? 'Ouverture…' : 'Voir / Imprimer PDF'}</span>
+                      </button>
+
+                      {isValidated ? (
+                        <span
+                          data-testid={`prof-validated-recherche-${rec.id}`}
+                          className="px-4 py-2 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap select-none"
                         >
-                          <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Imprimer PDF</span>
-                        </button>
+                          ✅ Validé
+                        </span>
+                      ) : (
                         <button
                           type="button"
+                          data-testid={`prof-validate-recherche-${rec.id}`}
                           disabled={isBusy}
                           onClick={async () => {
                             setValidatingRechercheId(rec.id);
                             try {
                               await runProfAction(() =>
-                                onValidateRechercheWork(
-                                  rec.id,
-                                  isValidated ? 'en_attente' : 'valide'
-                                )
+                                onValidateRechercheWork(rec.id, 'valide')
                               );
                             } finally {
                               setValidatingRechercheId(null);
                             }
                           }}
-                          aria-pressed={isValidated}
-                          className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
-                            isValidated
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
-                          } disabled:opacity-60`}
+                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                         >
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{isValidated ? 'Validé' : 'Valider'}</span>
+                          <span>{isBusy ? 'Validation…' : 'Valider'}</span>
                         </button>
-                      </div>
+                      )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
 
@@ -1850,6 +1997,62 @@ export function ProfDashboardView({
               >
                 {deletingResult ? 'Suppression…' : 'Oui'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL APERÇU / IMPRESSION PDF RECHERCHE ÉLÈVE */}
+      {pdfPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="prof-recherche-pdf-title"
+          data-testid="prof-recherche-pdf-modal"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+        >
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl h-[88vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <h3
+                id="prof-recherche-pdf-title"
+                className="font-display text-base sm:text-lg font-extrabold text-slate-900 truncate"
+              >
+                {pdfPreview.title}
+              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => pdfIframeRef.current?.contentWindow?.print()}
+                  className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Imprimer</span>
+                </button>
+                <a
+                  href={pdfPreview.blobUrl}
+                  download={pdfPreview.fileName}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Télécharger PDF</span>
+                </a>
+                <button
+                  type="button"
+                  aria-label="Fermer l'aperçu PDF"
+                  onClick={closePdfPreview}
+                  className="p-2 rounded-xl hover:bg-slate-100 text-slate-500"
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 bg-slate-100">
+              <iframe
+                ref={pdfIframeRef}
+                src={pdfPreview.blobUrl}
+                title={pdfPreview.title}
+                className="w-full h-full border-0"
+              />
             </div>
           </div>
         </div>
