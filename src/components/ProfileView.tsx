@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Camera, Check, Copy, ImagePlus, Lock, LogOut, Pencil, Save, X } from 'lucide-react';
+import { Check, Copy, ImagePlus, Lock, LogOut, Pencil, Save, X } from 'lucide-react';
 import type { AvatarKey, Lesson, Result, Student } from '../types';
 import {
   AVATARS,
@@ -269,7 +269,7 @@ export function ProfileView({
                     : 'border-slate-200 bg-white text-slate-700'
                 }`}
               >
-                Option 2 : Photo (Caméra ou Galerie)
+                Option 2 : Photo (Galerie)
               </button>
             </div>
 
@@ -301,35 +301,6 @@ export function ProfileView({
             ) : (
               <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <label className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
-                    <Camera className="w-4 h-4" aria-hidden="true" />
-                    <span>Prendre une photo (Caméra)</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="user"
-                      disabled={compressingPhoto || savingAppearance}
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!file) return;
-                        setAppearanceError(null);
-                        setCompressingPhoto(true);
-                        try {
-                          const compressed = await compressImageToBase64(file, 400, 0.72);
-                          setAppearanceMode('photo');
-                          setDraftPhotoUrl(compressed.dataUrl);
-                        } catch (err) {
-                          setAppearanceError(
-                            err instanceof Error ? err.message : 'Impossible de compresser la photo.'
-                          );
-                        } finally {
-                          setCompressingPhoto(false);
-                        }
-                      }}
-                      className="sr-only"
-                    />
-                  </label>
                   <label className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
                     <ImagePlus className="w-4 h-4 text-blue-600" aria-hidden="true" />
                     <span>Choisir dans la galerie</span>

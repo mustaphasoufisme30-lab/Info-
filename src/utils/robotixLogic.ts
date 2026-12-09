@@ -1389,8 +1389,7 @@ export function validateAvatarOrPhotoSelection(
     if (!cleanPhoto || !cleanPhoto.startsWith('data:image/')) {
       return {
         ok: false,
-        error:
-          'Prends une photo avec la caméra ou choisis une photo de la galerie, ou sélectionne un avatar.',
+        error: 'Choisis une photo dans la galerie ou sélectionne un avatar.',
       };
     }
     return {
