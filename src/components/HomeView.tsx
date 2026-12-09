@@ -7,8 +7,6 @@ import {
   Heart,
   Star,
   FileText,
-  FileSpreadsheet,
-  ExternalLink,
 } from 'lucide-react';
 import type { ActiveTab, Atelier, Lesson, School, Student } from '../types';
 import {
@@ -65,7 +63,11 @@ export function HomeView({
     <div className="space-y-8">
       {/* Hero section 2-column balanced split */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 flex flex-col justify-between">
+        <div
+          className={`lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 flex flex-col ${
+            isProfMode ? 'justify-between' : 'justify-center'
+          }`}
+        >
           <div>
             <p className="text-sm font-semibold text-blue-600 mb-2">
               {school ? `🏫 ${school.nomEcole}` : t.homeDefaultSchool}
@@ -76,44 +78,46 @@ export function HomeView({
                 ? t.homeWelcomeStudent(student.prenom, getAvatarEmoji(student.avatar))
                 : t.homeWelcomeGuest}
             </h1>
-            <p className="text-slate-600 text-base leading-relaxed max-w-xl mb-6">
+            <p className="text-slate-600 text-base leading-relaxed max-w-xl">
               {t.homeSubtitle}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('lecons')}
-              className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-colors flex items-center gap-2 whitespace-nowrap shadow-sm"
-            >
-              <BookOpen className="w-4 h-4" aria-hidden="true" />
-              <span>{t.homeBtnLessons}</span>
-              <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('ateliers')}
-              className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm transition-colors flex items-center gap-2 whitespace-nowrap"
-            >
-              <Wrench className="w-4 h-4" aria-hidden="true" />
-              <span>{t.homeBtnAteliers}</span>
-            </button>
-          </div>
+          {isProfMode && (
+            <div className="flex flex-wrap items-center gap-3 mt-6">
+              <button
+                type="button"
+                onClick={() => onNavigate('lecons')}
+                className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-colors flex items-center gap-2 whitespace-nowrap shadow-sm"
+              >
+                <BookOpen className="w-4 h-4" aria-hidden="true" />
+                <span>{t.homeBtnLessons}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('ateliers')}
+                className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm transition-colors flex items-center gap-2 whitespace-nowrap"
+              >
+                <Wrench className="w-4 h-4" aria-hidden="true" />
+                <span>{t.homeBtnAteliers}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 overflow-hidden flex items-center justify-center min-h-[240px]">
           {!heroErr ? (
             <img
-              src="/src/assets/images/hero_robotix_classroom_1796152914851.jpg"
-              alt="Informatique collège"
+              src="/src/assets/images/hero_college_bureautique_1796778510768.jpg"
+              alt="Élèves de collège travaillant sur Word et Excel"
               referrerPolicy="no-referrer"
               onError={() => setHeroErr(true)}
               className="w-full h-full object-cover"
             />
           ) : (
             <div className="p-8 text-center">
-              <div className="text-6xl mb-2">🤖🧩</div>
+              <div className="text-6xl mb-2">💻📄📊</div>
               <p className="robotix-logo-brand font-bold text-blue-700">Informatique collège</p>
             </div>
           )}
@@ -179,64 +183,6 @@ export function HomeView({
           </button>
         </section>
       )}
-
-      {/* Outils en ligne (Word en ligne -> Google Docs & Excel en ligne -> Google Sheets) */}
-      <section aria-label={t.homeToolsTitle} className="space-y-3">
-        <h2 className="font-display text-lg font-extrabold text-slate-900">
-          {t.homeToolsTitle}
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <a
-            href="https://docs.google.com/document/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-white hover:bg-blue-50/50 rounded-2xl border border-slate-200 hover:border-blue-300 p-4 sm:p-5 flex items-center justify-between gap-4 transition-colors group"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center shrink-0">
-                <FileText className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-display text-base font-extrabold text-slate-900 group-hover:text-blue-700 transition-colors">
-                  Word en ligne
-                </p>
-                <p className="text-xs text-slate-500 mt-0.5 truncate">
-                  {t.homeWordSubtitle}
-                </p>
-              </div>
-            </div>
-            <ExternalLink
-              className="w-4 h-4 text-slate-400 group-hover:text-blue-600 shrink-0 transition-colors"
-              aria-hidden="true"
-            />
-          </a>
-
-          <a
-            href="https://docs.google.com/spreadsheets/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-white hover:bg-emerald-50/50 rounded-2xl border border-slate-200 hover:border-emerald-300 p-4 sm:p-5 flex items-center justify-between gap-4 transition-colors group"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
-                <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-display text-base font-extrabold text-slate-900 group-hover:text-emerald-700 transition-colors">
-                  Excel en ligne
-                </p>
-                <p className="text-xs text-slate-500 mt-0.5 truncate">
-                  {t.homeExcelSubtitle}
-                </p>
-              </div>
-            </div>
-            <ExternalLink
-              className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 shrink-0 transition-colors"
-              aria-hidden="true"
-            />
-          </a>
-        </div>
-      </section>
 
       {/* Section double : Leçons de ma classe + Projet de la semaine */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">

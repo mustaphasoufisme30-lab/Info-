@@ -46,6 +46,11 @@ export interface UiTranslations {
   navAteliers: string;
   navProfil: string;
   navProfilMobile: string;
+  navOnlineSoftware: string;
+  navWordOnline: string;
+  navWordSubtitle: string;
+  navExcelOnline: string;
+  navExcelSubtitle: string;
   logout: string;
   modeProf: string;
   espaceProf: string;
@@ -123,9 +128,6 @@ export interface UiTranslations {
   homeFirstProject: string;
   homeFirstProjectSub: string;
   homeGoAteliers: string;
-  homeToolsTitle: string;
-  homeWordSubtitle: string;
-  homeExcelSubtitle: string;
 
   // Lessons list & detail
   lessonsPageTitle: string;
@@ -257,6 +259,11 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navAteliers: 'الورشات',
     navProfil: 'ملفي',
     navProfilMobile: 'ملفي',
+    navOnlineSoftware: 'برامج عبر الإنترنت',
+    navWordOnline: 'Word عبر الإنترنت',
+    navWordSubtitle: 'فتح Google Docs',
+    navExcelOnline: 'Excel عبر الإنترنت',
+    navExcelSubtitle: 'فتح Google Sheets',
     logout: 'خروج',
     modeProf: 'فضاء الأستاذ',
     espaceProf: 'فضاء الأستاذ',
@@ -332,9 +339,6 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeFirstProject: 'كن أول من ينشر مشروعه!',
     homeFirstProjectSub: 'صوّر روبوتك أو مشروعك الرقمي وشاركه في الورشات.',
     homeGoAteliers: 'الذهاب إلى الورشات',
-    homeToolsTitle: '🛠️ أدوات مكتبية عبر الإنترنت',
-    homeWordSubtitle: 'فتح Google Docs',
-    homeExcelSubtitle: 'فتح Google Sheets',
 
     lessonsPageTitle: '📚 دروس المعلوميات والروبوتيك',
     lessonsPageSubProf: 'إدارة الدروس والملخصات والتمارين لجميع الأقسام والأفواج.',
@@ -461,6 +465,11 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navAteliers: 'Ateliers',
     navProfil: 'Mon Profil',
     navProfilMobile: 'Profil',
+    navOnlineSoftware: 'Logiciels en ligne',
+    navWordOnline: 'Word en ligne',
+    navWordSubtitle: 'Ouvrir avec Google Docs',
+    navExcelOnline: 'Excel en ligne',
+    navExcelSubtitle: 'Ouvrir avec Google Sheets',
     logout: 'Déconnexion',
     modeProf: 'Mode Prof',
     espaceProf: 'Espace Prof',
@@ -538,9 +547,6 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeFirstProject: 'Sois le premier à publier ton projet !',
     homeFirstProjectSub: 'Prends en photo ton robot ou ton projet numérique et partage-le dans les Ateliers.',
     homeGoAteliers: 'Aller aux Ateliers',
-    homeToolsTitle: '🛠️ Bureautique en ligne',
-    homeWordSubtitle: 'Ouvrir avec Google Docs',
-    homeExcelSubtitle: 'Ouvrir avec Google Sheets',
 
     lessonsPageTitle: "📚 Leçons d'Informatique & Robotique",
     lessonsPageSubProf: 'Gère les leçons et évaluations de toutes les classes et groupes en temps réel.',
@@ -667,6 +673,11 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navAteliers: 'Workshops',
     navProfil: 'My Profile',
     navProfilMobile: 'Profile',
+    navOnlineSoftware: 'Online Software',
+    navWordOnline: 'Word Online',
+    navWordSubtitle: 'Open with Google Docs',
+    navExcelOnline: 'Excel Online',
+    navExcelSubtitle: 'Open with Google Sheets',
     logout: 'Sign out',
     modeProf: 'Teacher Mode',
     espaceProf: 'Teacher Space',
@@ -744,9 +755,6 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeFirstProject: 'Be the first to share your project!',
     homeFirstProjectSub: 'Take a photo of your robot or digital project and share it in Workshops.',
     homeGoAteliers: 'Go to Workshops',
-    homeToolsTitle: '🛠️ Online Office Tools',
-    homeWordSubtitle: 'Open with Google Docs',
-    homeExcelSubtitle: 'Open with Google Sheets',
 
     lessonsPageTitle: '📚 Computing & Robotics Lessons',
     lessonsPageSubProf: 'Manage lessons, summaries, and evaluations for all classes and groups.',
