@@ -29,15 +29,10 @@ import type {
   RechercheWorkStatus,
   Result,
   School,
-  ScratchDifficulty,
-  ScratchExercise,
-  ScratchFeedbackStatus,
-  ScratchProject,
   Student,
   StudentExerciseSubmission,
   StudentRechercheWork,
   StudentRequest,
-  TargetGroupe,
 } from '../types';
 import {
   BADGE_CATALOG,
@@ -58,7 +53,6 @@ import {
   extractDocxTextFromBase64,
   triggerExerciseSubmissionDownload,
 } from '../utils/mediaAndPdf';
-import { ProfScratchSection } from './ProfScratchSection';
 import { StudentAvatar } from './StudentAvatar';
 import { useLanguage } from '../context/LanguageContext';
 import { formatLevelForLang, formatTargetGroupForLang } from '../utils/i18n';
@@ -96,8 +90,6 @@ interface ProfDashboardViewProps {
   lessons: Lesson[];
   results: Result[];
   ateliers: Atelier[];
-  scratchExercises: ScratchExercise[];
-  scratchProjects: ScratchProject[];
   exerciseSubmissions: StudentExerciseSubmission[];
   recherches: StudentRechercheWork[];
   onSaveSchool: (nomEcole: string, codeEcole: string, existingId?: string) => Promise<void>;
@@ -108,26 +100,6 @@ interface ProfDashboardViewProps {
   onPublishAtelier: (atelier: Atelier) => Promise<void>;
   onDeleteAtelier: (atelierId: string) => Promise<void>;
   onToggleProjetSemaine: (atelier: Atelier) => Promise<void>;
-  onCreateScratchExercise: (payload: {
-    titre: string;
-    consigne: string;
-    classe: NiveauClasse;
-    groupe: TargetGroupe;
-    codeEcole: string;
-    lienExempleScratch: string;
-    niveau: ScratchDifficulty;
-    nomProf?: string;
-  }) => Promise<void>;
-  onDeleteScratchExercise: (exerciseId: string) => Promise<void>;
-  onReviewScratchProject: (
-    projectId: string,
-    review: {
-      note: string;
-      statutEvaluation: ScratchFeedbackStatus;
-      commentaireProf: string;
-    }
-  ) => Promise<void>;
-  onDeleteScratchProject: (projectId: string) => Promise<void>;
   onDeleteExerciseSubmission: (submissionId: string) => Promise<void>;
   onValidateExerciseSubmission: (
     submissionId: string,
@@ -135,7 +107,6 @@ interface ProfDashboardViewProps {
   ) => Promise<void>;
   onValidateRechercheWork: (workId: string, statut: RechercheWorkStatus) => Promise<void>;
   onDeleteResult: (resultId: string) => Promise<void>;
-  onPreviewScratchAsStudent?: (classe: NiveauClasse) => void;
   profEmail: string | null;
   onLogoutProf: () => Promise<void> | void;
 }
@@ -144,7 +115,6 @@ type ProfSection =
   | 'dashboard'
   | 'results'
   | 'recherches'
-  | 'scratch'
   | 'requests'
   | 'ateliers'
   | 'settings';
@@ -157,8 +127,6 @@ export function ProfDashboardView({
   lessons,
   results,
   ateliers,
-  scratchExercises,
-  scratchProjects,
   exerciseSubmissions,
   recherches,
   onSaveSchool,
@@ -169,15 +137,10 @@ export function ProfDashboardView({
   onPublishAtelier,
   onDeleteAtelier,
   onToggleProjetSemaine,
-  onCreateScratchExercise,
-  onDeleteScratchExercise,
-  onReviewScratchProject,
-  onDeleteScratchProject,
   onDeleteExerciseSubmission,
   onValidateExerciseSubmission,
   onValidateRechercheWork,
   onDeleteResult,
-  onPreviewScratchAsStudent,
   profEmail,
   onLogoutProf,
 }: ProfDashboardViewProps) {
@@ -467,20 +430,6 @@ export function ProfDashboardView({
         >
           <Search className="w-4 h-4" aria-hidden="true" />
           <span>Recherche de leçon ({recherches.length})</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={section === 'scratch'}
-          onClick={() => setSection('scratch')}
-          className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-colors ${
-            section === 'scratch'
-              ? 'bg-orange-500 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <span aria-hidden="true">🐱</span>
-          <span>Projets Scratch ({scratchProjects.length})</span>
         </button>
         <button
           type="button"
@@ -1380,20 +1329,6 @@ export function ProfDashboardView({
             </div>
           )}
         </section>
-      )}
-
-      {/* SECTION 1C : PROJETS SCRATCH & EXERCICES SCRATCH */}
-      {section === 'scratch' && (
-        <ProfScratchSection
-          school={currentSchool}
-          scratchExercises={scratchExercises}
-          scratchProjects={scratchProjects}
-          onCreateScratchExercise={onCreateScratchExercise}
-          onDeleteScratchExercise={onDeleteScratchExercise}
-          onReviewScratchProject={onReviewScratchProject}
-          onDeleteScratchProject={onDeleteScratchProject}
-          onPreviewAsStudent={onPreviewScratchAsStudent}
-        />
       )}
 
       {/* SECTION 2 : DEMANDES EN ATTENTE (TEMPS RÉEL) */}

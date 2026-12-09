@@ -9,8 +9,6 @@ import type {
   NiveauClasse,
   Result,
   School,
-  ScratchExercise,
-  ScratchProject,
   Student,
   StudentExerciseSubmission,
   StudentRechercheWork,
@@ -619,90 +617,6 @@ export function generateUid(prefix = 'id'): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export const SCRATCH_EDITOR_EMBED_URL = 'https://sheeptester.github.io/scratch-gui/';
-
-export const MAX_SB3_FILE_BYTES = 680 * 1024;
-
-/**
- * Valide qu'un fichier envoyé par l'élève est bien un fichier .sb3 TurboWarp
- * et qu'il respecte la taille maximale Firestore.
- */
-export function validateSb3File(
-  fileName: string,
-  fileSizeBytes: number
-): { ok: true; fileName: string; sizeKb: number } | { ok: false; error: string } {
-  const cleanName = String(fileName ?? '').trim();
-  if (!cleanName || !cleanName.toLowerCase().endsWith('.sb3')) {
-    return { ok: false, error: 'Choisis un fichier .sb3 de TurboWarp' };
-  }
-  if (!Number.isFinite(fileSizeBytes) || fileSizeBytes <= 0) {
-    return { ok: false, error: 'Le fichier .sb3 sélectionné est vide.' };
-  }
-  const sizeKb = Math.max(1, Math.round(fileSizeBytes / 1024));
-  if (fileSizeBytes > MAX_SB3_FILE_BYTES) {
-    return {
-      ok: false,
-      error: `Ce fichier .sb3 pèse ${sizeKb} Ko (limite : 680 Ko). Essaie de réduire les images ou sons dans TurboWarp.`,
-    };
-  }
-  return { ok: true, fileName: cleanName, sizeKb };
-}
-
-/**
- * Déduit un titre lisible depuis un nom de fichier .sb3 (ex : "mon-projet.sb3" -> "mon-projet").
- */
-export function deriveProjectTitleFromSb3Filename(fileName: string): string {
-  const clean = String(fileName ?? '').trim().replace(/\.sb3$/i, '').trim();
-  return clean || 'Mon projet TurboWarp';
-}
-
-export function isScratchExerciseVisibleForStudent(
-  exercise: ScratchExercise,
-  student: Student,
-  fallbackSchoolCode?: string | null
-): boolean {
-  if (!codesEcoleMatch(exercise.codeEcole, student.codeEcole, fallbackSchoolCode)) {
-    return false;
-  }
-  const exClasse = normaliserClasse(exercise.classe);
-  const stClasse = normaliserClasse(student.classe);
-  if (!exClasse || !stClasse || exClasse !== stClasse) {
-    return false;
-  }
-  return groupesMatch(exercise.groupe, student.groupe);
-}
-
-export function filterScratchExercisesForStudent(
-  exercises: ScratchExercise[],
-  student: Student,
-  fallbackSchoolCode?: string | null
-): ScratchExercise[] {
-  return exercises.filter((ex) =>
-    isScratchExerciseVisibleForStudent(ex, student, fallbackSchoolCode)
-  );
-}
-
-export function filterScratchProjectsForProf(
-  projects: ScratchProject[],
-  schoolCode: string | null | undefined,
-  filterClasse: 'Toutes' | NiveauClasse
-): ScratchProject[] {
-  const normalizedSchool = normaliserCodeEcole(schoolCode);
-  return projects.filter((proj) => {
-    const projSchool = normaliserCodeEcole(proj.codeEcole);
-    if (normalizedSchool && projSchool && projSchool !== normalizedSchool) {
-      return false;
-    }
-    if (
-      filterClasse !== 'Toutes' &&
-      normaliserClasse(proj.classe) !== normaliserClasse(filterClasse)
-    ) {
-      return false;
-    }
-    return true;
-  });
-}
-
 export function assertAuthenticatedProfUser(
   currentUser: { uid?: string; email?: string | null } | null | undefined,
   actionLabel = 'effectuer cette opération dans Firestore'
@@ -884,7 +798,6 @@ export function getParentScopedChildData(params: {
   eleveId: string;
   students: Student[];
   results: Result[];
-  scratchProjects: ScratchProject[];
   ateliers: Atelier[];
 }) {
   const child = params.students.find((s) => s.id === params.eleveId) ?? null;
@@ -892,14 +805,12 @@ export function getParentScopedChildData(params: {
     return {
       child: null,
       results: [] as Result[],
-      scratchProjects: [] as ScratchProject[],
       ateliers: [] as Atelier[],
     };
   }
   return {
     child,
     results: params.results.filter((r) => r.studentId === child.id),
-    scratchProjects: params.scratchProjects.filter((p) => p.eleveId === child.id),
     ateliers: params.ateliers.filter((a) => a.studentId === child.id),
   };
 }

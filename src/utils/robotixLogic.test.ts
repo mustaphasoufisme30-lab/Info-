@@ -8,12 +8,9 @@ import {
   buildParentWhatsAppProfMessage,
   buildParentWhatsAppProfUrl,
   computeDashboardStats,
-  deriveProjectTitleFromSb3Filename,
   evaluateQuiz,
   filterLessonsForStudent,
   filterResultsForProf,
-  filterScratchExercisesForStudent,
-  filterScratchProjectsForProf,
   filterValidatedStudentsForProf,
   filterVisibleLessonsForStudent,
   findStudentByNomPrenom,
@@ -56,7 +53,6 @@ import {
   validateProjectFileSize,
   validateRechercheDocxFile,
   validateRechercheUrl,
-  validateSb3File,
   validateStudentClasse,
   verifyParentChildLink,
   verifySchoolCode,
@@ -69,8 +65,6 @@ import type {
   Lesson,
   Result,
   School,
-  ScratchExercise,
-  ScratchProject,
   Student,
   StudentExerciseSubmission,
   StudentRechercheWork,
@@ -117,34 +111,34 @@ test('evaluateQuiz computes /20 score, accents-insensitive matching, and medals'
   const questions: ExerciseQuestion[] = [
     {
       id: 'q1',
-      question: 'Quel bloc lance un programme Scratch ?',
+      question: 'Quel périphérique permet de déplacer le curseur ?',
       type: 'QCM',
-      choix: ['Drapeau vert', 'Carré rouge'],
-      bonneReponse: 'Drapeau vert',
-      explication: 'Le drapeau vert démarre le script !',
+      choix: ['La souris', 'Le haut-parleur'],
+      bonneReponse: 'La souris',
+      explication: 'La souris déplace le curseur sur l’écran !',
       points: 10,
     },
     {
       id: 'q2',
-      question: 'Le personnage dans Scratch s’appelle un ...',
+      question: 'La barre tout en bas de la fenêtre s’appelle le ...',
       type: 'Compléter',
       choix: [],
-      bonneReponse: 'Lutin',
-      explication: 'C’est le lutin !',
+      bonneReponse: 'Ruban',
+      explication: 'C’est le ruban !',
       points: 10,
     },
   ];
 
-  const perfect = evaluateQuiz(questions, { q1: 'Drapeau vert', q2: '  lutin ' });
+  const perfect = evaluateQuiz(questions, { q1: 'La souris', q2: '  ruban ' });
   assert.equal(perfect.scoreSur20, 20);
   assert.equal(perfect.medalBadgeId, 'badge_or');
   assert.ok(perfect.unlockedBadgeIds.includes('score_parfait'));
 
-  const bronze = evaluateQuiz(questions, { q1: 'Drapeau vert', q2: 'robot' });
+  const bronze = evaluateQuiz(questions, { q1: 'La souris', q2: 'robot' });
   assert.equal(bronze.scoreSur20, 10);
   assert.equal(bronze.medalBadgeId, 'badge_bronze');
 
-  const zero = evaluateQuiz(questions, { q1: 'Carré rouge', q2: 'non' });
+  const zero = evaluateQuiz(questions, { q1: 'Le haut-parleur', q2: 'non' });
   assert.equal(zero.scoreSur20, 0);
   assert.equal(zero.medalBadgeId, null);
 });
@@ -273,7 +267,7 @@ test('computeDashboardStats aggregates students, ateliers, and averages accurate
     {
       id: 'a2',
       photo_URL: 'data:image/jpeg;base64,def',
-      titre: 'Jeu Scratch',
+      titre: 'Jeu Robotique',
       description: 'En attente',
       nom: 'Bennani',
       prenom: 'Salma',
@@ -328,7 +322,7 @@ test('filterLessonsForStudent enforces codeEcole, classe, groupe (A/B/Tous), and
       classe: '2APIC',
       niveau: '2APIC',
       groupe: 'A',
-      titre: 'Scratch Lutin Groupe A',
+      titre: 'Leçon Informatique Groupe A',
       contenu: 'Contenu A',
       resume: 'Contenu A',
       resumePDF_URL: '',
@@ -340,7 +334,7 @@ test('filterLessonsForStudent enforces codeEcole, classe, groupe (A/B/Tous), and
       classe: '2APIC',
       niveau: '2APIC',
       groupe: 'Tous',
-      titre: 'Scratch Boucles pour tous',
+      titre: 'Les Boucles pour tous',
       contenu: 'Boucles',
       resume: 'Boucles',
       resumePDF_URL: '',
@@ -352,7 +346,7 @@ test('filterLessonsForStudent enforces codeEcole, classe, groupe (A/B/Tous), and
       classe: '2APIC',
       niveau: '2APIC',
       groupe: 'B',
-      titre: 'Scratch Spécial Groupe B',
+      titre: 'Robotique Spécial Groupe B',
       contenu: 'Groupe B uniquement',
       resume: 'Groupe B uniquement',
       resumePDF_URL: '',
@@ -364,7 +358,7 @@ test('filterLessonsForStudent enforces codeEcole, classe, groupe (A/B/Tous), and
       classe: '1APIC',
       niveau: '1APIC',
       groupe: 'Tous',
-      titre: 'Capteurs Robot 1APIC Scratch',
+      titre: 'Capteurs Robot 1APIC',
       contenu: '1APIC',
       resume: '1APIC',
       resumePDF_URL: '',
@@ -506,147 +500,6 @@ test('validateProjectFileSize enforces Firestore document size limits with and w
   assert.ok(tooBigWithoutPhoto.error?.includes('650 Ko'));
 });
 
-test('validateSb3File accepts only .sb3 TurboWarp files within size limit and derives clean titles', () => {
-  const valid = validateSb3File('mon-projet.sb3', 42 * 1024);
-  assert.equal(valid.ok, true);
-  if (valid.ok) {
-    assert.equal(valid.fileName, 'mon-projet.sb3');
-    assert.equal(valid.sizeKb, 42);
-  }
-
-  const upper = validateSb3File('Robot_Jeu.SB3', 1024);
-  assert.equal(upper.ok, true);
-
-  for (const badName of ['photo.png', 'devoir.pdf', 'notes.txt', 'projet.sb2', '']) {
-    const res = validateSb3File(badName, 1024);
-    assert.equal(res.ok, false);
-    if (!res.ok) {
-      assert.equal(res.error, 'Choisis un fichier .sb3 de TurboWarp');
-    }
-  }
-
-  const empty = validateSb3File('vide.sb3', 0);
-  assert.equal(empty.ok, false);
-
-  const tooBig = validateSb3File('lourd.sb3', 750 * 1024);
-  assert.equal(tooBig.ok, false);
-  if (!tooBig.ok) {
-    assert.ok(tooBig.error.includes('680 Ko'));
-  }
-
-  assert.equal(deriveProjectTitleFromSb3Filename('mon-projet.sb3'), 'mon-projet');
-  assert.equal(deriveProjectTitleFromSb3Filename('CHAT_SAUTEUR.SB3'), 'CHAT_SAUTEUR');
-  assert.equal(deriveProjectTitleFromSb3Filename(''), 'Mon projet TurboWarp');
-});
-
-test('filterScratchExercisesForStudent and filterScratchProjectsForProf isolate by school, class, and group', () => {
-  const youssef2APICA: Student = {
-    id: 'st-youssef',
-    nom: 'El Amrani',
-    prenom: 'Youssef',
-    classe: '2APIC',
-    groupe: 'Groupe A',
-    codeEcole: 'ROBOTIX_2026',
-    avatar: 'garcon',
-    points: 40,
-    badges: [],
-    derniereActivite: '2026-12-01',
-  };
-
-  const scratchExercises: ScratchExercise[] = [
-    {
-      id: 'se1',
-      titre: 'Faire avancer le chat',
-      consigne: 'Utilise le bloc Avancer de 10 pas',
-      classe: '2APIC',
-      groupe: 'A',
-      codeEcole: 'ROBOTIX_2026',
-      lienExempleScratch: '',
-      niveau: 'Facile',
-    },
-    {
-      id: 'se2',
-      titre: 'Défi 2APIC Tous',
-      consigne: 'Ajoute un son miaou',
-      classe: '2APIC',
-      groupe: 'Tous',
-      codeEcole: 'ROBOTIX_2026',
-      lienExempleScratch: '',
-      niveau: 'Moyen',
-    },
-    {
-      id: 'se3',
-      titre: 'Défi 2APIC Groupe B',
-      consigne: 'Uniquement B',
-      classe: '2APIC',
-      groupe: 'B',
-      codeEcole: 'ROBOTIX_2026',
-      lienExempleScratch: '',
-      niveau: 'Moyen',
-    },
-    {
-      id: 'se4',
-      titre: 'Défi 3APIC',
-      consigne: 'Autre classe',
-      classe: '3APIC',
-      groupe: 'Tous',
-      codeEcole: 'ROBOTIX_2026',
-      lienExempleScratch: '',
-      niveau: 'Difficile',
-    },
-  ];
-
-  assert.deepEqual(
-    filterScratchExercisesForStudent(scratchExercises, youssef2APICA, 'ROBOTIX_2026').map((e) => e.id),
-    ['se1', 'se2']
-  );
-
-  const projects: ScratchProject[] = [
-    {
-      id: 'p1',
-      eleveId: 'st-youssef',
-      elevePrenom: 'Youssef',
-      classe: '2APIC',
-      codeEcole: 'ROBOTIX_2026',
-      titre: 'mon-chat-qui-danse',
-      fichier_nom: 'mon-chat-qui-danse.sb3',
-      fichier_data: 'data:application/octet-stream;base64,UEsDBBQ=',
-      dateCreation: '2026-12-01',
-    },
-    {
-      id: 'p2',
-      eleveId: 'st-driss',
-      elevePrenom: 'Driss',
-      classe: '1APIC',
-      codeEcole: 'ROBOTIX_2026',
-      titre: 'mon-jeu-1apic',
-      fichier_nom: 'mon-jeu-1apic.sb3',
-      fichier_data: 'data:application/octet-stream;base64,UEsDBBQ=',
-      dateCreation: '2026-12-01',
-    },
-    {
-      id: 'p3',
-      eleveId: 'st-autre',
-      elevePrenom: 'Sami',
-      classe: '2APIC',
-      codeEcole: 'AUTRE_ECOLE',
-      titre: 'autre-ecole',
-      fichier_nom: 'autre-ecole.sb3',
-      fichier_data: 'data:application/octet-stream;base64,UEsDBBQ=',
-      dateCreation: '2026-12-01',
-    },
-  ];
-
-  assert.deepEqual(
-    filterScratchProjectsForProf(projects, 'ROBOTIX_2026', 'Toutes').map((p) => p.id),
-    ['p1', 'p2']
-  );
-  assert.deepEqual(
-    filterScratchProjectsForProf(projects, 'ROBOTIX_2026', '2APIC').map((p) => p.id),
-    ['p1']
-  );
-});
-
 test('Prof Google Auth guard and Firestore/Auth error helpers work accurately', () => {
   assert.throws(
     () => assertAuthenticatedProfUser(null, 'créer une leçon'),
@@ -777,40 +630,12 @@ test('verifyParentChildLink validates codeEcole + codeEleve and isolates only th
       { id: 'r1', studentId: 'st-1', lessonId: 'l1', score: 19, date: '2026-12-01' },
       { id: 'r2', studentId: 'st-2', lessonId: 'l1', score: 12, date: '2026-12-01' },
     ],
-    scratchProjects: [
-      {
-        id: 'p1',
-        eleveId: 'st-1',
-        elevePrenom: 'Youssef',
-        classe: '3APIC',
-        codeEcole: 'ROBOTIX-FEZ-2026',
-        titre: 'robot-youssef',
-        fichier_nom: 'robot-youssef.sb3',
-        fichier_data: 'data:application/octet-stream;base64,UEsDBBQ=',
-        dateCreation: '2026-12-01',
-      },
-      {
-        id: 'p2',
-        eleveId: 'st-2',
-        elevePrenom: 'Salma',
-        classe: '2APIC',
-        codeEcole: 'ROBOTIX-FEZ-2026',
-        titre: 'robot-salma',
-        fichier_nom: 'robot-salma.sb3',
-        fichier_data: 'data:application/octet-stream;base64,UEsDBBQ=',
-        dateCreation: '2026-12-01',
-      },
-    ],
     ateliers: [],
   });
   assert.equal(scoped.child?.id, 'st-1');
   assert.deepEqual(
     scoped.results.map((r) => r.id),
     ['r1']
-  );
-  assert.deepEqual(
-    scoped.scratchProjects.map((p) => p.id),
-    ['p1']
   );
 });
 
@@ -831,7 +656,7 @@ test('CLASSES and strict validation accept ONLY 1APIC, 2APIC, 3APIC and reject a
   }
 });
 
-test('normaliserClasse, normaliserCodeEcole, and filterScratchExercisesForStudent match normalized values strictly', () => {
+test('normaliserClasse, normaliserCodeEcole, and filterLessonsForStudent match normalized values strictly', () => {
   assert.equal(normaliserClasse('1APIC'), '1APIC');
   assert.equal(normaliserClasse(' 1 apic '), '1APIC');
   assert.equal(normaliserClasse('2apic'), '2APIC');
@@ -861,66 +686,73 @@ test('normaliserClasse, normaliserCodeEcole, and filterScratchExercisesForStuden
     classe: '1APIC',
   };
 
-  const exercises: ScratchExercise[] = [
+  const normalizedLessons: Lesson[] = [
     {
-      id: 'ex-3apic-variant',
+      id: 'l-3apic-variant',
       titre: 'TEST-3APIC',
-      consigne: 'Dessiner un carré',
-      classe: '3apic' as unknown as ScratchExercise['classe'],
+      contenu: 'Algorithme simple',
+      resume: 'Algorithme simple',
+      resumePDF_URL: '',
+      classe: '3apic' as unknown as Lesson['classe'],
+      niveau: '3apic' as unknown as Lesson['niveau'],
       groupe: 'Tous',
       codeEcole: 'ROBOTIX_2026',
-      lienExempleScratch: '',
-      niveau: 'Facile',
-      nomProf: 'Prof. Mahfoud',
+      statut: 'publie',
     },
     {
-      id: 'ex-3apic-empty-grp',
-      titre: 'Projet sans groupe',
-      consigne: 'Consigne libre',
+      id: 'l-3apic-empty-grp',
+      titre: 'Leçon sans groupe',
+      contenu: 'Tableur',
+      resume: 'Tableur',
+      resumePDF_URL: '',
       classe: '3APIC',
-      groupe: '' as unknown as ScratchExercise['groupe'],
+      niveau: '3APIC',
+      groupe: '' as unknown as Lesson['groupe'],
       codeEcole: 'ROBOTIX_2026 ',
-      lienExempleScratch: '',
-      niveau: 'Moyen',
+      statut: 'publie',
     },
     {
-      id: 'ex-3apic-groupe-b',
-      titre: 'Projet Groupe B uniquement',
-      consigne: 'B only',
+      id: 'l-3apic-groupe-b',
+      titre: 'Leçon Groupe B uniquement',
+      contenu: 'B only',
+      resume: 'B only',
+      resumePDF_URL: '',
       classe: '3APIC',
+      niveau: '3APIC',
       groupe: 'B',
       codeEcole: 'ROBOTIX_2026',
-      lienExempleScratch: '',
-      niveau: 'Difficile',
+      statut: 'publie',
     },
     {
-      id: 'ex-autre-ecole',
+      id: 'l-autre-ecole',
       titre: 'Autre école 3APIC',
-      consigne: 'Ne doit pas apparaître',
+      contenu: 'Ne doit pas apparaître',
+      resume: 'Ne doit pas apparaître',
+      resumePDF_URL: '',
       classe: '3APIC',
+      niveau: '3APIC',
       groupe: 'Tous',
       codeEcole: 'AUTRE_ECOLE',
-      lienExempleScratch: '',
-      niveau: 'Facile',
+      statut: 'publie',
     },
   ];
 
   assert.deepEqual(
-    filterScratchExercisesForStudent(exercises, eleve3APIC).map((e) => e.id),
-    ['ex-3apic-variant', 'ex-3apic-empty-grp']
+    filterLessonsForStudent(normalizedLessons, eleve3APIC).map((l) => l.id),
+    ['l-3apic-variant', 'l-3apic-empty-grp']
   );
 
-  // Un élève de 1APIC ne doit JAMAIS voir les projets 3APIC
-  assert.deepEqual(filterScratchExercisesForStudent(exercises, eleve1APIC), []);
+  // Un élève de 1APIC ne doit JAMAIS voir les leçons 3APIC
+  assert.deepEqual(filterLessonsForStudent(normalizedLessons, eleve1APIC), []);
 
-  // Élève avec groupe vide voit tous les projets de sa classe et son école
+  // Élève avec groupe vide voit toutes les leçons de sa classe et son école
   const eleveGroupeVide: Student = {
     ...eleve3APIC,
     groupe: '' as unknown as Student['groupe'],
   };
   assert.deepEqual(
-    filterScratchExercisesForStudent(exercises, eleveGroupeVide).map((e) => e.id),
-    ['ex-3apic-variant', 'ex-3apic-empty-grp', 'ex-3apic-groupe-b']
+    filterLessonsForStudent(normalizedLessons, eleveGroupeVide).map((l) => l.id),
+    ['l-3apic-variant', 'l-3apic-empty-grp', 'l-3apic-groupe-b']
   );
 
   // Élève avec codeEcole vide et aucun fallback ne voit rien
@@ -928,7 +760,7 @@ test('normaliserClasse, normaliserCodeEcole, and filterScratchExercisesForStuden
     ...eleve3APIC,
     codeEcole: '',
   };
-  assert.deepEqual(filterScratchExercisesForStudent(exercises, eleveSansEcole), []);
+  assert.deepEqual(filterLessonsForStudent(normalizedLessons, eleveSansEcole), []);
 });
 
 test('GEMINI_MODEL and buildGoogleGeminiUrl target exclusively models/gemini-3.5-flash-lite', () => {
@@ -1066,7 +898,7 @@ test('masquee flag hides lessons from students without deleting them and restore
     classe: '2APIC',
     niveau: '2APIC',
     groupe: 'Tous',
-    titre: 'Leçon 1 : Scratch',
+    titre: 'Leçon 1 : La souris',
     contenu: 'Résumé intact',
     resume: 'Résumé intact',
     resumePDF_URL: '',

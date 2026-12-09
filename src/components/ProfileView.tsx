@@ -21,8 +21,6 @@ interface ProfileViewProps {
   student: Student | null;
   results: Result[];
   lessons: Lesson[];
-  scratchCount?: number;
-  onOpenScratch?: () => void;
   onUpdateAppearance?: (studentId: string, avatar: AvatarKey, photoUrl: string) => Promise<void>;
   onSwitchStudent: () => void;
 }
@@ -63,8 +61,6 @@ export function ProfileView({
   student,
   results,
   lessons,
-  scratchCount = 0,
-  onOpenScratch,
   onUpdateAppearance,
   onSwitchStudent,
 }: ProfileViewProps) {
@@ -154,30 +150,6 @@ export function ProfileView({
           </div>
         </div>
       </section>
-
-      {/* Accès rapide Studio Scratch / Mes Projets Scratch */}
-      {onOpenScratch && (
-        <section className="bg-orange-50/80 rounded-3xl border border-orange-200 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="font-display text-lg font-extrabold text-orange-950 flex items-center gap-2">
-              <span aria-hidden="true">🐱</span>
-              <span>Studio Scratch · Mes Projets ({formatLevelForLang(student.classe, lang)})</span>
-            </h2>
-            <p className="text-xs sm:text-sm text-orange-900/80 mt-1">
-              {scratchCount > 0
-                ? `Ton Prof a publié ${scratchCount} ${scratchCount > 1 ? 'projets Scratch' : 'projet Scratch'} pour ta classe !`
-                : 'Ouvre le Studio Scratch pour voir les projets publiés par ton Prof ou coder librement.'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenScratch}
-            className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-extrabold whitespace-nowrap shadow-xs transition-colors"
-          >
-            Ouvrir Studio Scratch →
-          </button>
-        </section>
-      )}
 
       {/* Carte Identité & Progression */}
       <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-5">

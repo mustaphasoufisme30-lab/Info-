@@ -132,7 +132,7 @@ export function AteliersView({
     const finalPhoto = photoDataUrl || photoUrlInput.trim();
     if (!finalPhoto && !fileDataUrl) {
       setFormError(
-        'Ajoute une photo ou un fichier de projet (Scratch .sb3, PDF, Word…) pour continuer.'
+        'Ajoute une photo ou un fichier de projet (PDF, Word…) pour continuer.'
       );
       return;
     }
@@ -184,7 +184,7 @@ export function AteliersView({
               Les Ateliers ROBOTIX 🌟
             </h1>
             <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
-              Découvre les robots, circuits et jeux Scratch construits par tes camarades ! Like
+              Découvre les robots, circuits et projets numériques construits par tes camarades ! Like
               tes créations préférées ❤️ et propose ton propre projet.
             </p>
           </div>
@@ -481,10 +481,10 @@ export function AteliersView({
                 )}
               </div>
 
-              {/* Upload fichier de projet (Scratch .sb3, PDF, Word, PowerPoint, ZIP…) */}
+              {/* Upload fichier de projet (PDF, Word, PowerPoint, ZIP…) */}
               <div className="space-y-2">
                 <span className="block text-sm font-bold text-slate-700">
-                  📎 Fichier du projet (Scratch .sb3, PDF, Word, PowerPoint…)
+                  📎 Fichier du projet (PDF, Word, PowerPoint…)
                 </span>
                 <label className="flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 hover:bg-emerald-50 cursor-pointer transition-colors text-center">
                   <FileUp className="w-5 h-5 text-emerald-600 mb-1" aria-hidden="true" />
@@ -492,7 +492,7 @@ export function AteliersView({
                     Uploader un fichier depuis mon appareil
                   </span>
                   <span className="text-xs text-slate-500 mt-0.5">
-                    Scratch (.sb3), PDF, Word (.docx), PowerPoint, ZIP… (≤ {photoDataUrl ? '480' : '650'} Ko)
+                    PDF, Word (.docx), PowerPoint, ZIP… (≤ {photoDataUrl ? '480' : '650'} Ko)
                   </span>
                   <input
                     id="atelier-project-file"
@@ -552,7 +552,7 @@ export function AteliersView({
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Explique comment tu l'as fabriqué ou programmé dans Scratch !"
+                  placeholder="Explique comment tu l'as fabriqué ou réalisé !"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm"
                 />
               </div>

@@ -43,8 +43,6 @@ export interface UiTranslations {
   // Navigation
   navAccueil: string;
   navLecons: string;
-  navScratch: string;
-  navScratchMobile: string;
   navAteliers: string;
   navProfil: string;
   navProfilMobile: string;
@@ -106,7 +104,6 @@ export interface UiTranslations {
   homeWelcomeStudent: (prenom: string, emoji: string) => string;
   homeSubtitle: string;
   homeBtnLessons: string;
-  homeBtnScratch: string;
   homeBtnAteliers: string;
   homeCurrentLevel: string;
   homeRobotixPoints: string;
@@ -257,8 +254,6 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
   ar: {
     navAccueil: 'الرئيسية',
     navLecons: 'الدروس',
-    navScratch: 'استوديو سكراتش',
-    navScratchMobile: 'سكراتش',
     navAteliers: 'الورشات',
     navProfil: 'ملفي',
     navProfilMobile: 'ملفي',
@@ -268,9 +263,9 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     espaceParent: 'فضاء الولي',
     loadingSchool: 'جاري الاتصال المباشر بمدرستك…',
     footerSchoolFallback: 'الإعدادية بالمغرب',
-    footerCopyright: 'الروبوتيك وسكراتش · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
+    footerCopyright: 'المعلوميات والروبوتيك · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
 
-    idTopSubtitle: '🇲🇦 الروبوتيك وسكراتش · 1APIC · 2APIC · 3APIC',
+    idTopSubtitle: '🇲🇦 المعلوميات والروبوتيك · 1APIC · 2APIC · 3APIC',
     idWelcomeBadge: '👋 مرحباً بك في Informatique collège !',
     idHeroTitle: 'هل أنت مستعد للعمل على منصتك؟ 🚀',
     idHeroBodyPrefix: 'قبل اكتشاف دروسك والاختبارات وورشات الإبداع، سجل دخولك بواسطة ',
@@ -316,9 +311,8 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeDefaultSchool: '🇲🇦 إعدادية Informatique collège',
     homeWelcomeGuest: 'مرحباً بك في Informatique collège ! 🤖',
     homeWelcomeStudent: (prenom, emoji) => `مرحباً ${prenom} ${emoji} ! هل أنت مستعد لمهمة جديدة؟`,
-    homeSubtitle: 'اكتشف أسرار الروبوتيك وبرمجة سكراتش، أنجز التحديات لتربح الميداليات 🥇 وشارك اختراعاتك في معرض الورشات!',
+    homeSubtitle: 'اكتشف أسرار الروبوتيك والمعلوميات، أنجز التحديات لتربح الميداليات 🥇 وشارك اختراعاتك في معرض الورشات!',
     homeBtnLessons: 'استكشاف دروسي',
-    homeBtnScratch: 'استوديو سكراتش',
     homeBtnAteliers: 'مشاهدة الورشات',
     homeCurrentLevel: 'مستواي الحالي',
     homeRobotixPoints: 'نقاط ROBOTIX',
@@ -330,19 +324,19 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeStudentLessons: (classe, groupe) => `📚 دروس ${classe} - ${groupe}`,
     homeSeeAll: 'عرض الكل ←',
     homeNoLessons: 'لا يوجد أي درس منشور حالياً',
-    homeNoLessonsSub: 'أستاذك يحضر لك مغامرات جديدة في الروبوتيك وسكراتش!',
+    homeNoLessonsSub: 'أستاذك يحضر لك مغامرات جديدة في المعلوميات والروبوتيك!',
     homeLessonMeta: 'ملخص، تمارين وتقويم',
     homeProjectOfWeek: 'مشروع الأسبوع',
     homeGallery: 'المعرض ←',
     homeLikes: 'إعجاب',
     homeFirstProject: 'كن أول من ينشر مشروعه!',
-    homeFirstProjectSub: 'صوّر روبوتك أو لعبتك على سكراتش وشاركها في الورشات.',
+    homeFirstProjectSub: 'صوّر روبوتك أو مشروعك الرقمي وشاركه في الورشات.',
     homeGoAteliers: 'الذهاب إلى الورشات',
     homeToolsTitle: '🛠️ أدوات مكتبية عبر الإنترنت',
     homeWordSubtitle: 'فتح Google Docs',
     homeExcelSubtitle: 'فتح Google Sheets',
 
-    lessonsPageTitle: '📚 دروس الروبوتيك وسكراتش',
+    lessonsPageTitle: '📚 دروس المعلوميات والروبوتيك',
     lessonsPageSubProf: 'إدارة الدروس والملخصات والتمارين لجميع الأقسام والأفواج.',
     lessonsPageSubStudent: (classe, groupe) => `الدروس المخصصة لقسمك ${classe} - ${groupe}`,
     lessonsAddRecherche: '➕ إضافة بحث',
@@ -464,8 +458,6 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
   fr: {
     navAccueil: 'Accueil',
     navLecons: 'Leçons',
-    navScratch: 'Studio Scratch',
-    navScratchMobile: 'Scratch',
     navAteliers: 'Ateliers',
     navProfil: 'Mon Profil',
     navProfilMobile: 'Profil',
@@ -475,9 +467,9 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     espaceParent: 'Espace Parent',
     loadingSchool: 'Connexion en temps réel à ton école…',
     footerSchoolFallback: 'Collège au Maroc',
-    footerCopyright: 'Robotique & Scratch · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
+    footerCopyright: 'Informatique & Robotique · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
 
-    idTopSubtitle: '🇲🇦 Robotique & Scratch · 1APIC · 2APIC · 3APIC',
+    idTopSubtitle: '🇲🇦 Informatique & Robotique · 1APIC · 2APIC · 3APIC',
     idWelcomeBadge: '👋 Bienvenue sur Informatique collège !',
     idHeroTitle: 'Prêt à travailler sur votre plateforme ? 🚀',
     idHeroBodyPrefix: 'Avant de découvrir tes leçons, quiz et ateliers créatifs, identifie-toi avec le ',
@@ -525,9 +517,8 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeWelcomeStudent: (prenom, emoji) =>
       `Bonjour ${prenom} ${emoji} ! Prêt pour une nouvelle mission ?`,
     homeSubtitle:
-      'Découvre les secrets de la robotique et de Scratch, réussis tes défis pour gagner des médailles 🥇 et partage tes inventions dans la galerie des Ateliers !',
+      "Découvre les secrets de l'informatique et de la robotique, réussis tes défis pour gagner des médailles 🥇 et partage tes inventions dans la galerie des Ateliers !",
     homeBtnLessons: 'Explorer mes Leçons',
-    homeBtnScratch: 'Studio Scratch',
     homeBtnAteliers: 'Voir les Ateliers',
     homeCurrentLevel: 'Mon niveau actuel',
     homeRobotixPoints: 'Points Robotix',
@@ -539,19 +530,19 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeStudentLessons: (classe, groupe) => `📚 Leçons de ${classe} - ${groupe}`,
     homeSeeAll: 'Tout voir →',
     homeNoLessons: 'Aucune leçon publiée pour le moment',
-    homeNoLessonsSub: 'Ton Professeur prépare tes prochaines aventures Scratch et robotique !',
+    homeNoLessonsSub: 'Ton Professeur prépare tes prochaines aventures informatiques et robotiques !',
     homeLessonMeta: 'Résumé, Exercice & Évaluation',
     homeProjectOfWeek: 'Projet de la semaine',
     homeGallery: 'Galerie →',
     homeLikes: "J'aime",
     homeFirstProject: 'Sois le premier à publier ton projet !',
-    homeFirstProjectSub: 'Prends en photo ton robot ou ton jeu Scratch et partage-le dans les Ateliers.',
+    homeFirstProjectSub: 'Prends en photo ton robot ou ton projet numérique et partage-le dans les Ateliers.',
     homeGoAteliers: 'Aller aux Ateliers',
     homeToolsTitle: '🛠️ Bureautique en ligne',
     homeWordSubtitle: 'Ouvrir avec Google Docs',
     homeExcelSubtitle: 'Ouvrir avec Google Sheets',
 
-    lessonsPageTitle: '📚 Leçons de Robotique & Scratch',
+    lessonsPageTitle: "📚 Leçons d'Informatique & Robotique",
     lessonsPageSubProf: 'Gère les leçons et évaluations de toutes les classes et groupes en temps réel.',
     lessonsPageSubStudent: (classe, groupe) => `Tes leçons dédiées pour ${classe} - ${groupe}`,
     lessonsAddRecherche: '➕ Ajouter une Recherche',
@@ -673,8 +664,6 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
   en: {
     navAccueil: 'Home',
     navLecons: 'Lessons',
-    navScratch: 'Scratch Studio',
-    navScratchMobile: 'Scratch',
     navAteliers: 'Workshops',
     navProfil: 'My Profile',
     navProfilMobile: 'Profile',
@@ -684,9 +673,9 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     espaceParent: 'Parent Space',
     loadingSchool: 'Connecting to your school in real time…',
     footerSchoolFallback: 'Middle School in Morocco',
-    footerCopyright: 'Robotics & Scratch · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
+    footerCopyright: 'Computing & Robotics · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
 
-    idTopSubtitle: '🇲🇦 Robotics & Scratch · 1APIC · 2APIC · 3APIC',
+    idTopSubtitle: '🇲🇦 Computing & Robotics · 1APIC · 2APIC · 3APIC',
     idWelcomeBadge: '👋 Welcome to Informatique collège!',
     idHeroTitle: 'Ready to work on your platform? 🚀',
     idHeroBodyPrefix: 'Before exploring your lessons, quizzes, and creative workshops, sign in with the ',
@@ -734,9 +723,8 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeWelcomeStudent: (prenom, emoji) =>
       `Hello ${prenom} ${emoji}! Ready for a new mission?`,
     homeSubtitle:
-      'Discover the secrets of robotics and Scratch, complete challenges to earn medals 🥇 and share your creations in the Workshops gallery!',
+      'Discover the secrets of computing and robotics, complete challenges to earn medals 🥇 and share your creations in the Workshops gallery!',
     homeBtnLessons: 'Explore my Lessons',
-    homeBtnScratch: 'Scratch Studio',
     homeBtnAteliers: 'View Workshops',
     homeCurrentLevel: 'My current level',
     homeRobotixPoints: 'Robotix Points',
@@ -748,19 +736,19 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeStudentLessons: (classe, groupe) => `📚 Lessons for ${classe} - ${groupe}`,
     homeSeeAll: 'See all →',
     homeNoLessons: 'No published lessons yet',
-    homeNoLessonsSub: 'Your Teacher is preparing your next Scratch and robotics adventures!',
+    homeNoLessonsSub: 'Your Teacher is preparing your next computing and robotics adventures!',
     homeLessonMeta: 'Summary, Exercise & Quiz',
     homeProjectOfWeek: 'Project of the Week',
     homeGallery: 'Gallery →',
     homeLikes: 'Likes',
     homeFirstProject: 'Be the first to share your project!',
-    homeFirstProjectSub: 'Take a photo of your robot or Scratch game and share it in Workshops.',
+    homeFirstProjectSub: 'Take a photo of your robot or digital project and share it in Workshops.',
     homeGoAteliers: 'Go to Workshops',
     homeToolsTitle: '🛠️ Online Office Tools',
     homeWordSubtitle: 'Open with Google Docs',
     homeExcelSubtitle: 'Open with Google Sheets',
 
-    lessonsPageTitle: '📚 Robotics & Scratch Lessons',
+    lessonsPageTitle: '📚 Computing & Robotics Lessons',
     lessonsPageSubProf: 'Manage lessons, summaries, and evaluations for all classes and groups.',
     lessonsPageSubStudent: (classe, groupe) => `Your lessons for ${classe} - ${groupe}`,
     lessonsAddRecherche: '➕ Add Research',
@@ -952,8 +940,6 @@ const EXACT_PHRASE_MAP: Record<string, { ar: string; en: string }> = {
     ar: 'مكونات الحاسوب',
     en: 'Components of the Computer',
   },
-  'le lutin': { ar: 'الكائن (القط سكراتش)', en: 'The Sprite' },
-  'scratch 1 : le lutin': { ar: 'سكراتش 1: الكائن', en: 'Scratch 1: The Sprite' },
   'les boucles': { ar: 'الحلقات التكرارية', en: 'Loops' },
   'les robots': { ar: 'الروبوتات', en: 'Robots' },
   'vrai': { ar: 'صحيح', en: 'True' },

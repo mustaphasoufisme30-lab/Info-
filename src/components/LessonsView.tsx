@@ -260,7 +260,7 @@ export function LessonsView({
     e.preventDefault();
     setCreateError(null);
     if (!newLessonTitle.trim()) {
-      setCreateError('Entre un titre de leçon (ex : Scratch 1 : Le lutin).');
+      setCreateError('Entre un titre de leçon (ex : Les composants de l’ordinateur).');
       return;
     }
     if (!isValidNiveauClasse(newLessonClasse)) {
@@ -938,7 +938,7 @@ export function LessonsView({
                 required
                 value={newLessonTitle}
                 onChange={(e) => setNewLessonTitle(e.target.value)}
-                placeholder="Ex : Scratch 1 : Le lutin"
+                placeholder="Ex : Les composants de l’ordinateur"
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-sm font-medium"
               />
             </div>

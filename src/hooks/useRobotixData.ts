@@ -30,10 +30,6 @@ import type {
   RechercheWorkStatus,
   Result,
   School,
-  ScratchDifficulty,
-  ScratchExercise,
-  ScratchFeedbackStatus,
-  ScratchProject,
   Student,
   StudentExerciseSubmission,
   StudentRechercheWork,
@@ -75,8 +71,6 @@ export interface RobotixDataState {
   exercises: Exercise[];
   results: Result[];
   ateliers: Atelier[];
-  scratchExercises: ScratchExercise[];
-  scratchProjects: ScratchProject[];
   exerciseSubmissions: StudentExerciseSubmission[];
   recherches: StudentRechercheWork[];
   loading: boolean;
@@ -93,8 +87,6 @@ export function useRobotixData() {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [results, setResults] = useState<Result[]>([]);
   const [ateliers, setAteliers] = useState<Atelier[]>([]);
-  const [scratchExercises, setScratchExercises] = useState<ScratchExercise[]>([]);
-  const [scratchProjects, setScratchProjects] = useState<ScratchProject[]>([]);
   const [exerciseSubmissions, setExerciseSubmissions] = useState<StudentExerciseSubmission[]>([]);
   const [recherches, setRecherches] = useState<StudentRechercheWork[]>([]);
   const [loadedFlags, setLoadedFlags] = useState({
@@ -380,72 +372,6 @@ export function useRobotixData() {
       handleSnapError('ateliers')
     );
 
-    const unsubScratchExercises = onSnapshot(
-      collection(db, 'exercices_scratch'),
-      (snap) => {
-        const list: ScratchExercise[] = snap.docs.map((d) => {
-          const data = d.data();
-          const rawNiveau = String(data.niveau ?? 'Facile');
-          const niveau: ScratchDifficulty =
-            rawNiveau === 'Moyen' || rawNiveau === 'Difficile' ? rawNiveau : 'Facile';
-          return {
-            id: d.id,
-            titre: String(data.titre ?? ''),
-            consigne: String(data.consigne ?? ''),
-            classe: toValidClasse(data.classe),
-            groupe: normalizeTargetGroup(typeof data.groupe === 'string' ? data.groupe : 'Tous'),
-            codeEcole: String(data.codeEcole ?? ''),
-            lienExempleScratch: String(data.lienExempleScratch ?? ''),
-            niveau,
-            nomProf:
-              typeof data.nomProf === 'string' && data.nomProf.trim()
-                ? data.nomProf.trim()
-                : undefined,
-            createdAt: String(data.createdAt ?? ''),
-          };
-        });
-        list.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-        setScratchExercises(list);
-      },
-      handleSnapError('exercices_scratch')
-    );
-
-    const unsubScratchProjects = onSnapshot(
-      collection(db, 'projets_scratch'),
-      (snap) => {
-        const list: ScratchProject[] = snap.docs.map((d) => {
-          const data = d.data();
-          const rawStatut = String(data.statutEvaluation ?? '');
-          const statutEvaluation: ScratchFeedbackStatus =
-            rawStatut === 'bravo' || rawStatut === 'a_refaire' ? rawStatut : '';
-          return {
-            id: d.id,
-            eleveId: String(data.eleveId ?? ''),
-            elevePrenom: String(data.elevePrenom ?? ''),
-            eleveNom: typeof data.eleveNom === 'string' ? data.eleveNom : '',
-            classe: toValidClasse(data.classe),
-            groupe: (data.groupe as GroupeClasse | undefined) ?? undefined,
-            codeEcole: String(data.codeEcole ?? ''),
-            titre: String(data.titre ?? ''),
-            fichier_nom: typeof data.fichier_nom === 'string' ? data.fichier_nom : '',
-            fichier_data: typeof data.fichier_data === 'string' ? data.fichier_data : '',
-            fichier_taille_ko:
-              typeof data.fichier_taille_ko === 'number' ? data.fichier_taille_ko : undefined,
-            lienProjet: typeof data.lienProjet === 'string' ? data.lienProjet : '',
-            dateCreation: String(data.dateCreation ?? ''),
-            exerciceId: typeof data.exerciceId === 'string' ? data.exerciceId : undefined,
-            note: typeof data.note === 'string' ? data.note : '',
-            statutEvaluation,
-            commentaireProf:
-              typeof data.commentaireProf === 'string' ? data.commentaireProf : '',
-          };
-        });
-        list.sort((a, b) => (b.dateCreation ?? '').localeCompare(a.dateCreation ?? ''));
-        setScratchProjects(list);
-      },
-      handleSnapError('projets_scratch')
-    );
-
     const unsubExerciseSubmissions = onSnapshot(
       collection(db, 'exercise_submissions'),
       (snap) => {
@@ -535,8 +461,6 @@ export function useRobotixData() {
       unsubExercises();
       unsubResults();
       unsubAteliers();
-      unsubScratchExercises();
-      unsubScratchProjects();
       unsubExerciseSubmissions();
       unsubRecherches();
     };
@@ -1159,150 +1083,6 @@ export function useRobotixData() {
     [requireProfAuthForWrite, reportWriteError]
   );
 
-  const createScratchExercise = useCallback(
-    async (payload: {
-      titre: string;
-      consigne: string;
-      classe: NiveauClasse;
-      groupe: TargetGroupe;
-      codeEcole: string;
-      lienExempleScratch: string;
-      niveau: ScratchDifficulty;
-      nomProf?: string;
-    }) => {
-      requireProfAuthForWrite('créer un exercice Scratch');
-      setFirestoreError(null);
-      try {
-        const validClasse = assertValidClasse(payload.classe);
-        await addDoc(collection(db, 'exercices_scratch'), {
-          titre: payload.titre.trim(),
-          consigne: payload.consigne.trim(),
-          classe: validClasse,
-          groupe: normalizeTargetGroup(payload.groupe),
-          codeEcole: payload.codeEcole.trim().toUpperCase(),
-          lienExempleScratch: '',
-          niveau: payload.niveau,
-          nomProf: payload.nomProf?.trim() || 'Prof. Mahfoud',
-          createdAt: new Date().toISOString(),
-        });
-      } catch (error) {
-        reportWriteError(
-          error,
-          OperationType.CREATE,
-          'exercices_scratch',
-          'créer l’exercice Scratch'
-        );
-      }
-    },
-    [requireProfAuthForWrite, reportWriteError]
-  );
-
-  const deleteScratchExercise = useCallback(
-    async (exerciseId: string) => {
-      requireProfAuthForWrite('supprimer un exercice Scratch');
-      setFirestoreError(null);
-      try {
-        await deleteDoc(doc(db, 'exercices_scratch', exerciseId));
-      } catch (error) {
-        reportWriteError(
-          error,
-          OperationType.DELETE,
-          `exercices_scratch/${exerciseId}`,
-          'supprimer l’exercice Scratch'
-        );
-      }
-    },
-    [requireProfAuthForWrite, reportWriteError]
-  );
-
-  const saveScratchProject = useCallback(
-    async (payload: {
-      student: Student;
-      codeEcole: string;
-      titre: string;
-      fichier_nom: string;
-      fichier_data: string;
-      fichier_taille_ko: number;
-      exerciceId?: string;
-    }) => {
-      setFirestoreError(null);
-      try {
-        await addDoc(collection(db, 'projets_scratch'), {
-          eleveId: payload.student.id,
-          elevePrenom: payload.student.prenom,
-          eleveNom: payload.student.nom,
-          classe: payload.student.classe,
-          groupe: payload.student.groupe,
-          codeEcole: (payload.student.codeEcole || payload.codeEcole || '').trim().toUpperCase(),
-          titre: payload.titre.trim(),
-          fichier_nom: payload.fichier_nom.trim(),
-          fichier_data: payload.fichier_data,
-          fichier_taille_ko: payload.fichier_taille_ko,
-          dateCreation: new Date().toISOString(),
-          exerciceId: payload.exerciceId ?? '',
-          note: '',
-          statutEvaluation: '',
-          commentaireProf: '',
-        });
-      } catch (error) {
-        reportWriteError(
-          error,
-          OperationType.CREATE,
-          'projets_scratch',
-          'envoyer le projet Scratch'
-        );
-      }
-    },
-    [reportWriteError]
-  );
-
-  const reviewScratchProject = useCallback(
-    async (
-      projectId: string,
-      review: {
-        note: string;
-        statutEvaluation: ScratchFeedbackStatus;
-        commentaireProf: string;
-      }
-    ) => {
-      requireProfAuthForWrite('évaluer un projet Scratch');
-      setFirestoreError(null);
-      try {
-        await updateDoc(doc(db, 'projets_scratch', projectId), {
-          note: review.note.trim(),
-          statutEvaluation: review.statutEvaluation,
-          commentaireProf: review.commentaireProf.trim(),
-        });
-      } catch (error) {
-        reportWriteError(
-          error,
-          OperationType.UPDATE,
-          `projets_scratch/${projectId}`,
-          'enregistrer l’évaluation Scratch'
-        );
-      }
-    },
-    [requireProfAuthForWrite, reportWriteError]
-  );
-
-  const deleteScratchProject = useCallback(
-    async (projectId: string) => {
-      requireProfAuthForWrite('supprimer un projet Scratch');
-      setFirestoreError(null);
-      try {
-        await deleteDoc(doc(db, 'projets_scratch', projectId));
-      } catch (error) {
-        reportWriteError(
-          error,
-          OperationType.DELETE,
-          `projets_scratch/${projectId}`,
-          'supprimer le projet Scratch'
-        );
-      }
-    },
-    [requireProfAuthForWrite, reportWriteError]
-  );
-
   const submitStudentExerciseFile = useCallback(
     async (payload: {
       student: Student;
@@ -1601,8 +1381,6 @@ export function useRobotixData() {
     exercises,
     results,
     ateliers,
-    scratchExercises,
-    scratchProjects,
     exerciseSubmissions,
     recherches,
     loading,
@@ -1628,11 +1406,6 @@ export function useRobotixData() {
     deleteAtelier,
     toggleAtelierLike,
     toggleProjetSemaine,
-    createScratchExercise,
-    deleteScratchExercise,
-    saveScratchProject,
-    reviewScratchProject,
-    deleteScratchProject,
     submitStudentExerciseFile,
     deleteExerciseSubmission,
     validateExerciseSubmission,

@@ -13,13 +13,12 @@ import {
   saveStudentId,
 } from './firebase';
 import { useRobotixData } from './hooks/useRobotixData';
-import type { ActiveTab, Lesson, NiveauClasse } from './types';
-import { filterScratchExercisesForStudent, formatFirebaseAuthError } from './utils/robotixLogic';
+import type { ActiveTab, Lesson } from './types';
+import { formatFirebaseAuthError } from './utils/robotixLogic';
 import { IdentificationView } from './components/IdentificationView';
 import { TopNav } from './components/TopNav';
 import { HomeView } from './components/HomeView';
 import { LessonsView } from './components/LessonsView';
-import { StudioScratchView } from './components/StudioScratchView';
 import { AteliersView } from './components/AteliersView';
 import { ProfileView } from './components/ProfileView';
 import { ProfDashboardView } from './components/ProfDashboardView';
@@ -45,7 +44,6 @@ export default function App() {
   const [showParentModal, setShowParentModal] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('accueil');
   const [homeLessonId, setHomeLessonId] = useState<string | null>(null);
-  const [scratchPreviewClasse, setScratchPreviewClasse] = useState<NiveauClasse | null>(null);
   const generatedCodeGuardRef = useRef<Set<string>>(new Set());
   const pendingProfNavRef = useRef(false);
 
@@ -62,14 +60,6 @@ export default function App() {
   const existingStudentCodes = data.students
     .map((s) => s.codeEleve ?? '')
     .filter(Boolean);
-  const studentScratchCount =
-    activeStudent && !isProfMode
-      ? filterScratchExercisesForStudent(
-          data.scratchExercises,
-          activeStudent,
-          primarySchool?.codeEcole
-        ).length
-      : 0;
 
   // Synchronisation temps réel : dès que le Prof accepte la demande dans Firestore,
   // l'élève apparaît dans `students` avec le même ID et entre immédiatement !
@@ -133,7 +123,6 @@ export default function App() {
         }
       } else {
         pendingProfNavRef.current = false;
-        setScratchPreviewClasse(null);
         setActiveTab((prev) => (prev === 'prof' ? 'accueil' : prev));
       }
     });
@@ -152,7 +141,6 @@ export default function App() {
   };
 
   const handleLogoutProf = async () => {
-    setScratchPreviewClasse(null);
     setActiveTab('accueil');
     if (!auth) return;
     try {
@@ -173,7 +161,6 @@ export default function App() {
     setPendingRequestId(null);
     setWasRefused(false);
     setHomeLessonId(null);
-    setScratchPreviewClasse(null);
     setActiveTab('accueil');
   };
 
@@ -208,7 +195,6 @@ export default function App() {
         students={data.students}
         lessons={data.lessons}
         results={data.results}
-        scratchProjects={data.scratchProjects}
         ateliers={data.ateliers}
         onLogout={handleParentLogout}
       />
@@ -293,7 +279,6 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={(tab) => {
           setHomeLessonId(null);
-          if (tab !== 'scratch') setScratchPreviewClasse(null);
           setActiveTab(tab);
         }}
         student={activeStudent}
@@ -301,11 +286,7 @@ export default function App() {
         isProfMode={isProfMode}
         profEmail={profUser?.email ?? null}
         pendingCount={totalPendingNotifications}
-        scratchCount={studentScratchCount}
-        onClickModeProf={() => {
-          setScratchPreviewClasse(null);
-          handleOpenModeProf();
-        }}
+        onClickModeProf={handleOpenModeProf}
         onLogoutProf={handleLogoutProf}
       />
 
@@ -379,24 +360,6 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'scratch' && (
-          <StudioScratchView
-            scratchExercises={data.scratchExercises}
-            scratchProjects={data.scratchProjects}
-            student={activeStudent}
-            school={primarySchool}
-            isProfMode={isProfMode}
-            previewClasse={scratchPreviewClasse}
-            onExitStudentPreview={() => {
-              setScratchPreviewClasse(null);
-              setActiveTab('prof');
-            }}
-            onSaveProject={data.saveScratchProject}
-            onCreateScratchExercise={data.createScratchExercise}
-            onDeleteScratchExercise={data.deleteScratchExercise}
-          />
-        )}
-
         {activeTab === 'ateliers' && (
           <AteliersView
             ateliers={data.ateliers}
@@ -416,8 +379,6 @@ export default function App() {
             student={activeStudent}
             results={data.results}
             lessons={data.lessons}
-            scratchCount={studentScratchCount}
-            onOpenScratch={() => setActiveTab('scratch')}
             onSwitchStudent={handleStudentLogout}
             onUpdateAppearance={data.updateStudentProfileAppearance}
           />
@@ -432,8 +393,6 @@ export default function App() {
             lessons={data.lessons}
             results={data.results}
             ateliers={data.ateliers}
-            scratchExercises={data.scratchExercises}
-            scratchProjects={data.scratchProjects}
             exerciseSubmissions={data.exerciseSubmissions}
             recherches={data.recherches}
             onSaveSchool={data.saveSchool}
@@ -450,18 +409,10 @@ export default function App() {
             onToggleProjetSemaine={(atelier) =>
               data.toggleProjetSemaine(atelier, data.students)
             }
-            onCreateScratchExercise={data.createScratchExercise}
-            onDeleteScratchExercise={data.deleteScratchExercise}
-            onReviewScratchProject={data.reviewScratchProject}
-            onDeleteScratchProject={data.deleteScratchProject}
             onDeleteExerciseSubmission={data.deleteExerciseSubmission}
             onValidateExerciseSubmission={data.validateExerciseSubmission}
             onValidateRechercheWork={data.validateRechercheWork}
             onDeleteResult={data.deleteResult}
-            onPreviewScratchAsStudent={(classe) => {
-              setScratchPreviewClasse(classe);
-              setActiveTab('scratch');
-            }}
             profEmail={profUser?.email ?? null}
             onLogoutProf={handleLogoutProf}
           />

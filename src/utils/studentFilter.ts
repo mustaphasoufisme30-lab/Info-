@@ -2,7 +2,7 @@
  * ============================================================================
  * FONCTION UNIQUE ET VERROUILLÉE DE FILTRAGE ÉLÈVE — NE PLUS MODIFIER
  * ============================================================================
- * Toute liste de leçons, évaluations ou exercices Scratch affichée côté élève
+ * Toute liste de leçons ou évaluations affichée côté élève
  * DOIT passer obligatoirement par getContenuPourEleve().
  */
 

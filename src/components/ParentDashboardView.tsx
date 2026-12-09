@@ -5,7 +5,6 @@ import type {
   ParentAccount,
   Result,
   School,
-  ScratchProject,
   Student,
 } from '../types';
 import {
@@ -16,7 +15,6 @@ import {
   getParentScopedChildData,
   getRobotixLevel,
 } from '../utils/robotixLogic';
-import { triggerSb3Download } from '../utils/mediaAndPdf';
 import { useLanguage } from '../context/LanguageContext';
 import { formatLevelForLang } from '../utils/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -27,7 +25,6 @@ interface ParentDashboardViewProps {
   students: Student[];
   lessons: Lesson[];
   results: Result[];
-  scratchProjects: ScratchProject[];
   ateliers: Atelier[];
   onLogout: () => void;
 }
@@ -38,7 +35,6 @@ export function ParentDashboardView({
   students,
   lessons,
   results,
-  scratchProjects,
   ateliers,
   onLogout,
 }: ParentDashboardViewProps) {
@@ -47,7 +43,6 @@ export function ParentDashboardView({
     eleveId: parent.eleveId,
     students,
     results,
-    scratchProjects,
     ateliers,
   });
 
@@ -246,69 +241,6 @@ export function ParentDashboardView({
                   })}
                 </tbody>
               </table>
-            </div>
-          )}
-        </section>
-
-        {/* Projets Scratch de l'enfant */}
-        <section className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
-          <h2 className="font-display text-xl font-extrabold text-slate-900">
-            🐱 Projets Scratch de {child.prenom} ({scoped.scratchProjects.length})
-          </h2>
-
-          {scoped.scratchProjects.length === 0 ? (
-            <p className="text-sm text-slate-500 py-2">
-              Aucun projet Scratch sauvegardé pour le moment.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {scoped.scratchProjects.map((proj) => (
-                <div
-                  key={proj.id}
-                  className="rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60"
-                >
-                  <div>
-                    <p className="font-bold text-slate-900">
-                      {proj.fichier_nom || proj.titre}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Envoyé le {formatShortDate(proj.dateCreation)}
-                      {proj.note ? ` · Note : ${proj.note}` : ''}
-                    </p>
-                    {proj.commentaireProf && (
-                      <p className="text-xs font-semibold text-indigo-700 mt-1">
-                        💬 Professeur : {proj.commentaireProf}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {proj.statutEvaluation === 'bravo' && (
-                      <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
-                        👏 Bravo
-                      </span>
-                    )}
-                    {proj.statutEvaluation === 'a_refaire' && (
-                      <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800">
-                        🔁 À refaire
-                      </span>
-                    )}
-                    {proj.fichier_data && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          triggerSb3Download(
-                            proj.fichier_data!,
-                            proj.fichier_nom || `${proj.titre}.sb3`
-                          )
-                        }
-                        className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold inline-flex items-center gap-1"
-                      >
-                        <span>📥 Télécharger .sb3</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
             </div>
           )}
         </section>

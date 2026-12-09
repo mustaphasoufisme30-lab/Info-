@@ -789,7 +789,7 @@ export function LessonResumeTab({
                   rows={5}
                   value={aiSourceText}
                   onChange={(e) => setAiSourceText(e.target.value)}
-                  placeholder="Ex : Aujourd'hui nous découvrons le lutin Scratch, le drapeau vert, le bloc Avancer de 10 pas et la boucle Répéter..."
+                  placeholder="Ex : Aujourd'hui nous découvrons les composants de l'ordinateur, le clavier, la souris et l'écran..."
                   className="w-full px-4 py-3 rounded-2xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-sm text-slate-900"
                 />
               </div>

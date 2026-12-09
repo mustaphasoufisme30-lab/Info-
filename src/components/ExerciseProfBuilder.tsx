@@ -823,7 +823,7 @@ export function ExerciseProfBuilder({
                 type="text"
                 value={aiMatiere}
                 onChange={(e) => setAiMatiere(e.target.value)}
-                placeholder="Informatique, Scratch, Robotique..."
+                placeholder="Informatique, Robotique, Bureautique..."
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm"
               />
             </div>
@@ -1115,7 +1115,7 @@ export function ExerciseProfBuilder({
                   type="text"
                   value={newQText}
                   onChange={(e) => setNewQText(e.target.value)}
-                  placeholder="Ex : Quel bloc fait avancer le lutin dans Scratch ?"
+                  placeholder="Ex : Quel périphérique permet de déplacer le curseur ?"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
                 />
               </div>

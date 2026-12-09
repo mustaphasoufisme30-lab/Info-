@@ -5,9 +5,7 @@ export type AvatarKey = 'fille' | 'garcon';
 export type QuestionType = 'QCM' | 'Vrai/Faux' | 'Compléter';
 export type PublicationStatut = 'brouillon' | 'publie';
 export type AtelierStatut = 'en_attente' | 'publie';
-export type ActiveTab = 'accueil' | 'lecons' | 'scratch' | 'ateliers' | 'profil' | 'prof';
-export type ScratchDifficulty = 'Facile' | 'Moyen' | 'Difficile';
-export type ScratchFeedbackStatus = '' | 'bravo' | 'a_refaire';
+export type ActiveTab = 'accueil' | 'lecons' | 'ateliers' | 'profil' | 'prof';
 
 export interface School {
   id: string;
@@ -159,39 +157,6 @@ export interface Atelier {
   likedBy?: string[];
   projetSemaine: boolean;
   createdAt?: string;
-}
-
-export interface ScratchExercise {
-  id: string;
-  titre: string;
-  consigne: string;
-  classe: NiveauClasse;
-  groupe: TargetGroupe;
-  codeEcole: string;
-  lienExempleScratch: string;
-  niveau: ScratchDifficulty;
-  nomProf?: string;
-  createdAt?: string;
-}
-
-export interface ScratchProject {
-  id: string;
-  eleveId: string;
-  elevePrenom: string;
-  eleveNom?: string;
-  classe: NiveauClasse;
-  groupe?: GroupeClasse;
-  codeEcole: string;
-  titre: string;
-  fichier_nom?: string;
-  fichier_data?: string;
-  fichier_taille_ko?: number;
-  lienProjet?: string;
-  dateCreation: string;
-  exerciceId?: string;
-  note?: string;
-  statutEvaluation?: ScratchFeedbackStatus;
-  commentaireProf?: string;
 }
 
 export type RechercheWorkType = 'texte' | 'docx';
