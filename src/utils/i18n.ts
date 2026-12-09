@@ -71,6 +71,8 @@ export interface UiTranslations {
   idFeatureAteliers: string;
   idFormTitle: string;
   idFormSubtitle: string;
+  idTabRegister: string;
+  idTabLogin: string;
   idChooseLangLabel: string;
   idSchoolCodeLabel: string;
   idFirstNameLabel: string;
@@ -283,6 +285,8 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     idFeatureAteliers: '🔧 معرض الورشات',
     idFormTitle: '🔑 تسجيل التلميذ',
     idFormSubtitle: 'املأ بطاقتك للانضمام إلى مدرستك.',
+    idTabRegister: 'تسجيل',
+    idTabLogin: 'دخول',
     idChooseLangLabel: '🌍 اختر لغتك أولاً',
     idSchoolCodeLabel: '🔐 رمز المدرسة السري',
     idFirstNameLabel: '🙂 الاسم الشخصي',
@@ -489,6 +493,8 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     idFeatureAteliers: "🔧 Galerie d'Ateliers",
     idFormTitle: '🔑 Identification Élève',
     idFormSubtitle: 'Remplis ta fiche pour rejoindre ton école.',
+    idTabRegister: 'Inscrire',
+    idTabLogin: 'Connexion',
     idChooseLangLabel: '🌍 Choisis d’abord ta langue',
     idSchoolCodeLabel: '🔐 Code École secret',
     idFirstNameLabel: '🙂 Prénom',
@@ -697,6 +703,8 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     idFeatureAteliers: '🔧 Workshop Gallery',
     idFormTitle: '🔑 Student Registration',
     idFormSubtitle: 'Fill in your profile to join your school.',
+    idTabRegister: 'Register',
+    idTabLogin: 'Sign in',
     idChooseLangLabel: '🌍 Choose your language first',
     idSchoolCodeLabel: '🔐 Secret School Code',
     idFirstNameLabel: '🙂 First Name',
