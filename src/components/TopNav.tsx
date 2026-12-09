@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { ActiveTab, Student } from '../types';
 import { useLanguage } from '../context/LanguageContext';
+import { ONLINE_SOFTWARE_LINKS } from '../utils/robotixLogic';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface TopNavProps {
@@ -173,59 +174,54 @@ export function TopNav({
                   aria-label={t.navOnlineSoftware}
                   className="w-72 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 space-y-1"
                 >
-                  <a
-                    role="menuitem"
-                    href="https://docs.new"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={closeDesktopMenu}
-                    className="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-blue-50/80 transition-colors group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                        <FileText className="w-5 h-5" aria-hidden="true" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-900 group-hover:text-blue-700 leading-tight truncate">
-                          {t.navWordOnline}
-                        </p>
-                        <p className="text-xs text-slate-500 mt-0.5 leading-tight truncate">
-                          {t.navWordSubtitle}
-                        </p>
-                      </div>
-                    </div>
-                    <ExternalLink
-                      className="w-4 h-4 text-slate-400 group-hover:text-blue-600 shrink-0 transition-colors"
-                      aria-hidden="true"
-                    />
-                  </a>
-
-                  <a
-                    role="menuitem"
-                    href="https://sheets.new"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={closeDesktopMenu}
-                    className="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-emerald-50/80 transition-colors group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                        <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-900 group-hover:text-emerald-700 leading-tight truncate">
-                          {t.navExcelOnline}
-                        </p>
-                        <p className="text-xs text-slate-500 mt-0.5 leading-tight truncate">
-                          {t.navExcelSubtitle}
-                        </p>
-                      </div>
-                    </div>
-                    <ExternalLink
-                      className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 shrink-0 transition-colors"
-                      aria-hidden="true"
-                    />
-                  </a>
+                  {ONLINE_SOFTWARE_LINKS.map((software) => {
+                    const isWord = software.id === 'word';
+                    return (
+                      <a
+                        key={software.id}
+                        role="menuitem"
+                        href={software.url}
+                        target={software.target}
+                        rel="noopener noreferrer"
+                        onClick={closeDesktopMenu}
+                        className={`flex items-center justify-between gap-3 p-2.5 rounded-xl transition-colors group ${
+                          isWord ? 'hover:bg-blue-50/80' : 'hover:bg-emerald-50/80'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs ${
+                              isWord ? 'bg-blue-600' : 'bg-emerald-600'
+                            }`}
+                          >
+                            {isWord ? (
+                              <FileText className="w-5 h-5" aria-hidden="true" />
+                            ) : (
+                              <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p
+                              className={`text-sm font-bold text-slate-900 leading-tight truncate ${
+                                isWord ? 'group-hover:text-blue-700' : 'group-hover:text-emerald-700'
+                              }`}
+                            >
+                              {isWord ? t.navWordOnline : t.navExcelOnline}
+                            </p>
+                            <p className="text-xs text-slate-500 mt-0.5 leading-tight truncate">
+                              {isWord ? t.navWordSubtitle : t.navExcelSubtitle}
+                            </p>
+                          </div>
+                        </div>
+                        <ExternalLink
+                          className={`w-4 h-4 text-slate-400 shrink-0 transition-colors ${
+                            isWord ? 'group-hover:text-blue-600' : 'group-hover:text-emerald-600'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </a>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -347,51 +343,44 @@ export function TopNav({
           id="mobile-online-software-menu"
           className="lg:hidden border-t border-slate-100 bg-slate-50 px-3 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2"
         >
-          <a
-            href="https://docs.new"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 transition-colors"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
-                <FileText className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-900 truncate">
-                  {t.navWordOnline}
-                </p>
-                <p className="text-[11px] text-slate-500 truncate">
-                  {t.navWordSubtitle}
-                </p>
-              </div>
-            </div>
-            <ExternalLink className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-          </a>
-
-          <a
-            href="https://sheets.new"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 transition-colors"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-900 truncate">
-                  {t.navExcelOnline}
-                </p>
-                <p className="text-[11px] text-slate-500 truncate">
-                  {t.navExcelSubtitle}
-                </p>
-              </div>
-            </div>
-            <ExternalLink className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-          </a>
+          {ONLINE_SOFTWARE_LINKS.map((software) => {
+            const isWord = software.id === 'word';
+            return (
+              <a
+                key={software.id}
+                href={software.url}
+                target={software.target}
+                rel="noopener noreferrer"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-slate-200 transition-colors ${
+                  isWord ? 'hover:border-blue-300' : 'hover:border-emerald-300'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`w-9 h-9 rounded-lg text-white flex items-center justify-center shrink-0 ${
+                      isWord ? 'bg-blue-600' : 'bg-emerald-600'
+                    }`}
+                  >
+                    {isWord ? (
+                      <FileText className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">
+                      {isWord ? t.navWordOnline : t.navExcelOnline}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {isWord ? t.navWordSubtitle : t.navExcelSubtitle}
+                    </p>
+                  </div>
+                </div>
+                <ExternalLink className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+              </a>
+            );
+          })}
         </div>
       )}
     </header>

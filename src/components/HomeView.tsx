@@ -106,19 +106,19 @@ export function HomeView({
           )}
         </div>
 
-        <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 overflow-hidden flex items-center justify-center min-h-[240px]">
+        <div className="lg:col-span-5 bg-blue-600 rounded-3xl border border-slate-200 overflow-hidden flex items-center justify-center min-h-[240px] sm:min-h-[280px]">
           {!heroErr ? (
             <img
-              src="/src/assets/images/hero_college_bureautique_1796778510768.jpg"
-              alt="Élèves de collège travaillant sur Word et Excel"
+              src="https://www.stjowelk.be/assets/images/infra-informatique.jpg"
+              alt="Élèves de collège travaillant dans une salle informatique"
               referrerPolicy="no-referrer"
               onError={() => setHeroErr(true)}
               className="w-full h-full object-cover"
             />
           ) : (
-            <div className="p-8 text-center">
-              <div className="text-6xl mb-2">💻📄📊</div>
-              <p className="robotix-logo-brand font-bold text-blue-700">Informatique collège</p>
+            <div className="w-full h-full bg-blue-600 p-8 flex flex-col items-center justify-center text-center text-white">
+              <div className="text-6xl mb-2">💻🧑‍💻</div>
+              <p className="robotix-logo-brand font-bold text-white">Informatique collège</p>
             </div>
           )}
         </div>

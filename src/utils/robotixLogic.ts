@@ -1528,4 +1528,21 @@ export function filterRecherchesForProf(
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
 }
 
+export interface OnlineSoftwareLinkConfig {
+  id: 'word' | 'excel';
+  url: string;
+  target: '_blank';
+}
 
+export const ONLINE_SOFTWARE_LINKS: readonly OnlineSoftwareLinkConfig[] = [
+  {
+    id: 'word',
+    url: 'https://docs.google.com/document/u/0/',
+    target: '_blank',
+  },
+  {
+    id: 'excel',
+    url: 'https://docs.google.com/spreadsheets/u/0/',
+    target: '_blank',
+  },
+] as const;

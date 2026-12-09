@@ -56,6 +56,7 @@ import {
   validateStudentClasse,
   verifyParentChildLink,
   verifySchoolCode,
+  ONLINE_SOFTWARE_LINKS,
 } from './robotixLogic';
 import { GEMINI_MODEL, buildGoogleGeminiUrl } from './geminiClient';
 import type {
@@ -1300,3 +1301,17 @@ test('buildRechercheRecordFields builds exact Firestore schema and filters scope
   );
 });
 
+test('ONLINE_SOFTWARE_LINKS provides exact Google Docs and Google Sheets URLs with target _blank', () => {
+  assert.deepEqual(ONLINE_SOFTWARE_LINKS, [
+    {
+      id: 'word',
+      url: 'https://docs.google.com/document/u/0/',
+      target: '_blank',
+    },
+    {
+      id: 'excel',
+      url: 'https://docs.google.com/spreadsheets/u/0/',
+      target: '_blank',
+    },
+  ]);
+});
