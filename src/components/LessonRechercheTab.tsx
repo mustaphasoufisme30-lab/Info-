@@ -243,7 +243,7 @@ export function LessonRechercheTab({
                         🌐
                       </span>
                       <p className="text-sm font-bold text-slate-800">
-                        Chargement de la recherche dans ROBOTIX…
+                        Chargement de la recherche…
                       </p>
                       <p className="text-xs text-slate-500">
                         Si la page reste vide, utilise le bouton « 🔗 Ouvrir la recherche » juste en dessous.

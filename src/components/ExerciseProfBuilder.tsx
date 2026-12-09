@@ -122,7 +122,7 @@ export function ExerciseProfBuilder({
   // Formulaire Gemini
   const [aiTitle, setAiTitle] = useState(lesson.titre);
   const [aiNiveau, setAiNiveau] = useState<NiveauClasse>(lesson.classe ?? lesson.niveau);
-  const [aiMatiere, setAiMatiere] = useState('Informatique & Robotique');
+  const [aiMatiere, setAiMatiere] = useState('Informatique & Bureautique');
   const [aiCount, setAiCount] = useState<5 | 10>(5);
   const [aiDifficulty, setAiDifficulty] = useState<'Facile' | 'Moyen' | 'Difficile'>('Moyen');
   const [generating, setGenerating] = useState(false);
@@ -512,7 +512,7 @@ export function ExerciseProfBuilder({
               type="button"
               onClick={() =>
                 downloadExercisePdf({
-                  schoolName: school?.nomEcole ?? 'Collège ROBOTIX',
+                  schoolName: school?.nomEcole ?? 'Informatique collège',
                   lessonTitle: lesson.titre,
                   niveau: targetClasse,
                   questions,
@@ -633,7 +633,7 @@ export function ExerciseProfBuilder({
             {hasAttachedFile && existingExercise?.fichier_URL && (
               <a
                 href={existingExercise.fichier_URL}
-                download={existingExercise.fichier_nom || 'exercice_robotix'}
+                download={existingExercise.fichier_nom || 'exercice_lecon'}
                 target="_blank"
                 rel="noreferrer"
                 className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
@@ -823,7 +823,7 @@ export function ExerciseProfBuilder({
                 type="text"
                 value={aiMatiere}
                 onChange={(e) => setAiMatiere(e.target.value)}
-                placeholder="Informatique, Robotique, Bureautique..."
+                placeholder="Informatique, Bureautique, Programmation..."
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm"
               />
             </div>

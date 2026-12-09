@@ -557,7 +557,7 @@ function wrapPdfTextSafely(doc: jsPDF, text: string, maxWidthMm: number): string
 export const SCHOOL_LOGO_PATH = '/logo-ecole.png';
 export const SCHOOL_LOGO_TARGET_WIDTH_PX = 120;
 export const SCHOOL_HEADER_TITLE = 'Groupe Scolaire Jail Al Amal - Fès';
-export const SCHOOL_HEADER_SUBTITLE = 'ROBOTIX - Suivi Scolaire';
+export const SCHOOL_HEADER_SUBTITLE = 'Informatique collège - Suivi Scolaire';
 
 export interface PdfLogoAsset {
   dataUrl: string;
@@ -1262,7 +1262,7 @@ export async function downloadResumePdf(
       .replace(/^_+|_+$/g, '')
       .slice(0, 32);
     const suffix = slug ? `${slug}_${lang.toUpperCase()}` : lang.toUpperCase();
-    const fileName = `ROBOTIX_Resume_${params.niveau}_${suffix}.pdf`;
+    const fileName = `Informatique_Resume_${params.niveau}_${suffix}.pdf`;
     doc.save(fileName);
   }
   return doc;
@@ -1295,13 +1295,13 @@ export function buildEvaluationPdfDoc(
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  doc.text("ROBOTIX - Fiche d'Évaluation", margin, headerEndY + 13);
+  doc.text("Informatique collège - Fiche d'Évaluation", margin, headerEndY + 13);
   doc.setFontSize(11);
   doc.text('Prof Mahfoud Mustapha', pageWidth - margin, headerEndY + 13, { align: 'right' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10.5);
   doc.text(
-    `${cleanPdfText(params.schoolName || 'Collège ROBOTIX')}  |  Date : ${params.date}`,
+    `${cleanPdfText(params.schoolName || 'Informatique collège')}  |  Date : ${params.date}`,
     margin,
     headerEndY + 23
   );
@@ -1421,7 +1421,7 @@ export async function downloadEvaluationPdf(params: {
 }): Promise<void> {
   const logo = await loadSchoolLogoForPdf();
   const doc = buildEvaluationPdfDoc(params, logo);
-  const fileName = `ROBOTIX_Evaluation_${cleanPdfText(params.student?.nom || 'Eleve')}_${params.niveau}.pdf`.replace(
+  const fileName = `Informatique_Evaluation_${cleanPdfText(params.student?.nom || 'Eleve')}_${params.niveau}.pdf`.replace(
     /[^a-zA-Z0-9._-]+/g,
     '_'
   );
@@ -1445,19 +1445,19 @@ export function buildExercisePdfDoc(
 
   const headerEndY = drawSchoolPdfHeader(doc, { margin, logo });
 
-  // En-tête coloré ROBOTIX + Prof Mahfoud Mustapha
+  // En-tête coloré Informatique collège + Prof Mahfoud Mustapha
   doc.setFillColor(37, 99, 235);
   doc.rect(0, headerEndY, pageWidth, 32, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  doc.text("ROBOTIX - Fiche d'Exercice", margin, headerEndY + 14);
+  doc.text("Informatique collège - Fiche d'Exercice", margin, headerEndY + 14);
   doc.setFontSize(11);
   doc.text('Prof Mahfoud Mustapha', pageWidth - margin, headerEndY + 14, { align: 'right' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10.5);
   doc.text(
-    `${cleanPdfText(params.schoolName || 'Collège ROBOTIX')}  |  Classe : ${params.niveau}`,
+    `${cleanPdfText(params.schoolName || 'Informatique collège')}  |  Classe : ${params.niveau}`,
     margin,
     headerEndY + 24
   );
@@ -1529,7 +1529,7 @@ export async function downloadExercisePdf(params: {
 }): Promise<void> {
   const logo = await loadSchoolLogoForPdf();
   const doc = buildExercisePdfDoc(params, logo);
-  const fileName = `ROBOTIX_Exercice_${params.niveau}_${params.lessonTitle
+  const fileName = `Informatique_Exercice_${params.niveau}_${params.lessonTitle
     .replace(/[^a-zA-Z0-9]+/g, '_')
     .slice(0, 32)}.pdf`;
   doc.save(fileName);

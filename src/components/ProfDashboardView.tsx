@@ -872,7 +872,7 @@ export function ProfDashboardView({
                   {filteredResults.map((res) => {
                     const st = students.find((s) => s.id === res.studentId);
                     const lessonTitle =
-                      lessons.find((l) => l.id === res.lessonId)?.titre ?? 'Leçon ROBOTIX';
+                      lessons.find((l) => l.id === res.lessonId)?.titre ?? 'Leçon';
                     const classe = res.classe ?? st?.classe ?? '—';
                     const groupe = res.groupe ?? st?.groupe ?? '—';
                     const studentDisplayName = st ? `${st.prenom} ${st.nom}` : 'Élève';
@@ -1472,7 +1472,7 @@ export function ProfDashboardView({
                         {item.fichier_URL && (
                           <a
                             href={item.fichier_URL}
-                            download={item.fichier_nom || 'projet_robotix'}
+                            download={item.fichier_nom || 'projet_atelier'}
                             className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold"
                           >
                             <Download className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1545,7 +1545,7 @@ export function ProfDashboardView({
                         {item.fichier_URL && (
                           <a
                             href={item.fichier_URL}
-                            download={item.fichier_nom || 'projet_robotix'}
+                            download={item.fichier_nom || 'projet_atelier'}
                             className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline"
                           >
                             <Download className="w-3 h-3" aria-hidden="true" />
@@ -1633,7 +1633,7 @@ export function ProfDashboardView({
                   required
                   value={codeEcole}
                   onChange={(e) => setCodeEcole(e.target.value)}
-                  placeholder="Ex : ROBOTIX-FEZ-2026"
+                  placeholder="Ex : INFO-FEZ-2026"
                   className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none font-mono uppercase tracking-wider text-sm font-bold"
                 />
               </div>
@@ -1666,7 +1666,7 @@ export function ProfDashboardView({
                   <span className="font-mono font-bold text-blue-600">02.</span>
                   <span>
                     Valide les nouveaux élèves en un clic dans{' '}
-                    <strong>Demandes en attente</strong> : ils accèdent aussitôt à ROBOTIX.
+                    <strong>Demandes en attente</strong> : ils accèdent aussitôt à la plateforme.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">

@@ -91,19 +91,19 @@ test('getRobotixLevel returns exact tiers and progress boundaries', () => {
   assert.equal(l50.pointsToNext, 1);
 
   const l51 = getRobotixLevel(51);
-  assert.equal(l51.nom, 'Roboticien');
+  assert.equal(l51.nom, 'Explorateur');
 
   const l150 = getRobotixLevel(150);
-  assert.equal(l150.nom, 'Roboticien');
+  assert.equal(l150.nom, 'Explorateur');
 
   const l151 = getRobotixLevel(151);
-  assert.equal(l151.nom, 'Super Roboticien');
+  assert.equal(l151.nom, 'Super Explorateur');
 
   const l300 = getRobotixLevel(300);
-  assert.equal(l300.nom, 'Super Roboticien');
+  assert.equal(l300.nom, 'Super Explorateur');
 
   const l301 = getRobotixLevel(301);
-  assert.equal(l301.nom, 'Maître Roboticien');
+  assert.equal(l301.nom, 'Maître Informaticien');
   assert.equal(l301.progressPercent, 100);
   assert.equal(l301.nextThreshold, null);
 });
@@ -547,7 +547,7 @@ test('buildParentShareMessage formats exact parent share message', () => {
 test('buildParentWhatsAppProfMessage and buildParentWhatsAppProfUrl build dynamic WhatsApp link with encodeURIComponent', () => {
   const driss = { prenom: 'Driss', nom: 'Naji', classe: '1APIC' as const };
   const expectedMsg =
-    "Bonjour, je suis le parent de Driss Naji (1APIC). J'ai une question sur son suivi sur ROBOTIX.";
+    "Bonjour, je suis le parent de Driss Naji (1APIC). J'ai une question sur son suivi scolaire.";
   assert.equal(buildParentWhatsAppProfMessage(driss), expectedMsg);
   assert.equal(
     buildParentWhatsAppProfUrl(driss),
@@ -556,7 +556,7 @@ test('buildParentWhatsAppProfMessage and buildParentWhatsAppProfUrl build dynami
 
   const youssef = { prenom: 'Youssef', nom: 'El Amrani', classe: '3APIC' as const };
   const expectedYoussefMsg =
-    "Bonjour, je suis le parent de Youssef El Amrani (3APIC). J'ai une question sur son suivi sur ROBOTIX.";
+    "Bonjour, je suis le parent de Youssef El Amrani (3APIC). J'ai une question sur son suivi scolaire.";
   assert.equal(buildParentWhatsAppProfMessage(youssef), expectedYoussefMsg);
   assert.equal(
     buildParentWhatsAppProfUrl(youssef),

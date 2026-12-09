@@ -57,7 +57,7 @@ export function getAvatarOption(key: string): AvatarOption {
 }
 
 export interface RobotixLevelInfo {
-  nom: 'Apprenti' | 'Roboticien' | 'Super Roboticien' | 'Maître Roboticien';
+  nom: 'Apprenti' | 'Explorateur' | 'Super Explorateur' | 'Maître Informaticien';
   emoji: string;
   minPoints: number;
   nextThreshold: number | null;
@@ -81,7 +81,7 @@ export function getRobotixLevel(points: number): RobotixLevelInfo {
   if (safePts <= 150) {
     const span = 151 - 51;
     return {
-      nom: 'Roboticien',
+      nom: 'Explorateur',
       emoji: '⚡',
       minPoints: 51,
       nextThreshold: 151,
@@ -92,7 +92,7 @@ export function getRobotixLevel(points: number): RobotixLevelInfo {
   if (safePts <= 300) {
     const span = 301 - 151;
     return {
-      nom: 'Super Roboticien',
+      nom: 'Super Explorateur',
       emoji: '🚀',
       minPoints: 151,
       nextThreshold: 301,
@@ -101,7 +101,7 @@ export function getRobotixLevel(points: number): RobotixLevelInfo {
     };
   }
   return {
-    nom: 'Maître Roboticien',
+    nom: 'Maître Informaticien',
     emoji: '👑',
     minPoints: 301,
     nextThreshold: null,
@@ -144,7 +144,7 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
     id: 'premier_pas',
     nom: 'Premier Pas',
     emoji: '🚀',
-    description: 'Terminer son tout premier exercice sur ROBOTIX',
+    description: 'Terminer son tout premier exercice sur la plateforme',
     colorClass: 'bg-blue-50 border-blue-300 text-blue-900',
   },
   {
@@ -170,23 +170,23 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
   },
   {
     id: 'niveau_roboticien',
-    nom: 'Rang Roboticien',
+    nom: 'Rang Explorateur',
     emoji: '⚡',
-    description: 'Dépasser 50 points Robotix',
+    description: 'Dépasser 50 points',
     colorClass: 'bg-cyan-50 border-cyan-300 text-cyan-900',
   },
   {
     id: 'niveau_super',
-    nom: 'Super Roboticien',
+    nom: 'Super Explorateur',
     emoji: '🛸',
-    description: 'Dépasser 150 points Robotix',
+    description: 'Dépasser 150 points',
     colorClass: 'bg-indigo-50 border-indigo-300 text-indigo-900',
   },
   {
     id: 'niveau_maitre',
-    nom: 'Maître Roboticien',
+    nom: 'Maître Informaticien',
     emoji: '👑',
-    description: 'Dépasser 300 points Robotix',
+    description: 'Dépasser 300 points',
     colorClass: 'bg-amber-100 border-amber-400 text-amber-950',
   },
 ];
@@ -742,7 +742,7 @@ export function buildParentWhatsAppProfMessage(
   const fullName = `${child.prenom ?? ''} ${child.nom ?? ''}`.replace(/\s+/g, ' ').trim() || 'mon enfant';
   const cleanClasse = String(child.classe ?? '').trim();
   const childLabel = cleanClasse ? `${fullName} (${cleanClasse})` : fullName;
-  return `Bonjour, je suis le parent de ${childLabel}. J'ai une question sur son suivi sur ROBOTIX.`;
+  return `Bonjour, je suis le parent de ${childLabel}. J'ai une question sur son suivi scolaire.`;
 }
 
 export function buildParentWhatsAppProfUrl(

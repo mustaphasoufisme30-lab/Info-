@@ -101,7 +101,7 @@ export function QuizPlayer({
           </div>
           <a
             href={exercise.fichier_URL}
-            download={exercise.fichier_nom || 'exercice_robotix'}
+            download={exercise.fichier_nom || 'exercice_lecon'}
             target="_blank"
             rel="noreferrer"
             className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shadow-sm"
@@ -169,7 +169,7 @@ export function QuizPlayer({
                 type="button"
                 onClick={() =>
                   downloadEvaluationPdf({
-                    schoolName: school?.nomEcole ?? 'Collège ROBOTIX',
+                    schoolName: school?.nomEcole ?? 'Informatique collège',
                     student,
                     lessonTitle: lesson.titre,
                     niveau: lesson.niveau,
@@ -250,7 +250,7 @@ export function QuizPlayer({
               type="button"
               onClick={() =>
                 downloadExercisePdf({
-                  schoolName: school?.nomEcole ?? 'Collège ROBOTIX',
+                  schoolName: school?.nomEcole ?? 'Informatique collège',
                   lessonTitle: lesson.titre,
                   niveau: lesson.niveau,
                   questions,
@@ -424,7 +424,7 @@ export function QuizPlayer({
                 type="button"
                 onClick={() =>
                   downloadEvaluationPdf({
-                    schoolName: school?.nomEcole ?? 'Collège ROBOTIX',
+                    schoolName: school?.nomEcole ?? 'Informatique collège',
                     student,
                     lessonTitle: lesson.titre,
                     niveau: lesson.niveau,

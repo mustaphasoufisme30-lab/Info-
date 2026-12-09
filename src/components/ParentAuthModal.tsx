@@ -266,7 +266,7 @@ export function ParentAuthModal({
                 setCodeEcole(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Ex : ROBOTIX-FEZ-2026"
+              placeholder="Ex : INFO-FEZ-2026"
               className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none font-mono uppercase tracking-wider text-slate-900"
             />
           </div>

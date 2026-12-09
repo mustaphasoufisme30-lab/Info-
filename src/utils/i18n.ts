@@ -272,9 +272,9 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     espaceParent: 'فضاء الولي',
     loadingSchool: 'جاري الاتصال المباشر بمدرستك…',
     footerSchoolFallback: 'الإعدادية بالمغرب',
-    footerCopyright: 'المعلوميات والروبوتيك · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
+    footerCopyright: 'المعلوميات · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
 
-    idTopSubtitle: '🇲🇦 المعلوميات والروبوتيك · 1APIC · 2APIC · 3APIC',
+    idTopSubtitle: '🇲🇦 المعلوميات · 1APIC · 2APIC · 3APIC',
     idWelcomeBadge: '👋 مرحباً بك في Informatique collège !',
     idHeroTitle: 'هل أنت مستعد للعمل على منصتك؟ 🚀',
     idHeroBodyPrefix: 'قبل اكتشاف دروسك والاختبارات وورشات الإبداع، سجل دخولك بواسطة ',
@@ -322,11 +322,11 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeDefaultSchool: '🇲🇦 إعدادية Informatique collège',
     homeWelcomeGuest: 'مرحباً بك في Informatique collège ! 🤖',
     homeWelcomeStudent: (prenom, emoji) => `مرحباً ${prenom} ${emoji} ! هل أنت مستعد لمهمة جديدة؟`,
-    homeSubtitle: 'اكتشف أسرار الروبوتيك والمعلوميات، أنجز التحديات لتربح الميداليات 🥇 وشارك اختراعاتك في معرض الورشات!',
+    homeSubtitle: 'اكتشف أسرار المعلوميات، أنجز التحديات لتربح الميداليات 🥇 وشارك اختراعاتك في معرض الورشات!',
     homeBtnLessons: 'استكشاف دروسي',
     homeBtnAteliers: 'مشاهدة الورشات',
     homeCurrentLevel: 'مستواي الحالي',
-    homeRobotixPoints: 'نقاط ROBOTIX',
+    homeRobotixPoints: 'نقاطي',
     homePointsToNext: (pts) => `تبقى لك ${pts} نقطة للانتقال للمستوى التالي!`,
     homeMaxLevel: 'بلغت المستوى الأقصى 👑',
     homeMyBadges: 'شاراتي المكتسبة',
@@ -335,16 +335,16 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeStudentLessons: (classe, groupe) => `📚 دروس ${classe} - ${groupe}`,
     homeSeeAll: 'عرض الكل ←',
     homeNoLessons: 'لا يوجد أي درس منشور حالياً',
-    homeNoLessonsSub: 'أستاذك يحضر لك مغامرات جديدة في المعلوميات والروبوتيك!',
+    homeNoLessonsSub: 'أستاذك يحضر لك مغامرات جديدة في المعلوميات!',
     homeLessonMeta: 'ملخص، تمارين وتقويم',
     homeProjectOfWeek: 'مشروع الأسبوع',
     homeGallery: 'المعرض ←',
     homeLikes: 'إعجاب',
     homeFirstProject: 'كن أول من ينشر مشروعه!',
-    homeFirstProjectSub: 'صوّر روبوتك أو مشروعك الرقمي وشاركه في الورشات.',
+    homeFirstProjectSub: 'صوّر مشروعك الرقمي وشاركه في الورشات.',
     homeGoAteliers: 'الذهاب إلى الورشات',
 
-    lessonsPageTitle: '📚 دروس المعلوميات والروبوتيك',
+    lessonsPageTitle: '📚 دروس المعلوميات',
     lessonsPageSubProf: 'إدارة الدروس والملخصات والتمارين لجميع الأقسام والأفواج.',
     lessonsPageSubStudent: (classe, groupe) => `الدروس المخصصة لقسمك ${classe} - ${groupe}`,
     lessonsAddRecherche: '➕ إضافة بحث',
@@ -415,7 +415,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     quizFinishCalculate: 'إنهاء وحساب نقطتي /20',
     quizYourGrade: (score) => `نقطتك: ${score} / 20`,
     quizSummaryLine: (correct, total, xp) =>
-      `${correct} إجابة صحيحة من أصل ${total} · +${xp} نقطة ROBOTIX`,
+      `${correct} إجابة صحيحة من أصل ${total} · +${xp} نقطة`,
     quizAddedToProfile: 'تمت إضافتها إلى ملفك!',
     quizAlreadyDoneEval: 'تم إنجاز هذا التقويم مسبقاً',
     quizAlreadyDoneEx: 'تم إنجاز هذا التمرين مسبقاً',
@@ -480,9 +480,9 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     espaceParent: 'espace parent',
     loadingSchool: 'Connexion en temps réel à ton école…',
     footerSchoolFallback: 'Collège au Maroc',
-    footerCopyright: 'Informatique & Robotique · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
+    footerCopyright: 'Informatique collège · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
 
-    idTopSubtitle: '🇲🇦 Informatique & Robotique · 1APIC · 2APIC · 3APIC',
+    idTopSubtitle: '🇲🇦 Informatique · 1APIC · 2APIC · 3APIC',
     idWelcomeBadge: '👋 Bienvenue sur Informatique collège !',
     idHeroTitle: 'Prêt à travailler sur votre plateforme ? 🚀',
     idHeroBodyPrefix: 'Avant de découvrir tes leçons, quiz et ateliers créatifs, identifie-toi avec le ',
@@ -532,11 +532,11 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeWelcomeStudent: (prenom, emoji) =>
       `Bonjour ${prenom} ${emoji} ! Prêt pour une nouvelle mission ?`,
     homeSubtitle:
-      "Découvre les secrets de l'informatique et de la robotique, réussis tes défis pour gagner des médailles 🥇 et partage tes inventions dans la galerie des Ateliers !",
+      "Découvre les secrets de l'informatique, réussis tes défis pour gagner des médailles 🥇 et partage tes inventions dans la galerie des Ateliers !",
     homeBtnLessons: 'Explorer mes Leçons',
     homeBtnAteliers: 'Voir les Ateliers',
     homeCurrentLevel: 'Mon niveau actuel',
-    homeRobotixPoints: 'Points Robotix',
+    homeRobotixPoints: 'Mes Points',
     homePointsToNext: (pts) => `Encore ${pts} pts pour monter !`,
     homeMaxLevel: 'Niveau maximum atteint 👑',
     homeMyBadges: 'Mes Badges gagnés',
@@ -545,16 +545,16 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeStudentLessons: (classe, groupe) => `📚 Leçons de ${classe} - ${groupe}`,
     homeSeeAll: 'Tout voir →',
     homeNoLessons: 'Aucune leçon publiée pour le moment',
-    homeNoLessonsSub: 'Ton Professeur prépare tes prochaines aventures informatiques et robotiques !',
+    homeNoLessonsSub: 'Ton Professeur prépare tes prochaines aventures informatiques !',
     homeLessonMeta: 'Résumé, Exercice & Évaluation',
     homeProjectOfWeek: 'Projet de la semaine',
     homeGallery: 'Galerie →',
     homeLikes: "J'aime",
     homeFirstProject: 'Sois le premier à publier ton projet !',
-    homeFirstProjectSub: 'Prends en photo ton robot ou ton projet numérique et partage-le dans les Ateliers.',
+    homeFirstProjectSub: 'Prends en photo ton projet numérique et partage-le dans les Ateliers.',
     homeGoAteliers: 'Aller aux Ateliers',
 
-    lessonsPageTitle: "📚 Leçons d'Informatique & Robotique",
+    lessonsPageTitle: "📚 Leçons d'Informatique",
     lessonsPageSubProf: 'Gère les leçons et évaluations de toutes les classes et groupes en temps réel.',
     lessonsPageSubStudent: (classe, groupe) => `Tes leçons dédiées pour ${classe} - ${groupe}`,
     lessonsAddRecherche: '➕ Ajouter une Recherche',
@@ -625,7 +625,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     quizFinishCalculate: 'Terminer et calculer ma note /20',
     quizYourGrade: (score) => `Ta note : ${score} / 20`,
     quizSummaryLine: (correct, total, xp) =>
-      `${correct} bonne(s) réponse(s) sur ${total} · +${xp} Points Robotix`,
+      `${correct} bonne(s) réponse(s) sur ${total} · +${xp} Points`,
     quizAddedToProfile: 'ajoutés à ton profil !',
     quizAlreadyDoneEval: 'Évaluation déjà terminée',
     quizAlreadyDoneEx: 'Exercice déjà terminé',
@@ -690,9 +690,9 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     espaceParent: 'Parent Space',
     loadingSchool: 'Connecting to your school in real time…',
     footerSchoolFallback: 'Middle School in Morocco',
-    footerCopyright: 'Computing & Robotics · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
+    footerCopyright: 'Computing · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
 
-    idTopSubtitle: '🇲🇦 Computing & Robotics · 1APIC · 2APIC · 3APIC',
+    idTopSubtitle: '🇲🇦 Computing · 1APIC · 2APIC · 3APIC',
     idWelcomeBadge: '👋 Welcome to Informatique collège!',
     idHeroTitle: 'Ready to work on your platform? 🚀',
     idHeroBodyPrefix: 'Before exploring your lessons, quizzes, and creative workshops, sign in with the ',
@@ -742,11 +742,11 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeWelcomeStudent: (prenom, emoji) =>
       `Hello ${prenom} ${emoji}! Ready for a new mission?`,
     homeSubtitle:
-      'Discover the secrets of computing and robotics, complete challenges to earn medals 🥇 and share your creations in the Workshops gallery!',
+      'Discover the secrets of computing, complete challenges to earn medals 🥇 and share your creations in the Workshops gallery!',
     homeBtnLessons: 'Explore my Lessons',
     homeBtnAteliers: 'View Workshops',
     homeCurrentLevel: 'My current level',
-    homeRobotixPoints: 'Robotix Points',
+    homeRobotixPoints: 'My Points',
     homePointsToNext: (pts) => `${pts} more pts to level up!`,
     homeMaxLevel: 'Maximum level reached 👑',
     homeMyBadges: 'My Earned Badges',
@@ -755,16 +755,16 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     homeStudentLessons: (classe, groupe) => `📚 Lessons for ${classe} - ${groupe}`,
     homeSeeAll: 'See all →',
     homeNoLessons: 'No published lessons yet',
-    homeNoLessonsSub: 'Your Teacher is preparing your next computing and robotics adventures!',
+    homeNoLessonsSub: 'Your Teacher is preparing your next computing adventures!',
     homeLessonMeta: 'Summary, Exercise & Quiz',
     homeProjectOfWeek: 'Project of the Week',
     homeGallery: 'Gallery →',
     homeLikes: 'Likes',
     homeFirstProject: 'Be the first to share your project!',
-    homeFirstProjectSub: 'Take a photo of your robot or digital project and share it in Workshops.',
+    homeFirstProjectSub: 'Take a photo of your digital project and share it in Workshops.',
     homeGoAteliers: 'Go to Workshops',
 
-    lessonsPageTitle: '📚 Computing & Robotics Lessons',
+    lessonsPageTitle: '📚 Computing Lessons',
     lessonsPageSubProf: 'Manage lessons, summaries, and evaluations for all classes and groups.',
     lessonsPageSubStudent: (classe, groupe) => `Your lessons for ${classe} - ${groupe}`,
     lessonsAddRecherche: '➕ Add Research',
@@ -835,7 +835,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     quizFinishCalculate: 'Finish and calculate my score /20',
     quizYourGrade: (score) => `Your score: ${score} / 20`,
     quizSummaryLine: (correct, total, xp) =>
-      `${correct} correct answer(s) out of ${total} · +${xp} Robotix Points`,
+      `${correct} correct answer(s) out of ${total} · +${xp} Points`,
     quizAddedToProfile: 'added to your profile!',
     quizAlreadyDoneEval: 'Quiz already completed',
     quizAlreadyDoneEx: 'Exercise already completed',
@@ -929,16 +929,16 @@ export function translateRobotixLevelName(frenchName: string, lang: AppLang): st
   if (lang === 'fr') return frenchName;
   const map: Record<string, { ar: string; en: string }> = {
     Apprenti: { ar: 'مبتدئ', en: 'Apprentice' },
-    Roboticien: { ar: 'مبرمج روبوت', en: 'Roboticist' },
-    'Super Roboticien': { ar: 'بطل الروبوتيك', en: 'Super Roboticist' },
-    'Maître Roboticien': { ar: 'أستاذ الروبوتيك', en: 'Master Roboticist' },
+    Explorateur: { ar: 'مستكشف', en: 'Explorer' },
+    'Super Explorateur': { ar: 'بطل المعلوميات', en: 'Super Explorer' },
+    'Maître Informaticien': { ar: 'أستاذ المعلوميات', en: 'Master Informatician' },
   };
   return map[frenchName]?.[lang] ?? frenchName;
 }
 
 /**
  * Dictionnaire pédagogique trilingue (FR -> AR / EN) pour traduire instantanément les titres,
- * textes de résumés, questions QCM et réponses des leçons de robotique & informatique du collège.
+ * textes de résumés, questions QCM et réponses des leçons d'informatique du collège.
  */
 const EXACT_PHRASE_MAP: Record<string, { ar: string; en: string }> = {
   'la souris': { ar: 'الفأرة', en: 'The Mouse' },

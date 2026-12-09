@@ -111,7 +111,7 @@ export function AteliersView({
     (isProfMode
       ? {
           id: 'prof_mode',
-          nom: 'ROBOTIX',
+          nom: 'Informatique',
           prenom: 'Professeur',
           classe: '1APIC',
           groupe: 'Groupe A',
@@ -181,10 +181,10 @@ export function AteliersView({
               🔧 Galerie des jeunes inventeurs
             </p>
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight mb-3">
-              Les Ateliers ROBOTIX 🌟
+              Les Ateliers Numériques 🌟
             </h1>
             <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
-              Découvre les robots, circuits et projets numériques construits par tes camarades ! Like
+              Découvre les créations, circuits et projets numériques réalisés par tes camarades ! Like
               tes créations préférées ❤️ et propose ton propre projet.
             </p>
           </div>
@@ -213,7 +213,7 @@ export function AteliersView({
           {!bannerErr ? (
             <img
               src="/src/assets/images/banner_ateliers_lab_1796152922423.jpg"
-              alt="Table d'atelier de robotique pour enfants"
+              alt="Table d'atelier informatique pour élèves"
               referrerPolicy="no-referrer"
               onError={() => setBannerErr(true)}
               className="w-full h-full object-cover"
@@ -320,7 +320,7 @@ export function AteliersView({
                     {item.fichier_URL && (
                       <a
                         href={item.fichier_URL}
-                        download={item.fichier_nom || 'projet_robotix'}
+                        download={item.fichier_nom || 'projet_atelier'}
                         className="mt-4 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold transition-colors max-w-full"
                       >
                         <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -537,7 +537,7 @@ export function AteliersView({
                   required
                   value={titre}
                   onChange={(e) => setTitre(e.target.value)}
-                  placeholder="Ex : Mon robot suiveur de ligne"
+                  placeholder="Ex : Mon projet numérique en classe"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm"
                 />
               </div>

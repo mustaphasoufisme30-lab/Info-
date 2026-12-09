@@ -465,7 +465,7 @@ export function LessonResumeTab({
             ? 'ar'
             : 'fr';
       await downloadResumePdf({
-        schoolName: school?.nomEcole ?? 'Collège ROBOTIX',
+        schoolName: school?.nomEcole ?? 'Informatique collège',
         lessonTitle: translatedLessonTitle,
         niveau: lesson.niveau,
         resumeText: translatedResumeText,
@@ -588,7 +588,7 @@ export function LessonResumeTab({
                   </div>
                   <a
                     href={lesson.resumePDF_URL}
-                    download={lesson.resumeFileName || 'resume_robotix'}
+                    download={lesson.resumeFileName || 'resume_lecon'}
                     target="_blank"
                     rel="noreferrer"
                     className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"

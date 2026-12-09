@@ -27,9 +27,9 @@ interface ProfileViewProps {
 
 const LEVELS_GUIDE = [
   { label: 'Apprenti', range: '0 - 50 pts', emoji: '🌱' },
-  { label: 'Roboticien', range: '51 - 150 pts', emoji: '⚡' },
-  { label: 'Super Roboticien', range: '151 - 300 pts', emoji: '🚀' },
-  { label: 'Maître Roboticien', range: '300+ pts', emoji: '👑' },
+  { label: 'Explorateur', range: '51 - 150 pts', emoji: '⚡' },
+  { label: 'Super Explorateur', range: '151 - 300 pts', emoji: '🚀' },
+  { label: 'Maître Informaticien', range: '300+ pts', emoji: '👑' },
 ];
 
 async function copyTextSafely(text: string): Promise<boolean> {
@@ -195,7 +195,7 @@ export function ProfileView({
 
           <div className="flex flex-wrap items-center gap-4">
             <div className="px-5 py-3.5 rounded-2xl bg-blue-50 border border-blue-100 text-center">
-              <p className="text-xs font-semibold text-blue-700">Points Robotix</p>
+              <p className="text-xs font-semibold text-blue-700">Mes Points</p>
               <p className="font-display text-3xl font-extrabold text-blue-600 tabular-nums">
                 {student.points}
               </p>
@@ -435,7 +435,7 @@ export function ProfileView({
             <span className="font-mono text-xs font-bold text-blue-600 tabular-nums">
               {levelInfo.nextThreshold
                 ? `${student.points} / ${levelInfo.nextThreshold} pts (encore ${levelInfo.pointsToNext} pts !)`
-                : 'Niveau Maître Roboticien atteint ! 👑'}
+                : 'Niveau Maître Informaticien atteint ! 👑'}
             </span>
           </div>
           <div
@@ -573,7 +573,7 @@ export function ProfileView({
                   const foundLesson = lessons.find((l) => l.id === res.lessonId);
                   const lessonTitle = foundLesson
                     ? getTranslatedLessonTitle(foundLesson, lang)
-                    : 'ROBOTIX';
+                    : 'Leçon';
                   return (
                     <tr key={res.id}>
                       <td className="py-3 pr-4 font-semibold text-slate-900">{lessonTitle}</td>

@@ -420,7 +420,7 @@ export function IdentificationView({
                       >
                         {t.modeProf}
                       </button>{' '}
-                      pour te connecter avec Google, créer ton École et choisir ton Code École secret (ex : ROBOTIX-FEZ-2026).
+                      pour te connecter avec Google, créer ton École et choisir ton Code École secret (ex : INFO-FEZ-2026).
                     </p>
                   </div>
                 )}
@@ -462,7 +462,7 @@ export function IdentificationView({
                         setCodeEcole(e.target.value);
                         if (errorMsg) setErrorMsg(null);
                       }}
-                      placeholder="ROBOTIX-FEZ-2026"
+                      placeholder="INFO-FEZ-2026"
                       className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none font-mono uppercase tracking-wider text-slate-900"
                     />
                   </div>

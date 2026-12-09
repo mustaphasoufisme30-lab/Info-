@@ -53,7 +53,7 @@ test('school PDF header constants and proportional 120px logo sizing', () => {
   assert.equal(SCHOOL_LOGO_PATH, '/logo-ecole.png');
   assert.equal(SCHOOL_LOGO_TARGET_WIDTH_PX, 120);
   assert.equal(SCHOOL_HEADER_TITLE, 'Groupe Scolaire Jail Al Amal - Fès');
-  assert.equal(SCHOOL_HEADER_SUBTITLE, 'ROBOTIX - Suivi Scolaire');
+  assert.equal(SCHOOL_HEADER_SUBTITLE, 'Informatique collège - Suivi Scolaire');
 
   const dims = computePdfLogoDimensionsMm(496, 111, 120);
   assert.equal(dims.widthMm, 31.75);
@@ -120,8 +120,8 @@ test('all 3 PDF builders embed the real /public/logo-ecole.png and exact school 
       `${name} PDF should contain school header title`
     );
     assert.ok(
-      pdf.includes('ROBOTIX - Suivi Scolaire'),
-      `${name} PDF should contain ROBOTIX subtitle`
+      pdf.includes('Informatique collège - Suivi Scolaire'),
+      `${name} PDF should contain school platform subtitle`
     );
   }
 });
@@ -145,7 +145,7 @@ test('all 3 PDF builders still generate cleanly without crashing when logo is mi
       logo
     ).output();
     assert.ok(resumePdf.startsWith('%PDF-'));
-    assert.ok(resumePdf.includes('ROBOTIX - Suivi Scolaire'));
+    assert.ok(resumePdf.includes('Informatique collège - Suivi Scolaire'));
 
     const exercisePdf = buildExercisePdfDoc(
       {
@@ -157,7 +157,7 @@ test('all 3 PDF builders still generate cleanly without crashing when logo is mi
       logo
     ).output();
     assert.ok(exercisePdf.startsWith('%PDF-'));
-    assert.ok(exercisePdf.includes('ROBOTIX - Suivi Scolaire'));
+    assert.ok(exercisePdf.includes('Informatique collège - Suivi Scolaire'));
 
     const evalPdf = buildEvaluationPdfDoc(
       {
@@ -173,7 +173,7 @@ test('all 3 PDF builders still generate cleanly without crashing when logo is mi
       logo
     ).output();
     assert.ok(evalPdf.startsWith('%PDF-'));
-    assert.ok(evalPdf.includes('ROBOTIX - Suivi Scolaire'));
+    assert.ok(evalPdf.includes('Informatique collège - Suivi Scolaire'));
   }
 });
 

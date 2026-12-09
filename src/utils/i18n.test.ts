@@ -200,6 +200,19 @@ test('level, target group, and ROBOTIX badge names localize cleanly across AR, F
 
   assert.equal(translateRobotixLevelName('Apprenti', 'ar'), 'مبتدئ');
   assert.equal(translateRobotixLevelName('Apprenti', 'en'), 'Apprentice');
-  assert.equal(translateRobotixLevelName('Maître Roboticien', 'ar'), 'أستاذ الروبوتيك');
-  assert.equal(translateRobotixLevelName('Maître Roboticien', 'en'), 'Master Roboticist');
+  assert.equal(translateRobotixLevelName('Explorateur', 'ar'), 'مستكشف');
+  assert.equal(translateRobotixLevelName('Super Explorateur', 'en'), 'Super Explorer');
+  assert.equal(translateRobotixLevelName('Maître Informaticien', 'ar'), 'أستاذ المعلوميات');
+  assert.equal(translateRobotixLevelName('Maître Informaticien', 'en'), 'Master Informatician');
+});
+
+test('all UI translations omit robotique, robotix, robotics, and روبوتيك', () => {
+  const forbidden = /robotique|robotix|robotics|روبوتيك/i;
+  for (const lang of ['ar', 'fr', 'en'] as const) {
+    for (const [key, val] of Object.entries(TRANSLATIONS[lang])) {
+      if (typeof val === 'string') {
+        assert.doesNotMatch(val, forbidden, `TRANSLATIONS.${lang}.${key} should not contain forbidden terms`);
+      }
+    }
+  }
 });

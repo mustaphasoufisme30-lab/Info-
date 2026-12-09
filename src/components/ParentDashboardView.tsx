@@ -90,7 +90,7 @@ export function ParentDashboardView({
                 🤖
               </span>
               <span className="robotix-logo-brand text-lg sm:text-xl font-extrabold tracking-tight text-blue-600">
-                ROBOTIX
+                Informatique collège
               </span>
             </span>
             <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-700 whitespace-nowrap">
@@ -150,7 +150,7 @@ export function ParentDashboardView({
           {/* 3 Indicateurs clés de l'enfant */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="rounded-2xl bg-blue-50 border border-blue-100 p-4">
-              <p className="text-xs font-semibold text-blue-700">Points Robotix</p>
+              <p className="text-xs font-semibold text-blue-700">Mes Points</p>
               <p className="font-display text-3xl font-extrabold text-blue-600 tabular-nums mt-1">
                 {child.points} <span className="text-sm font-bold">pts</span>
               </p>
@@ -176,7 +176,7 @@ export function ParentDashboardView({
               <span className="font-mono text-indigo-600">
                 {levelInfo.nextThreshold
                   ? `${child.points} / ${levelInfo.nextThreshold} pts`
-                  : 'Niveau Maître Roboticien atteint ! 👑'}
+                  : 'Niveau Maître Informaticien atteint ! 👑'}
               </span>
             </div>
             <div className="h-3.5 w-full bg-slate-100 rounded-full overflow-hidden border border-slate-200">
@@ -223,7 +223,7 @@ export function ParentDashboardView({
                 <tbody className="divide-y divide-slate-100">
                   {scoped.results.map((res) => {
                     const lessonTitle =
-                      lessons.find((l) => l.id === res.lessonId)?.titre ?? 'Leçon ROBOTIX';
+                      lessons.find((l) => l.id === res.lessonId)?.titre ?? 'Leçon';
                     return (
                       <tr key={res.id}>
                         <td className="py-3 pr-4 font-semibold text-slate-900">{lessonTitle}</td>
@@ -303,7 +303,7 @@ export function ParentDashboardView({
       <footer className="border-t border-slate-200 bg-white mt-12">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
-            🤖 <span className="robotix-logo-brand font-extrabold text-blue-600">ROBOTIX</span> ·{' '}
+            🤖 <span className="robotix-logo-brand font-extrabold text-blue-600">Informatique collège</span> ·{' '}
             {school?.nomEcole || t.footerSchoolFallback}
           </span>
           <span>{t.footerCopyright}</span>
