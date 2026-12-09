@@ -477,7 +477,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     logout: 'Déconnexion',
     modeProf: 'Mode Prof',
     espaceProf: 'Espace Prof',
-    espaceParent: 'Espace Parent',
+    espaceParent: 'espace parent',
     loadingSchool: 'Connexion en temps réel à ton école…',
     footerSchoolFallback: 'Collège au Maroc',
     footerCopyright: 'Informatique & Robotique · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',

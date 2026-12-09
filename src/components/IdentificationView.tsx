@@ -220,9 +220,9 @@ export function IdentificationView({
     <div className="min-h-screen bg-[#F7F9FC] flex flex-col">
       {/* Top Bar minimaliste pour Identification + sélecteur de langue + accès Espace Parent & Mode Prof */}
       <header className="bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-2.5 sm:px-6 h-16 flex items-center justify-between gap-1.5 sm:gap-4">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 min-h-16 py-2 sm:py-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
           <div
-            className="text-sm sm:text-xl font-extrabold tracking-tight text-blue-600 flex items-center gap-1 sm:gap-2 whitespace-nowrap shrink-0"
+            className="text-sm sm:text-xl font-extrabold tracking-tight text-blue-600 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
             dir="ltr"
           >
             <span aria-hidden="true">🤖</span>
@@ -231,16 +231,16 @@ export function IdentificationView({
           <div className="hidden lg:block text-sm text-slate-500 truncate">
             {primarySchool ? `🏫 ${primarySchool.nomEcole}` : t.idTopSubtitle}
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 flex-wrap">
             <LanguageSwitcher compact />
             <button
               type="button"
               onClick={onOpenParentModal}
               aria-label={t.espaceParent}
-              className="px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
             >
               <span aria-hidden="true">👨‍👩‍👧</span>
-              <span className="hidden sm:inline">{t.espaceParent}</span>
+              <span>{t.espaceParent}</span>
             </button>
             <button
               type="button"
