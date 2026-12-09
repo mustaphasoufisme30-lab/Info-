@@ -8,7 +8,6 @@ import {
   ArrowRight,
   RotateCcw,
   LogIn,
-  Camera,
   ImagePlus,
 } from 'lucide-react';
 import { db } from '../firebase';
@@ -614,7 +613,7 @@ export function IdentificationView({
                             : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300'
                         }`}
                       >
-                        Option 2 : Photo (Caméra ou Galerie)
+                        Option 2 : Photo (Galerie)
                       </button>
                     </div>
 
@@ -652,18 +651,6 @@ export function IdentificationView({
                     ) : (
                       <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
                         <div className="flex flex-wrap items-center gap-3">
-                          <label className="px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors">
-                            <Camera className="w-4 h-4" aria-hidden="true" />
-                            <span>Prendre une photo (Caméra)</span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              capture="user"
-                              disabled={compressingPhoto || submitting}
-                              onChange={handlePhotoFileSelected}
-                              className="sr-only"
-                            />
-                          </label>
                           <label className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors">
                             <ImagePlus className="w-4 h-4 text-blue-600" aria-hidden="true" />
                             <span>Choisir dans la galerie</span>
@@ -701,7 +688,7 @@ export function IdentificationView({
                           </div>
                         ) : (
                           <p className="text-xs text-slate-500">
-                            Prends une photo avec ton téléphone ou choisis une image dans ta galerie.
+                            Choisis une image dans ta galerie.
                           </p>
                         )}
                       </div>
