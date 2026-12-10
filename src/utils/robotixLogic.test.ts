@@ -45,6 +45,7 @@ import {
   canStudentDeleteRechercheWork,
   filterExerciseSubmissionsForProf,
   filterExerciseSubmissionsForStudent,
+  splitExerciseSubmissionsByValidation,
   filterRecherchesForProf,
   filterRecherchesForStudentAndLesson,
   findUnvalidatedExerciseResultsForSubmission,
@@ -1191,6 +1192,40 @@ test('canStudentDeleteExerciseSubmission enforces student ownership and blocks v
     ['r-ex']
   );
   assert.deepEqual(findUnvalidatedExerciseResultsForSubmission(sampleResults, validatedByProf), []);
+});
+
+test('splitExerciseSubmissionsByValidation separates pending from validated and non_valide submissions', () => {
+  const base: Omit<StudentExerciseSubmission, 'id' | 'statutValidation'> = {
+    lessonId: 'l-1',
+    lessonTitre: 'Word',
+    studentId: 'st-1',
+    eleveNom: 'BENALI',
+    elevePrenom: 'AYA',
+    classe: '1APIC',
+    groupe: 'Groupe A',
+    codeEcole: 'INFO-2026',
+    natureFichier: 'word',
+    fichier_nom: 'exo.docx',
+    fichier_taille_ko: 15,
+    fichier_data: 'data:application/octet-stream;base64,AA==',
+    commentaireEleve: '',
+    dateEnvoi: '2026-12-09T10:00:00.000Z',
+  };
+  const items: StudentExerciseSubmission[] = [
+    { ...base, id: 's-pending-empty', statutValidation: '' },
+    { ...base, id: 's-pending-undef' },
+    { ...base, id: 's-valide', statutValidation: 'valide' },
+    { ...base, id: 's-non-valide', statutValidation: 'non_valide' },
+  ];
+  const { pending, reviewed } = splitExerciseSubmissionsByValidation(items);
+  assert.deepEqual(
+    pending.map((s) => s.id),
+    ['s-pending-empty', 's-pending-undef']
+  );
+  assert.deepEqual(
+    reviewed.map((s) => s.id),
+    ['s-valide', 's-non-valide']
+  );
 });
 
 test('validateAvatarOrPhotoSelection enforces choosing either an avatar or a valid photo', () => {

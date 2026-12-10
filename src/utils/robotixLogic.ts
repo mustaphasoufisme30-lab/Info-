@@ -1344,6 +1344,24 @@ export function filterExerciseSubmissionsForProf(
     .sort((a, b) => (b.dateEnvoi ?? '').localeCompare(a.dateEnvoi ?? ''));
 }
 
+export function splitExerciseSubmissionsByValidation(
+  submissions: StudentExerciseSubmission[]
+): {
+  pending: StudentExerciseSubmission[];
+  reviewed: StudentExerciseSubmission[];
+} {
+  const pending: StudentExerciseSubmission[] = [];
+  const reviewed: StudentExerciseSubmission[] = [];
+  for (const sub of submissions) {
+    if (sub.statutValidation === 'valide' || sub.statutValidation === 'non_valide') {
+      reviewed.push(sub);
+    } else {
+      pending.push(sub);
+    }
+  }
+  return { pending, reviewed };
+}
+
 export function canStudentDeleteExerciseSubmission(
   submission: Pick<StudentExerciseSubmission, 'studentId' | 'statutValidation'>,
   currentStudentId: string | null | undefined

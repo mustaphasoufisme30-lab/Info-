@@ -12,6 +12,7 @@ import {
   LogOut,
   Save,
   ClipboardList,
+  ClipboardCheck,
   Download,
   FileText,
   Copy,
@@ -47,6 +48,7 @@ import {
   formatProfStudentNames,
   formatShortDate,
   getRobotixLevel,
+  splitExerciseSubmissionsByValidation,
 } from '../utils/robotixLogic';
 import {
   downloadStudentRecherchePdf,
@@ -118,6 +120,7 @@ type ProfSection =
   | 'recherches'
   | 'requests'
   | 'ateliers'
+  | 'exercices'
   | 'settings';
 
 export function ProfDashboardView({
@@ -275,6 +278,12 @@ export function ProfDashboardView({
     filterClasse,
     filterGroupe
   );
+  const { pending: pendingExerciseSubmissions } =
+    splitExerciseSubmissionsByValidation(exerciseSubmissions);
+  const {
+    pending: pendingFilteredExerciseSubmissions,
+    reviewed: reviewedFilteredExerciseSubmissions,
+  } = splitExerciseSubmissionsByValidation(filteredExerciseSubmissions);
 
   const filteredRecherches = filterRecherchesForProf(
     recherches,
@@ -282,6 +291,133 @@ export function ProfDashboardView({
     filterClasse,
     filterGroupe
   );
+
+  const renderExerciseSubmissionCard = (sub: StudentExerciseSubmission) => {
+    const matchedStudent = students.find((s) => s.id === sub.studentId);
+    const isBusy = validatingSubId === sub.id;
+    return (
+      <div
+        key={sub.id}
+        data-testid={`prof-exercise-submission-${sub.id}`}
+        className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex flex-wrap items-center justify-between gap-3"
+      >
+        <div className="min-w-0 flex items-start gap-3">
+          <StudentAvatar
+            avatar={matchedStudent?.avatar ?? 'garcon'}
+            photoUrl={matchedStudent?.photo_URL}
+            alt={`${sub.elevePrenom} ${sub.eleveNom}`}
+            sizeClass="w-9 h-9"
+            textClass="text-lg"
+            roundedClass="rounded-xl"
+          />
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase border ${
+                  sub.natureFichier === 'word'
+                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                    : sub.natureFichier === 'image'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-rose-50 text-rose-700 border-rose-200'
+                }`}
+              >
+                {sub.natureFichier}
+              </span>
+              <span className="font-bold text-slate-900 text-sm">
+                {sub.elevePrenom} {sub.eleveNom}
+              </span>
+              <span className="text-xs text-slate-600">
+                ({formatLevelForLang(sub.classe, lang)} · {sub.groupe})
+              </span>
+              <span className="text-xs font-semibold text-indigo-700">
+                · {sub.lessonTitre}
+              </span>
+              {sub.statutValidation === 'valide' ? (
+                <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-extrabold">
+                  ✅ Validé
+                </span>
+              ) : sub.statutValidation === 'non_valide' ? (
+                <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-extrabold">
+                  ❌ Pas validé
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                  ⏳ En attente
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-mono text-slate-600 break-all">
+              {sub.fichier_nom} · {sub.fichier_taille_ko} Ko · {formatShortDate(sub.dateEnvoi)}
+            </p>
+            {sub.commentaireEleve && (
+              <p className="text-xs text-slate-700">💬 {sub.commentaireEleve}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={async () => {
+              setValidatingSubId(sub.id);
+              try {
+                await runProfAction(() => onValidateExerciseSubmission(sub.id, 'valide'));
+              } finally {
+                setValidatingSubId(null);
+              }
+            }}
+            aria-pressed={sub.statutValidation === 'valide'}
+            className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
+              sub.statutValidation === 'valide'
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+            } disabled:opacity-60`}
+          >
+            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Valider</span>
+          </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={async () => {
+              setValidatingSubId(sub.id);
+              try {
+                await runProfAction(() => onValidateExerciseSubmission(sub.id, 'non_valide'));
+              } finally {
+                setValidatingSubId(null);
+              }
+            }}
+            aria-pressed={sub.statutValidation === 'non_valide'}
+            className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
+              sub.statutValidation === 'non_valide'
+                ? 'bg-rose-600 text-white border-rose-600'
+                : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+            } disabled:opacity-60`}
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Pas validé</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => triggerExerciseSubmissionDownload(sub.fichier_data, sub.fichier_nom)}
+            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t.exDownloadFileBtn}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => runProfAction(() => onDeleteExerciseSubmission(sub.id))}
+            className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t.lessonsDeleteBtn}</span>
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   const handleSaveSchool = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -381,7 +517,7 @@ export function ProfDashboardView({
         <div className="bg-white rounded-2xl border border-slate-200 p-5">
           <p className="text-xs font-semibold text-slate-500">Validations en attente</p>
           <p className="font-display text-3xl font-extrabold text-amber-600 tabular-nums mt-1">
-            {requests.length + pendingAteliers.length}
+            {requests.length + pendingAteliers.length + pendingExerciseSubmissions.length}
           </p>
         </div>
       </div>
@@ -462,6 +598,21 @@ export function ProfDashboardView({
         >
           <Wrench className="w-4 h-4" aria-hidden="true" />
           <span>Ateliers à valider ({pendingAteliers.length})</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-testid="prof-tab-exercices"
+          aria-selected={section === 'exercices'}
+          onClick={() => setSection('exercices')}
+          className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-colors ${
+            section === 'exercices'
+              ? 'bg-blue-600 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
+          <span>Exercices à valider ({pendingExerciseSubmissions.length})</span>
         </button>
         <button
           type="button"
@@ -956,140 +1107,7 @@ export function ProfDashboardView({
               </div>
             ) : (
               <div className="space-y-3">
-                {filteredExerciseSubmissions.map((sub) => {
-                  const matchedStudent = students.find((s) => s.id === sub.studentId);
-                  const isBusy = validatingSubId === sub.id;
-                  return (
-                    <div
-                      key={sub.id}
-                      className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0 flex items-start gap-3">
-                        <StudentAvatar
-                          avatar={matchedStudent?.avatar ?? 'garcon'}
-                          photoUrl={matchedStudent?.photo_URL}
-                          alt={`${sub.elevePrenom} ${sub.eleveNom}`}
-                          sizeClass="w-9 h-9"
-                          textClass="text-lg"
-                          roundedClass="rounded-xl"
-                        />
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase border ${
-                                sub.natureFichier === 'word'
-                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                  : sub.natureFichier === 'image'
-                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                    : 'bg-rose-50 text-rose-700 border-rose-200'
-                              }`}
-                            >
-                              {sub.natureFichier}
-                            </span>
-                            <span className="font-bold text-slate-900 text-sm">
-                              {sub.elevePrenom} {sub.eleveNom}
-                            </span>
-                            <span className="text-xs text-slate-600">
-                              ({formatLevelForLang(sub.classe, lang)} · {sub.groupe})
-                            </span>
-                            <span className="text-xs font-semibold text-indigo-700">
-                              · {sub.lessonTitre}
-                            </span>
-                            {sub.statutValidation === 'valide' ? (
-                              <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-extrabold">
-                                ✅ Validé
-                              </span>
-                            ) : sub.statutValidation === 'non_valide' ? (
-                              <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-extrabold">
-                                ❌ Pas validé
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
-                                ⏳ En attente
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs font-mono text-slate-600 break-all">
-                            {sub.fichier_nom} · {sub.fichier_taille_ko} Ko ·{' '}
-                            {formatShortDate(sub.dateEnvoi)}
-                          </p>
-                          {sub.commentaireEleve && (
-                            <p className="text-xs text-slate-700">💬 {sub.commentaireEleve}</p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={async () => {
-                            setValidatingSubId(sub.id);
-                            try {
-                              await runProfAction(() =>
-                                onValidateExerciseSubmission(sub.id, 'valide')
-                              );
-                            } finally {
-                              setValidatingSubId(null);
-                            }
-                          }}
-                          aria-pressed={sub.statutValidation === 'valide'}
-                          className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
-                            sub.statutValidation === 'valide'
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
-                          } disabled:opacity-60`}
-                        >
-                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Valider</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={async () => {
-                            setValidatingSubId(sub.id);
-                            try {
-                              await runProfAction(() =>
-                                onValidateExerciseSubmission(sub.id, 'non_valide')
-                              );
-                            } finally {
-                              setValidatingSubId(null);
-                            }
-                          }}
-                          aria-pressed={sub.statutValidation === 'non_valide'}
-                          className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
-                            sub.statutValidation === 'non_valide'
-                              ? 'bg-rose-600 text-white border-rose-600'
-                              : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
-                          } disabled:opacity-60`}
-                        >
-                          <X className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Pas validé</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            triggerExerciseSubmissionDownload(sub.fichier_data, sub.fichier_nom)
-                          }
-                          className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                        >
-                          <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{t.exDownloadFileBtn}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            runProfAction(() => onDeleteExerciseSubmission(sub.id))
-                          }
-                          className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{t.lessonsDeleteBtn}</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                {filteredExerciseSubmissions.map(renderExerciseSubmissionCard)}
               </div>
             )}
           </div>
@@ -1596,6 +1614,99 @@ export function ProfDashboardView({
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* SECTION 3B : EXERCICES À VALIDER */}
+      {section === 'exercices' && (
+        <div data-testid="prof-exercices-section" className="space-y-6">
+          <section className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-xl font-extrabold text-slate-900">
+                  🕒 Exercices à valider ({pendingFilteredExerciseSubmissions.length})
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Fichiers Word, Image ou PDF déposés par les élèves dans l&apos;onglet Exercices.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div
+                  role="group"
+                  aria-label="Filtrer les exercices à valider par classe"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={filterClasse === 'Toutes'}
+                    onClick={() => setFilterClasse('Toutes')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap ${
+                      filterClasse === 'Toutes'
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-300'
+                    }`}
+                  >
+                    {t.profAllClasses}
+                  </button>
+                  {CLASSES.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-pressed={filterClasse === c}
+                      onClick={() => setFilterClasse(c)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap ${
+                        filterClasse === c
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
+                      }`}
+                    >
+                      {formatLevelForLang(c, lang)}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  aria-label="Filtrer les exercices à valider par groupe"
+                  value={filterGroupe}
+                  onChange={(e) => setFilterGroupe(e.target.value as 'Tous' | GroupeClasse)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800"
+                >
+                  <option value="Tous">Tous les groupes</option>
+                  {GROUPES.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {pendingFilteredExerciseSubmissions.length === 0 ? (
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center text-sm text-slate-500">
+                Aucun exercice en attente de validation.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {pendingFilteredExerciseSubmissions.map(renderExerciseSubmissionCard)}
+              </div>
+            )}
+          </section>
+
+          <section className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              ✅ Exercices déjà traités ({reviewedFilteredExerciseSubmissions.length})
+            </h2>
+
+            {reviewedFilteredExerciseSubmissions.length === 0 ? (
+              <p className="text-sm text-slate-500 py-2">
+                Aucun exercice validé ou refusé pour l&apos;instant.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {reviewedFilteredExerciseSubmissions.map(renderExerciseSubmissionCard)}
               </div>
             )}
           </section>
