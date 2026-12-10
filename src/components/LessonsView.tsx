@@ -1,13 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Plus,
-  Trash2,
+  BarChart3,
   BookOpen,
-  Puzzle,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardCheck,
-  Search,
+  Filter,
   GraduationCap,
+  Hourglass,
+  Pencil,
+  Play,
+  Plus,
+  Puzzle,
+  Search,
+  Trash2,
+  TrendingUp,
+  Users,
 } from 'lucide-react';
 import type {
   Exercise,
@@ -25,9 +36,16 @@ import type {
 import {
   CLASSES,
   TARGET_GROUPES,
+  computeLessonProgress,
+  computeLessonsSummaryStats,
+  extractAvailableSchoolYears,
+  filterLessonsAdvanced,
   filterVisibleLessonsForStudent,
+  getLessonIllustrationTopic,
+  getLessonSchoolYear,
+  getLessonShortDescription,
   isValidNiveauClasse,
-  normalizeAnswerText,
+  type LessonStatusFilter,
 } from '../utils/robotixLogic';
 import { getContenuPourEleve } from '../utils/studentFilter';
 import { LessonResumeTab } from './LessonResumeTab';
@@ -36,10 +54,12 @@ import { ProfRechercheForm } from './ProfRechercheForm';
 import { ExerciseProfBuilder } from './ExerciseProfBuilder';
 import { QuizPlayer } from './QuizPlayer';
 import { StudentExerciseUploadCard } from './StudentExerciseUploadCard';
+import { LessonIllustration } from './LessonIllustration';
 import { useLanguage } from '../context/LanguageContext';
 import {
   formatLevelForLang,
   formatTargetGroupForLang,
+  getTranslatedLessonResume,
   getTranslatedLessonTitle,
 } from '../utils/i18n';
 
@@ -129,6 +149,60 @@ const LEVEL_EMOJIS: Record<NiveauClasse, string> = {
   '3APIC': '🚀',
 };
 
+function getOpenedResumesKey(studentId: string): string {
+  return `info_college_opened_resumes_${studentId}`;
+}
+
+function readOpenedResumes(studentId?: string | null): string[] {
+  if (!studentId || typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(getOpenedResumesKey(studentId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function BannerGraduationCap() {
+  return (
+    <svg viewBox="0 0 96 76" className="w-16 h-14 sm:w-24 sm:h-20 shrink-0 drop-shadow-md" aria-hidden="true">
+      <polygon points="48,10 88,26 48,42 8,26" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.5" />
+      <polygon points="48,14 80,26 48,38 16,26" fill="#1E293B" />
+      <path d="M24 33 V49 C24 55 35 60 48 60 C61 60 72 55 72 49 V33 L48 42 Z" fill="#1E3A8A" />
+      <line x1="78" y1="30" x2="78" y2="54" stroke="#FBBF24" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="78" cy="56" r="4" fill="#F59E0B" />
+      <path d="M74 60 L82 60 L80 68 L76 68 Z" fill="#FBBF24" />
+    </svg>
+  );
+}
+
+function BannerOpenBook() {
+  return (
+    <svg viewBox="0 0 112 88" className="w-20 h-16 sm:w-28 sm:h-22 shrink-0 drop-shadow-md" aria-hidden="true">
+      {/* Glow & stars */}
+      <circle cx="88" cy="18" r="3" fill="#FDE047" />
+      <path d="M28 16 L30 22 L36 24 L30 26 L28 32 L26 26 L20 24 L26 22 Z" fill="#FDE047" />
+      <path d="M92 28 L94 34 L100 36 L94 38 L92 44 L90 38 L84 36 L90 34 Z" fill="#FBBF24" />
+      {/* Book cover shadow */}
+      <path d="M12 34 L56 44 L100 34 L94 74 L56 80 L18 74 Z" fill="#1D4ED8" opacity="0.55" />
+      {/* Left page */}
+      <path d="M16 28 Q36 22 56 34 L56 72 Q36 62 14 68 Z" fill="#FFFFFF" stroke="#BFDBFE" strokeWidth="2" />
+      {/* Right page */}
+      <path d="M96 28 Q76 22 56 34 L56 72 Q76 62 98 68 Z" fill="#F0F7FF" stroke="#BFDBFE" strokeWidth="2" />
+      {/* Lines on left */}
+      <line x1="24" y1="40" x2="46" y2="43" stroke="#60A5FA" strokeWidth="3" strokeLinecap="round" />
+      <line x1="24" y1="49" x2="46" y2="52" stroke="#93C5FD" strokeWidth="3" strokeLinecap="round" />
+      <line x1="24" y1="58" x2="42" y2="61" stroke="#BFDBFE" strokeWidth="3" strokeLinecap="round" />
+      {/* Lines on right */}
+      <line x1="66" y1="43" x2="88" y2="40" stroke="#60A5FA" strokeWidth="3" strokeLinecap="round" />
+      <line x1="66" y1="52" x2="88" y2="49" stroke="#93C5FD" strokeWidth="3" strokeLinecap="round" />
+      <line x1="69" y1="61" x2="88" y2="58" stroke="#BFDBFE" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function LessonsView({
   lessons,
   exercises,
@@ -155,24 +229,50 @@ export function LessonsView({
   onDeleteRechercheWork,
 }: LessonsViewProps) {
   const { lang, t } = useLanguage();
-  // Filtres Mode Prof uniquement ("Voir par Classe : Tous / 1APIC / 2APIC / 3APIC")
-  const [profClassFilter, setProfClassFilter] = useState<'Toutes' | NiveauClasse>('Toutes');
-  const [profGroupFilter, setProfGroupFilter] = useState<'Tous' | TargetGroupe>('Tous');
+
+  // Search & 4 professional filters
   const [searchQuery, setSearchQuery] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [classFilter, setClassFilter] = useState<'Toutes' | NiveauClasse>('Toutes');
+  const [yearFilter, setYearFilter] = useState<'Toutes' | string>('Toutes');
+  const [groupFilter, setGroupFilter] = useState<'Tous' | TargetGroupe>('Tous');
+  const [statusFilter, setStatusFilter] = useState<LessonStatusFilter>('all');
 
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(
     initialLessonId ?? null
   );
   const [subTab, setSubTab] = useState<'resume' | 'exercice' | 'evaluation' | 'recherche'>('resume');
 
-  // Formulaire Prof : Ajouter / Modifier une Recherche (tous liens https://)
+  // Local student resume-opened tracking to reflect real interaction progress immediately
+  const [openedResumes, setOpenedResumes] = useState<string[]>(() =>
+    readOpenedResumes(student?.id)
+  );
+
+  useEffect(() => {
+    setOpenedResumes(readOpenedResumes(student?.id));
+  }, [student?.id]);
+
+  const markResumeOpened = (lessonId: string) => {
+    if (!student?.id || isProfMode) return;
+    setOpenedResumes((prev) => {
+      if (prev.includes(lessonId)) return prev;
+      const next = [...prev, lessonId];
+      try {
+        window.localStorage.setItem(getOpenedResumesKey(student.id), JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  // Prof modals & form states
   const [rechercheModalTarget, setRechercheModalTarget] = useState<{
     lesson?: Lesson | null;
     classe?: NiveauClasse | null;
   } | null>(null);
   const [rechercheNotice, setRechercheNotice] = useState<string | null>(null);
 
-  // Création d'une leçon (Mode Prof — Classe et Groupe obligatoires)
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newLessonTitle, setNewLessonTitle] = useState('');
   const [newLessonClasse, setNewLessonClasse] = useState<'' | NiveauClasse>('');
@@ -180,7 +280,6 @@ export function LessonsView({
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
-  // Édition rapide & suppression confirmée d'une leçon + bascule Masquer/Afficher (Mode Prof)
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editClasse, setEditClasse] = useState<NiveauClasse>('1APIC');
@@ -192,45 +291,83 @@ export function LessonsView({
 
   const isStudentOnly = !isProfMode && Boolean(student);
 
-  // CÔTÉ ÉLÈVE : filtrage obligatoire via la fonction unique verrouillée getContenuPourEleve
-  // + masquage des leçons mises sur "Masquer" par le Prof
-  const authorizedLessons: Lesson[] =
-    isStudentOnly && student
-      ? filterVisibleLessonsForStudent(
-          getContenuPourEleve(student, lessons, school?.codeEcole)
-        )
-      : lessons;
+  // Strict student isolation: ALWAYS bounded via locked getContenuPourEleve + filterVisibleLessonsForStudent
+  const authorizedLessons: Lesson[] = useMemo(
+    () =>
+      isStudentOnly && student
+        ? filterVisibleLessonsForStudent(
+            getContenuPourEleve(student, lessons, school?.codeEcole)
+          )
+        : lessons,
+    [isStudentOnly, student, lessons, school?.codeEcole]
+  );
 
   const hiddenOtherClassesCount =
     isStudentOnly && student ? Math.max(0, lessons.length - authorizedLessons.length) : 0;
 
-  const displayedLessons: Lesson[] =
-    isStudentOnly && student
-      ? (() => {
-          const q = normalizeAnswerText(searchQuery);
-          if (!q) return authorizedLessons;
-          return authorizedLessons.filter((l) =>
-            normalizeAnswerText(`${l.titre} ${l.resume} ${l.contenu}`).includes(q)
-          );
-        })()
-      : lessons.filter((l) => {
-          if (profClassFilter !== 'Toutes' && (l.classe || l.niveau) !== profClassFilter) {
-            return false;
-          }
-          if (profGroupFilter !== 'Tous' && l.groupe !== profGroupFilter) {
-            return false;
-          }
-          const q = normalizeAnswerText(searchQuery);
-          if (q) {
-            const hay = normalizeAnswerText(`${l.titre} ${l.resume} ${l.contenu} ${l.classe}`);
-            if (!hay.includes(q)) return false;
-          }
-          return true;
-        });
+  const availableYears = useMemo(
+    () => extractAvailableSchoolYears(authorizedLessons),
+    [authorizedLessons]
+  );
 
-  // L'élève ne peut JAMAIS ouvrir une leçon qui n'est pas dans ses leçons autorisées
+  const displayedLessons: Lesson[] = useMemo(
+    () =>
+      filterLessonsAdvanced(authorizedLessons, {
+        searchQuery,
+        classeFilter: isStudentOnly ? 'Toutes' : classFilter,
+        yearFilter,
+        groupFilter,
+        statusFilter,
+        isStudentOnly,
+      }),
+    [
+      authorizedLessons,
+      searchQuery,
+      isStudentOnly,
+      classFilter,
+      yearFilter,
+      groupFilter,
+      statusFilter,
+    ]
+  );
+
+  const openedLessonSet = useMemo(() => new Set(openedResumes), [openedResumes]);
+
+  // Real statistics strictly from Firebase state (+ local opened resume tracking)
+  const summaryStats = useMemo(
+    () =>
+      computeLessonsSummaryStats({
+        lessons: authorizedLessons,
+        exercises,
+        results,
+        exerciseSubmissions,
+        recherches,
+        studentId: isStudentOnly ? student?.id : null,
+        isProfMode,
+        openedLessonIds: openedLessonSet,
+      }),
+    [
+      authorizedLessons,
+      exercises,
+      results,
+      exerciseSubmissions,
+      recherches,
+      isStudentOnly,
+      isProfMode,
+      student?.id,
+      openedLessonSet,
+    ]
+  );
+
   const activeLesson =
     authorizedLessons.find((l) => l.id === (selectedLessonId ?? initialLessonId)) ?? null;
+
+  useEffect(() => {
+    if (activeLesson && subTab === 'resume') {
+      markResumeOpened(activeLesson.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLesson?.id, subTab]);
 
   const filterExerciseForStudent = (
     exercise: Exercise | undefined,
@@ -247,10 +384,21 @@ export function LessonsView({
     return getContenuPourEleve(student, [resolved], school?.codeEcole)[0];
   };
 
+  const openLessonAtSubTab = (
+    lesson: Lesson,
+    targetTab: 'resume' | 'exercice' | 'evaluation' | 'recherche'
+  ) => {
+    setSelectedLessonId(lesson.id);
+    setSubTab(targetTab);
+    if (targetTab === 'resume') {
+      markResumeOpened(lesson.id);
+    }
+  };
+
   const handleOpenCreateForm = () => {
     setCreateError(null);
     if (!showCreateForm) {
-      setNewLessonClasse(profClassFilter !== 'Toutes' ? profClassFilter : '');
+      setNewLessonClasse(classFilter !== 'Toutes' ? classFilter : '');
       setNewLessonGroupe('Tous');
     }
     setShowCreateForm((prev) => !prev);
@@ -375,7 +523,7 @@ export function LessonsView({
     }
   };
 
-  // --- VUE DÉTAIL D'UNE LEÇON (3 SOUS-ONGLETS : RÉSUMÉ / EXERCICE / ÉVALUATION) ---
+  // --- VUE DÉTAIL D'UNE LEÇON (4 SOUS-ONGLETS : RÉSUMÉ / EXERCICE / ÉVALUATION / RECHERCHE) ---
   if (activeLesson) {
     const rawExercice = exercises.find(
       (ex) => ex.lessonId === activeLesson.id && ex.type === 'exercice'
@@ -384,7 +532,6 @@ export function LessonsView({
       (ex) => ex.lessonId === activeLesson.id && ex.type === 'evaluation'
     );
 
-    // Filtrage strict côté élève pour Exercice et Évaluation via getContenuPourEleve
     const lessonExercice = filterExerciseForStudent(rawExercice, activeLesson);
     const lessonEvaluation = filterExerciseForStudent(rawEvaluation, activeLesson);
 
@@ -467,7 +614,7 @@ export function LessonsView({
         </div>
 
         {/* En-tête de la leçon + 4 sous-onglets */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-6">
+        <div className="bg-white rounded-3xl border border-blue-100 shadow-sm p-6">
           <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -482,7 +629,7 @@ export function LessonsView({
                   </span>
                 )}
               </div>
-              <h1 dir="auto" className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
+              <h1 dir="auto" className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F2C67]">
                 {getTranslatedLessonTitle(activeLesson, lang)}
               </h1>
             </div>
@@ -533,7 +680,7 @@ export function LessonsView({
           <div
             role="tablist"
             aria-label="Sections de la leçon"
-            className="inline-flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100 rounded-2xl"
+            className="inline-flex flex-wrap items-center gap-1.5 p-1.5 bg-blue-50/80 border border-blue-100 rounded-2xl"
           >
             <button
               type="button"
@@ -556,7 +703,7 @@ export function LessonsView({
               onClick={() => setSubTab('exercice')}
               className={`px-4 py-2 rounded-xl text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap ${
                 subTab === 'exercice'
-                  ? 'bg-white text-blue-700 shadow-sm'
+                  ? 'bg-white text-amber-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -570,7 +717,7 @@ export function LessonsView({
               onClick={() => setSubTab('evaluation')}
               className={`px-4 py-2 rounded-xl text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap ${
                 subTab === 'evaluation'
-                  ? 'bg-white text-blue-700 shadow-sm'
+                  ? 'bg-white text-emerald-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -584,14 +731,14 @@ export function LessonsView({
               onClick={() => setSubTab('recherche')}
               className={`px-4 py-2 rounded-xl text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap ${
                 subTab === 'recherche'
-                  ? 'bg-white text-indigo-700 shadow-sm'
+                  ? 'bg-white text-violet-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Search className="w-4 h-4" aria-hidden="true" />
               <span>{t.lessonsTabRecherche}</span>
               {Boolean(activeLesson.recherche_URL?.trim()) && (
-                <span className="w-2 h-2 rounded-full bg-indigo-500" aria-hidden="true" />
+                <span className="w-2 h-2 rounded-full bg-violet-500" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -745,48 +892,86 @@ export function LessonsView({
     );
   }
 
-  // --- VUE LISTE DES LEÇONS ---
+  // --- VUE LISTE DES LEÇONS (NOUVEAU DESIGN PREMIUM LMS) ---
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-extrabold text-slate-900">
-            {t.lessonsPageTitle}
-          </h1>
-          <p className="text-slate-600 text-sm mt-1">
-            {isProfMode
-              ? t.lessonsPageSubProf
-              : student
-                ? t.lessonsPageSubStudent(formatLevelForLang(student.classe, lang), student.groupe)
-                : t.lessonsPageSubProf}
-          </p>
+    <div className="space-y-5 sm:space-y-6">
+      {/* 5. BANNIÈRE DE PRÉSENTATION DES LEÇONS */}
+      <section
+        aria-label={t.lessonsBannerTitle}
+        className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#1E40AF] text-white shadow-[0_14px_34px_rgba(30,64,175,0.28)] px-5 py-6 sm:px-8 sm:py-7 animate-card-enter"
+      >
+        {/* Ambient soft sky circles */}
+        <div className="pointer-events-none absolute -top-10 -start-10 w-44 h-44 rounded-full bg-white/10 blur-xl" />
+        <div className="pointer-events-none absolute -bottom-12 end-8 w-52 h-52 rounded-full bg-sky-300/15 blur-xl" />
+
+        <div className="relative z-10 flex items-center justify-between gap-2.5 sm:gap-6">
+          <div className="flex items-center gap-3 sm:gap-5 min-w-0">
+            <BannerGraduationCap />
+            <div className="min-w-0">
+              <h1 className="font-display text-lg sm:text-3xl lg:text-[2rem] font-extrabold tracking-tight text-white drop-shadow-xs leading-tight">
+                {t.lessonsBannerTitle}
+              </h1>
+              <p className="text-blue-100 text-xs sm:text-base font-medium mt-0.5 sm:mt-1 leading-snug">
+                {t.lessonsBannerSubtitle}
+              </p>
+
+              {/* Strict Student Isolation Indicator (compact & transparent) */}
+              {isStudentOnly && student && (
+                <div
+                  data-testid="student-class-badge"
+                  className="mt-2 inline-flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-xl bg-white/15 backdrop-blur-xs border border-white/25 px-2.5 py-0.5 sm:py-1 text-[11px] sm:text-xs font-bold text-white"
+                >
+                  <GraduationCap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {formatLevelForLang(student.classe, lang)} · {student.groupe}
+                  </span>
+                  <span
+                    data-testid="student-lessons-filter-counter"
+                    className="text-blue-100 font-semibold"
+                  >
+                    ({authorizedLessons.length}/{authorizedLessons.length + hiddenOtherClassesCount})
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="hidden sm:flex items-center shrink-0">
+            <BannerOpenBook />
+          </div>
         </div>
 
+        {/* Preserved Teacher Actions inside Banner footer when Prof Mode is active */}
         {isProfMode && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() =>
-                setRechercheModalTarget({
-                  lesson: null,
-                  classe: profClassFilter !== 'Toutes' ? profClassFilter : null,
-                })
-              }
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap shadow-sm"
-            >
-              <span>{t.lessonsAddRecherche}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleOpenCreateForm}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap shadow-sm"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>{t.lessonsCreateLesson}</span>
-            </button>
+          <div className="relative z-10 mt-5 pt-4 border-t border-white/20 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm font-semibold text-blue-100">
+              {t.lessonsPageSubProf}
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setRechercheModalTarget({
+                    lesson: null,
+                    classe: classFilter !== 'Toutes' ? classFilter : null,
+                  })
+                }
+                className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs sm:text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap backdrop-blur-xs"
+              >
+                <span>{t.lessonsAddRecherche}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenCreateForm}
+                className="px-4 py-2 rounded-xl bg-white text-blue-700 hover:bg-blue-50 text-xs sm:text-sm font-extrabold transition-colors flex items-center gap-1.5 whitespace-nowrap shadow-sm"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>{t.lessonsCreateLesson}</span>
+              </button>
+            </div>
           </div>
         )}
-      </div>
+      </section>
 
       {isProfMode && rechercheNotice && (
         <div
@@ -804,117 +989,73 @@ export function LessonsView({
         </div>
       )}
 
-      {/* CÔTÉ ÉLÈVE : Badge obligatoire + compteur prouvant le filtrage strict */}
-      {isStudentOnly && student && (
-        <div
-          data-testid="student-class-badge"
-          className="rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4 sm:p-5 space-y-3 shadow-sm"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-2xl shrink-0">
-                {LEVEL_EMOJIS[student.classe]}
-              </div>
-              <div>
-                <p className="font-display text-lg sm:text-xl font-extrabold flex items-center gap-2">
-                  <GraduationCap className="w-5 h-5" aria-hidden="true" />
-                  <span>
-                    Tu es en {formatLevelForLang(student.classe, lang)} - {student.groupe}
-                  </span>
-                </p>
-                <p className="text-xs text-blue-100 mt-0.5">
-                  Seules les leçons et évaluations de ta classe ({formatLevelForLang(student.classe, lang)}) et de ton groupe s&apos;affichent ici.
-                </p>
-              </div>
-            </div>
+      {/* 6. QUATRE CARTES STATISTIQUES (DONNÉES RÉELLES UNIQUEMENT) */}
+      <section
+        aria-label="Statistiques des leçons"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+      >
+        {/* Bleu : Total leçons */}
+        <div className="relative overflow-hidden rounded-2xl bg-white border border-blue-100 shadow-[0_6px_20px_rgba(37,99,235,0.06)] p-4 text-center flex flex-col items-center justify-center animate-card-enter animate-delay-1">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-blue-50/90 to-transparent" />
+          <div className="relative z-10 w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-2">
+            <BookOpen className="w-5 h-5" aria-hidden="true" />
           </div>
-          <div
-            data-testid="student-lessons-filter-counter"
-            className="rounded-xl bg-white/15 border border-white/25 px-3.5 py-2 text-xs sm:text-sm font-bold text-white"
-          >
-            Leçons trouvées : {authorizedLessons.length} pour ta classe {formatLevelForLang(student.classe, lang)} - Leçons
-            cachées des autres classes : {hiddenOtherClassesCount}
-          </div>
+          <p className="relative z-10 font-display text-2xl sm:text-3xl font-extrabold text-[#0F2C67]">
+            {summaryStats.totalLessons}
+          </p>
+          <p className="relative z-10 text-xs sm:text-sm font-semibold text-slate-600 mt-0.5">
+            {t.lessonsStatTotal}
+          </p>
         </div>
-      )}
 
-      {/* CÔTÉ PROF : Filtre en haut "Voir par Classe : Tous / 1APIC / 2APIC / 3APIC" + Groupe */}
-      {isProfMode && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm font-extrabold text-slate-800">{t.lessonsViewByClass}</span>
-            <div className="flex items-center gap-2">
-              <label htmlFor="prof-lesson-group-filter" className="text-xs font-bold text-slate-600">
-                {t.lessonsGroupFilter}
-              </label>
-              <select
-                id="prof-lesson-group-filter"
-                value={profGroupFilter}
-                onChange={(e) => setProfGroupFilter(e.target.value as 'Tous' | TargetGroupe)}
-                className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800"
-              >
-                <option value="Tous">{t.lessonsAllGroups}</option>
-                <option value="A">{formatTargetGroupForLang('A', lang)}</option>
-                <option value="B">{formatTargetGroupForLang('B', lang)}</option>
-              </select>
-            </div>
+        {/* Vert : Leçons terminées (ou publiées côté Prof) */}
+        <div className="relative overflow-hidden rounded-2xl bg-white border border-emerald-100 shadow-[0_6px_20px_rgba(16,185,129,0.06)] p-4 text-center flex flex-col items-center justify-center animate-card-enter animate-delay-2">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-emerald-50/90 to-transparent" />
+          <div className="relative z-10 w-10 h-10 rounded-xl bg-emerald-100/80 text-emerald-600 flex items-center justify-center mb-2">
+            <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
           </div>
-
-          <div
-            role="tablist"
-            aria-label={t.lessonsViewByClass}
-            className="flex flex-wrap gap-2"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={profClassFilter === 'Toutes'}
-              onClick={() => setProfClassFilter('Toutes')}
-              className={`px-4 py-2 rounded-xl text-sm font-bold border transition-colors whitespace-nowrap ${
-                profClassFilter === 'Toutes'
-                  ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-300'
-              }`}
-            >
-              {t.lessonsAllClasses} ({lessons.length})
-            </button>
-            {CLASSES.map((level) => {
-              const active = profClassFilter === level;
-              const count = lessons.filter((l) => (l.classe || l.niveau) === level).length;
-              return (
-                <button
-                  key={level}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setProfClassFilter(level)}
-                  className={`px-3.5 py-2 rounded-xl text-sm font-bold border transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    active
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
-                  }`}
-                >
-                  <span aria-hidden="true">{LEVEL_EMOJIS[level]}</span>
-                  <span>{formatLevelForLang(level, lang)}</span>
-                  <span
-                    className={`text-xs font-mono ${
-                      active ? 'text-blue-100' : 'text-slate-400'
-                    }`}
-                  >
-                    ({count})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <p className="relative z-10 font-display text-2xl sm:text-3xl font-extrabold text-[#0F2C67]">
+            {summaryStats.completedLessons}
+          </p>
+          <p className="relative z-10 text-xs sm:text-sm font-semibold text-slate-600 mt-0.5">
+            {isProfMode ? t.lessonsStatPublishedProf : t.lessonsStatCompleted}
+          </p>
         </div>
-      )}
 
-      {/* Formulaire Prof : Créer une leçon (Classe et Groupe obligatoires) */}
+        {/* Orange : Progression générale en % */}
+        <div className="relative overflow-hidden rounded-2xl bg-white border border-amber-100 shadow-[0_6px_20px_rgba(245,158,11,0.06)] p-4 text-center flex flex-col items-center justify-center animate-card-enter animate-delay-3">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-amber-50/90 to-transparent" />
+          <div className="relative z-10 w-10 h-10 rounded-xl bg-amber-100/80 text-amber-600 flex items-center justify-center mb-2">
+            <TrendingUp className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <p className="relative z-10 font-display text-2xl sm:text-3xl font-extrabold text-[#0F2C67]">
+            {summaryStats.progressPercent}%
+          </p>
+          <p className="relative z-10 text-xs sm:text-sm font-semibold text-slate-600 mt-0.5">
+            {t.lessonsStatProgress}
+          </p>
+        </div>
+
+        {/* Violet : Leçons restantes */}
+        <div className="relative overflow-hidden rounded-2xl bg-white border border-violet-100 shadow-[0_6px_20px_rgba(139,92,246,0.06)] p-4 text-center flex flex-col items-center justify-center animate-card-enter animate-delay-4">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-violet-50/90 to-transparent" />
+          <div className="relative z-10 w-10 h-10 rounded-xl bg-violet-100/80 text-violet-600 flex items-center justify-center mb-2">
+            <Hourglass className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <p className="relative z-10 font-display text-2xl sm:text-3xl font-extrabold text-[#0F2C67]">
+            {summaryStats.remainingLessons}
+          </p>
+          <p className="relative z-10 text-xs sm:text-sm font-semibold text-slate-600 mt-0.5">
+            {t.lessonsStatRemaining}
+          </p>
+        </div>
+      </section>
+
+      {/* Formulaire Prof : Créer une leçon */}
       {isProfMode && showCreateForm && (
         <form
           onSubmit={handleCreateLesson}
-          className="bg-white rounded-3xl border-2 border-blue-200 p-6 space-y-4"
+          className="bg-white rounded-3xl border-2 border-blue-200 shadow-sm p-6 space-y-4"
         >
           <h2 className="font-display text-lg font-extrabold text-slate-900">
             ➕ Créer une nouvelle leçon
@@ -1007,35 +1148,162 @@ export function LessonsView({
         </form>
       )}
 
-      {/* Barre de recherche (filtre strictement les leçons autorisées côté élève) */}
-      <div className="relative">
-        <Search
-          className="w-4 h-4 text-slate-400 absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none"
-          aria-hidden="true"
-        />
-        <input
-          type="search"
-          aria-label={t.lessonsSearchPlaceholderProf}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={
-            isStudentOnly && student
-              ? t.lessonsSearchPlaceholderStudent(student.classe)
-              : t.lessonsSearchPlaceholderProf
-          }
-          className="w-full ps-11 pe-4 py-3 rounded-2xl border border-slate-200 bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm text-slate-900"
-        />
-      </div>
+      {/* 7. BARRE DE RECHERCHE ET FILTRES PROFESSIONNELS */}
+      <section aria-label={t.lessonsFiltersBtn} className="space-y-3">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="relative flex-1">
+            <Search
+              className="w-5 h-5 text-[#1E3A8A] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label={t.lessonsSearchInputPlaceholder}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t.lessonsSearchInputPlaceholder}
+              className="w-full ps-12 pe-4 py-3 rounded-2xl border border-blue-100 bg-white shadow-[0_4px_16px_rgba(37,99,235,0.05)] focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm sm:text-base text-slate-900 placeholder:text-slate-400"
+            />
+          </div>
 
-      {/* CÔTÉ PROF : Liste dédiée des Recherches ajoutées */}
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((prev) => !prev)}
+            aria-expanded={filtersOpen}
+            className="px-4 py-3 rounded-2xl border border-blue-100 bg-white hover:bg-blue-50/70 shadow-[0_4px_16px_rgba(37,99,235,0.05)] text-sm font-bold text-[#0F2C67] flex items-center gap-2 shrink-0 transition-colors"
+          >
+            <Filter className="w-4 h-4 text-blue-600" aria-hidden="true" />
+            <span>{t.lessonsFiltersBtn}</span>
+            <ChevronDown
+              className={`w-4 h-4 text-slate-500 transition-transform duration-150 ${
+                filtersOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+
+        {filtersOpen && (
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            {/* Filtre 1 : Niveau (Verrouillé sur la classe de l'élève côté élève) */}
+            <div className="relative inline-flex items-center">
+              <GraduationCap
+                className="w-4 h-4 text-blue-700 absolute start-3 pointer-events-none"
+                aria-hidden="true"
+              />
+              {isStudentOnly && student ? (
+                <select
+                  aria-label={t.lessonsFilterAllLevels}
+                  value={student.classe}
+                  disabled
+                  className="ps-9 pe-8 py-2 rounded-2xl border border-blue-100 bg-white text-xs sm:text-sm font-bold text-[#0F2C67] shadow-xs appearance-none cursor-not-allowed opacity-95"
+                >
+                  <option value={student.classe}>
+                    {formatLevelForLang(student.classe, lang)}
+                  </option>
+                </select>
+              ) : (
+                <select
+                  aria-label={t.lessonsFilterAllLevels}
+                  value={classFilter}
+                  onChange={(e) => setClassFilter(e.target.value as 'Toutes' | NiveauClasse)}
+                  className="ps-9 pe-8 py-2 rounded-2xl border border-blue-100 bg-white hover:border-blue-300 text-xs sm:text-sm font-bold text-[#0F2C67] shadow-xs appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-400"
+                >
+                  <option value="Toutes">{t.lessonsFilterAllLevels}</option>
+                  {CLASSES.map((level) => (
+                    <option key={level} value={level}>
+                      {formatLevelForLang(level, lang)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <ChevronDown
+                className="w-3.5 h-3.5 text-slate-500 absolute end-2.5 pointer-events-none"
+                aria-hidden="true"
+              />
+            </div>
+
+            {/* Filtre 2 : Année scolaire */}
+            <div className="relative inline-flex items-center">
+              <Calendar
+                className="w-4 h-4 text-blue-700 absolute start-3 pointer-events-none"
+                aria-hidden="true"
+              />
+              <select
+                aria-label={t.lessonsFilterAllYears}
+                value={yearFilter}
+                onChange={(e) => setYearFilter(e.target.value)}
+                className="ps-9 pe-8 py-2 rounded-2xl border border-blue-100 bg-white hover:border-blue-300 text-xs sm:text-sm font-bold text-[#0F2C67] shadow-xs appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-400"
+              >
+                <option value="Toutes">{t.lessonsFilterAllYears}</option>
+                {availableYears.map((yr) => (
+                  <option key={yr} value={yr}>
+                    {yr}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="w-3.5 h-3.5 text-slate-500 absolute end-2.5 pointer-events-none"
+                aria-hidden="true"
+              />
+            </div>
+
+            {/* Filtre 3 : Groupe */}
+            <div className="relative inline-flex items-center">
+              <Users
+                className="w-4 h-4 text-blue-700 absolute start-3 pointer-events-none"
+                aria-hidden="true"
+              />
+              <select
+                aria-label={t.lessonsFilterAllGroups}
+                value={groupFilter}
+                onChange={(e) => setGroupFilter(e.target.value as 'Tous' | TargetGroupe)}
+                className="ps-9 pe-8 py-2 rounded-2xl border border-blue-100 bg-white hover:border-blue-300 text-xs sm:text-sm font-bold text-[#0F2C67] shadow-xs appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-400"
+              >
+                <option value="Tous">{t.lessonsFilterAllGroups}</option>
+                <option value="A">{formatTargetGroupForLang('A', lang)}</option>
+                <option value="B">{formatTargetGroupForLang('B', lang)}</option>
+              </select>
+              <ChevronDown
+                className="w-3.5 h-3.5 text-slate-500 absolute end-2.5 pointer-events-none"
+                aria-hidden="true"
+              />
+            </div>
+
+            {/* Filtre 4 : Statut (Publiées / Toutes / Brouillons) */}
+            <div className="relative inline-flex items-center">
+              <CheckCircle2
+                className="w-4 h-4 text-emerald-600 absolute start-3 pointer-events-none"
+                aria-hidden="true"
+              />
+              <select
+                aria-label={t.lessonsFilterStatusPublished}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as LessonStatusFilter)}
+                className="ps-9 pe-8 py-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 hover:border-emerald-300 text-xs sm:text-sm font-bold text-emerald-800 shadow-xs appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-400"
+              >
+                <option value="all">{t.lessonsFilterStatusAll}</option>
+                <option value="publie">{t.lessonsFilterStatusPublished}</option>
+                {isProfMode && <option value="brouillon">{t.lessonsFilterStatusDraft}</option>}
+              </select>
+              <ChevronDown
+                className="w-3.5 h-3.5 text-emerald-700 absolute end-2.5 pointer-events-none"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* CÔTÉ PROF : Liste dédiée des Recherches ajoutées (conservée) */}
       {isProfMode &&
         displayedLessons.some((l) => Boolean(l.recherche_URL?.trim())) && (
           <section
             aria-label={t.lessonsRecherchesTitle}
-            className="bg-white rounded-3xl border border-indigo-200 p-5 sm:p-6 space-y-3"
+            className="bg-white rounded-3xl border border-indigo-100 shadow-xs p-5 sm:p-6 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-lg font-extrabold text-slate-900">
+              <h2 className="font-display text-lg font-extrabold text-[#0F2C67]">
                 {t.lessonsRecherchesTitle}
               </h2>
               <button
@@ -1043,7 +1311,7 @@ export function LessonsView({
                 onClick={() =>
                   setRechercheModalTarget({
                     lesson: null,
-                    classe: profClassFilter !== 'Toutes' ? profClassFilter : null,
+                    classe: classFilter !== 'Toutes' ? classFilter : null,
                   })
                 }
                 className="px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-extrabold transition-colors"
@@ -1069,10 +1337,7 @@ export function LessonsView({
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={() => {
-                          setSelectedLessonId(lesson.id);
-                          setSubTab('recherche');
-                        }}
+                        onClick={() => openLessonAtSubTab(lesson, 'recherche')}
                         className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors whitespace-nowrap"
                       >
                         {t.lessonsViewBtn}
@@ -1100,105 +1365,292 @@ export function LessonsView({
           </section>
         )}
 
-      {/* Liste des leçons */}
-      {displayedLessons.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center">
-          <div className="text-5xl mb-3">
-            {isStudentOnly && student
-              ? LEVEL_EMOJIS[student.classe]
-              : profClassFilter !== 'Toutes'
-                ? LEVEL_EMOJIS[profClassFilter]
-                : '📚'}
+      {/* 8. SECTION « MES APPRENTISSAGES » */}
+      <section aria-labelledby="mes-apprentissages-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-2xl bg-blue-100/80 text-blue-600 flex items-center justify-center shrink-0">
+              <BookOpen className="w-6 h-6" aria-hidden="true" />
+            </span>
+            <h2
+              id="mes-apprentissages-heading"
+              className="font-display text-xl sm:text-2xl font-extrabold text-[#0F2C67]"
+            >
+              {t.lessonsMyLearningTitle}
+            </h2>
           </div>
-          <h2 className="font-display text-xl font-extrabold text-slate-900">
-            {searchQuery.trim() ? t.lessonsEmptySearch : t.lessonsEmptyTitle}
-          </h2>
-          <p className="text-sm text-slate-500 mt-1.5 max-w-md mx-auto">
-            {isProfMode ? t.lessonsEmptySubProf : t.lessonsEmptySubStudent}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {displayedLessons.map((lesson, idx) => {
-            const rawEx = exercises.find(
-              (ex) => ex.lessonId === lesson.id && ex.type === 'exercice'
-            );
-            const rawEv = exercises.find(
-              (ex) => ex.lessonId === lesson.id && ex.type === 'evaluation'
-            );
-            const visibleEx = filterExerciseForStudent(rawEx, lesson);
-            const visibleEv = filterExerciseForStudent(rawEv, lesson);
-            const hasPublishedEx =
-              visibleEx?.statut === 'publie' &&
-              (visibleEx.questions.length > 0 || Boolean(visibleEx.fichier_URL));
-            const hasPublishedEval = visibleEv?.statut === 'publie';
-            const hasRecherche = Boolean(lesson.recherche_URL?.trim());
-            const isHidden = lesson.masquee === true;
-            const translatedTitle = getTranslatedLessonTitle(lesson, lang);
 
-            return (
-              <article
-                key={lesson.id}
-                style={{ animationDelay: `${Math.min(idx, 6) * 55}ms` }}
-                className={`min-w-0 rounded-3xl border p-5 sm:p-6 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between gap-4 animate-card-enter ${
-                  isProfMode && isHidden
-                    ? 'bg-amber-50/35 border-amber-300 hover:border-amber-400'
-                    : 'bg-white border-slate-200 hover:border-blue-400'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedLessonId(lesson.id);
-                    setSubTab('resume');
-                  }}
-                  className="text-start space-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-2xl"
+          <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs sm:text-sm font-bold shadow-2xs">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+            <span>{t.lessonsAvailableCount(displayedLessons.length)}</span>
+          </span>
+        </div>
+
+        {/* 9–12. CARTES DES LEÇONS DYNAMIQUES */}
+        {displayedLessons.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-blue-100 shadow-sm p-10 text-center">
+            <div className="text-5xl mb-3">
+              {isStudentOnly && student
+                ? LEVEL_EMOJIS[student.classe]
+                : classFilter !== 'Toutes'
+                  ? LEVEL_EMOJIS[classFilter]
+                  : '📚'}
+            </div>
+            <h3 className="font-display text-xl font-extrabold text-[#0F2C67]">
+              {searchQuery.trim() ? t.lessonsEmptySearch : t.lessonsEmptyTitle}
+            </h3>
+            <p className="text-sm text-slate-500 mt-1.5 max-w-md mx-auto">
+              {isProfMode ? t.lessonsEmptySubProf : t.lessonsEmptySubStudent}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4 sm:space-y-5">
+            {displayedLessons.map((lesson, idx) => {
+              const isHidden = lesson.masquee === true;
+              const translatedTitle = getTranslatedLessonTitle(lesson, lang);
+              const translatedResume = getTranslatedLessonResume(lesson, lang);
+              const shortDescription = getLessonShortDescription(lesson, translatedResume);
+              const schoolYear = getLessonSchoolYear(lesson.createdAt);
+              const topic = getLessonIllustrationTopic(lesson.titre);
+
+              const progress = computeLessonProgress({
+                lesson,
+                exercises,
+                results,
+                exerciseSubmissions,
+                recherches,
+                studentId: isStudentOnly ? student?.id : null,
+                isProfMode,
+                isResumeOpened: openedLessonSet.has(lesson.id),
+              });
+
+              const ctaLabel = isStudentOnly
+                ? progress.completed
+                  ? t.lessonsCtaReview
+                  : progress.started
+                    ? t.lessonsCtaContinue
+                    : t.lessonsCtaStart
+                : t.lessonsCtaStart;
+
+              return (
+                <article
+                  key={lesson.id}
+                  style={{ animationDelay: `${Math.min(idx, 6) * 55}ms` }}
+                  className={`rounded-3xl border p-4 sm:p-6 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(37,99,235,0.1)] animate-card-enter ${
+                    isProfMode && isHidden
+                      ? 'bg-amber-50/40 border-amber-300 shadow-sm'
+                      : 'bg-white border-blue-100/90 shadow-[0_8px_28px_rgba(37,99,235,0.06)]'
+                  }`}
                 >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 mb-2">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-extrabold text-blue-700">
-                        {LEVEL_EMOJIS[lesson.classe]}{' '}
+                  {/* Top Metadata Badges */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-blue-50">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <span className="px-2.5 py-1 rounded-xl bg-blue-50 border border-blue-100 text-xs font-extrabold text-blue-700">
                         {formatLevelForLang(lesson.classe, lang)}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700">
+                      <span className="px-2.5 py-1 rounded-xl bg-sky-50 border border-sky-100 text-xs font-bold text-sky-800">
+                        {schoolYear}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-xl bg-violet-50 border border-violet-100 text-xs font-bold text-violet-700">
                         {formatTargetGroupForLang(lesson.groupe, lang)}
                       </span>
                       {isProfMode && isHidden && (
-                        <span className="px-2.5 py-0.5 rounded-lg bg-amber-100 border border-amber-300 text-xs font-extrabold text-amber-900">
+                        <span className="px-2.5 py-1 rounded-xl bg-amber-100 border border-amber-300 text-xs font-extrabold text-amber-900">
                           {t.lessonsHiddenBadge}
                         </span>
                       )}
-                      <span className="text-xs font-semibold text-slate-500">
-                        · {t.lessonsNumberLabel(idx + 1)} ·{' '}
-                        {lesson.statut === 'publie' ? t.lessonsPublished : t.lessonsDraft}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold border ${
+                          lesson.statut === 'publie'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            : 'bg-amber-50 border-amber-200 text-amber-800'
+                        }`}
+                      >
+                        {lesson.statut === 'publie' ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                        ) : (
+                          <Pencil className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                        )}
+                        <span>
+                          {lesson.statut === 'publie'
+                            ? t.lessonsBadgePublished
+                            : t.lessonsBadgeDraft}
+                        </span>
+                      </span>
+
+                      <span className="px-2.5 py-1 rounded-xl bg-blue-50 border border-blue-100 text-xs font-extrabold text-blue-700">
+                        {t.lessonsCardNumber(idx + 1)}
                       </span>
                     </div>
-                    <h3 dir="auto" className="font-display text-xl font-extrabold text-slate-900">
-                      {translatedTitle}
-                    </h3>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-600">
-                    <span>📖 {t.lessonsTabResume}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {hasPublishedEx ? t.lessonsReadyExercise : `🧩 ${t.lessonsTabExercise}`}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {hasPublishedEval ? t.lessonsReadyEval : `🎯 ${t.lessonsTabEvaluation}`}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className={hasRecherche ? 'text-indigo-700 font-bold' : ''}>
-                      {hasRecherche ? t.lessonsReadyRecherche : `🔍 ${t.lessonsTabRecherche}`}
-                    </span>
-                  </div>
-                </button>
+                  {/* Card Middle: Left Illustration + Center Info + Right 2x2 Sub-rubrics */}
+                  <div className="mt-4 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-center">
+                    {/* Left Illustration */}
+                    <div className="md:col-span-3">
+                      <LessonIllustration
+                        topic={topic}
+                        className="w-full h-36 sm:h-40 md:h-44"
+                      />
+                    </div>
 
-                {/* Barre d'actions Prof complète (Afficher/Masquer, Résumé, Recherche, Modifier, Supprimer) ou bouton Élève */}
-                {isProfMode ? (
-                  <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* Center Title, Description & Real Progression Bar */}
+                    <div className="md:col-span-5 space-y-2.5 min-w-0">
+                      <h3
+                        dir="auto"
+                        className="font-display text-xl sm:text-2xl font-extrabold text-[#0F2C67] leading-snug"
+                      >
+                        {translatedTitle}
+                      </h3>
+
+                      <p
+                        dir="auto"
+                        className="text-sm text-slate-600 leading-relaxed line-clamp-3"
+                      >
+                        {shortDescription}
+                      </p>
+
+                      {/* Real Progression Bar */}
+                      <div className="pt-1 flex items-center gap-2.5">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F2C67] shrink-0">
+                          <BarChart3 className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+                          <span>
+                            {isProfMode ? t.lessonsReadinessLabel : t.lessonsProgressLabel}
+                          </span>
+                        </span>
+                        <div
+                          role="progressbar"
+                          aria-valuenow={progress.progressPercent}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`${t.lessonsProgressLabel} ${progress.progressPercent}%`}
+                          className="flex-1 h-2.5 rounded-full bg-slate-100 border border-blue-100/60 overflow-hidden"
+                        >
+                          <div
+                            style={{
+                              width:
+                                progress.progressPercent === 0
+                                  ? '0%'
+                                  : `${Math.max(6, progress.progressPercent)}%`,
+                            }}
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              progress.progressPercent === 100
+                                ? 'bg-gradient-to-r from-emerald-500 to-emerald-600'
+                                : 'bg-gradient-to-r from-blue-500 to-blue-600'
+                            }`}
+                          />
+                        </div>
+                        <span className="text-xs font-extrabold text-[#0F2C67] tabular-nums shrink-0">
+                          {progress.progressPercent}%
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Right 2x2 Interactive Sub-Rubric Tiles */}
+                    <div className="md:col-span-4 grid grid-cols-2 gap-2.5">
+                      {/* 1. Résumé (Bleu) */}
+                      <button
+                        type="button"
+                        onClick={() => openLessonAtSubTab(lesson, 'resume')}
+                        className="relative group rounded-2xl bg-[#EDF5FF] hover:bg-[#E0EEFF] border border-[#CFE2FF] p-3 text-center flex flex-col items-center justify-center gap-1.5 transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      >
+                        <span className="w-9 h-9 rounded-xl bg-white text-blue-600 shadow-2xs flex items-center justify-center group-hover:scale-105 transition-transform">
+                          <BookOpen className="w-5 h-5" aria-hidden="true" />
+                        </span>
+                        <span className="text-xs sm:text-[13px] font-bold text-[#0F2C67]">
+                          {t.lessonsTabResume}
+                        </span>
+                        {progress.resumeDone && (
+                          <span
+                            className="absolute top-2 end-2 w-2 h-2 rounded-full bg-blue-600"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+
+                      {/* 2. Exercices (Orange) */}
+                      <button
+                        type="button"
+                        onClick={() => openLessonAtSubTab(lesson, 'exercice')}
+                        className="relative group rounded-2xl bg-[#FFF6EA] hover:bg-[#FFEDD5] border border-[#FDE2B8] p-3 text-center flex flex-col items-center justify-center gap-1.5 transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                      >
+                        <span className="w-9 h-9 rounded-xl bg-white text-amber-500 shadow-2xs flex items-center justify-center group-hover:scale-105 transition-transform">
+                          <Puzzle className="w-5 h-5" aria-hidden="true" />
+                        </span>
+                        <span className="text-xs sm:text-[13px] font-bold text-[#0F2C67]">
+                          {t.lessonsTabExercisesPlural}
+                        </span>
+                        {(progress.exerciceDone || progress.hasExercice) && (
+                          <span
+                            className={`absolute top-2 end-2 w-2 h-2 rounded-full ${
+                              progress.exerciceDone ? 'bg-emerald-500' : 'bg-amber-500'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+
+                      {/* 3. Évaluation (Vert) */}
+                      <button
+                        type="button"
+                        onClick={() => openLessonAtSubTab(lesson, 'evaluation')}
+                        className="relative group rounded-2xl bg-[#ECFDF3] hover:bg-[#DCFCE7] border border-[#BCEFD1] p-3 text-center flex flex-col items-center justify-center gap-1.5 transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                      >
+                        <span className="w-9 h-9 rounded-xl bg-white text-emerald-600 shadow-2xs flex items-center justify-center group-hover:scale-105 transition-transform">
+                          <ClipboardCheck className="w-5 h-5" aria-hidden="true" />
+                        </span>
+                        <span className="text-xs sm:text-[13px] font-bold text-[#0F2C67]">
+                          {t.lessonsTabEvaluation}
+                        </span>
+                        {(progress.evaluationDone || progress.hasEvaluation) && (
+                          <span
+                            className="absolute top-2 end-2 w-2 h-2 rounded-full bg-emerald-600"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+
+                      {/* 4. Recherche (Violet) */}
+                      <button
+                        type="button"
+                        onClick={() => openLessonAtSubTab(lesson, 'recherche')}
+                        className="relative group rounded-2xl bg-[#F6EEFF] hover:bg-[#EDE0FF] border border-[#E4CCFF] p-3 text-center flex flex-col items-center justify-center gap-1.5 transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                      >
+                        <span className="w-9 h-9 rounded-xl bg-white text-violet-600 shadow-2xs flex items-center justify-center group-hover:scale-105 transition-transform">
+                          <Search className="w-5 h-5" aria-hidden="true" />
+                        </span>
+                        <span className="text-xs sm:text-[13px] font-bold text-[#0F2C67]">
+                          {t.lessonsTabRecherche}
+                        </span>
+                        {(progress.rechercheDone || progress.hasRecherche) && (
+                          <span
+                            className="absolute top-2 end-2 w-2 h-2 rounded-full bg-violet-600"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Primary Action CTA Button */}
+                  <div className="mt-5">
+                    <button
+                      type="button"
+                      onClick={() => openLessonAtSubTab(lesson, 'resume')}
+                      className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#2563EB] via-[#1D4ED8] to-[#1E40AF] hover:from-[#1D4ED8] hover:to-[#1E3A8A] text-white text-sm sm:text-base font-extrabold shadow-[0_6px_18px_rgba(37,99,235,0.28)] hover:shadow-[0_8px_22px_rgba(37,99,235,0.35)] active:scale-[0.99] transition-all flex items-center justify-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-600"
+                    >
+                      <Play className="w-4 h-4 fill-current shrink-0 rtl:rotate-180" aria-hidden="true" />
+                      <span>{ctaLabel}</span>
+                      <ChevronRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {/* Preserved Prof Quick Controls */}
+                  {isProfMode && (
+                    <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                       <div
                         role="group"
                         aria-label={`Visibilité de ${lesson.titre}`}
@@ -1235,31 +1687,18 @@ export function LessonsView({
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => {
-                            setSelectedLessonId(lesson.id);
-                            setSubTab('resume');
-                          }}
-                          className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition-colors whitespace-nowrap"
-                        >
-                          📝 {t.lessonsTabResume}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (hasRecherche) {
-                              setSelectedLessonId(lesson.id);
-                              setSubTab('recherche');
-                            } else {
-                              setRechercheModalTarget({ lesson, classe: lesson.classe });
-                            }
-                          }}
+                          onClick={() =>
+                            setRechercheModalTarget({ lesson, classe: lesson.classe })
+                          }
                           className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
-                            hasRecherche
+                            progress.hasRecherche
                               ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
                               : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
                           }`}
                         >
-                          🔍 {t.lessonsTabRecherche}
+                          {progress.hasRecherche
+                            ? `🔍 ${t.lessonsTabRecherche}`
+                            : t.lessonsAddRecherche}
                         </button>
                         <button
                           type="button"
@@ -1277,38 +1716,13 @@ export function LessonsView({
                         </button>
                       </div>
                     </div>
-
-                    {!hasRecherche && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRechercheModalTarget({ lesson, classe: lesson.classe })
-                        }
-                        className="w-full py-1.5 px-3 rounded-xl bg-slate-50 hover:bg-indigo-50 text-indigo-700 border border-dashed border-indigo-200 text-xs font-bold transition-colors"
-                      >
-                        {t.lessonsAddRecherche}
-                      </button>
-                    )}
-                  </div>
-                ) : hasRecherche ? (
-                  <div className="pt-3 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedLessonId(lesson.id);
-                        setSubTab('recherche');
-                      }}
-                      className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold shadow-xs transition-colors flex items-center justify-center gap-2"
-                    >
-                      <span>{t.lessonsSeeRecherche}</span>
-                    </button>
-                  </div>
-                ) : null}
-              </article>
-            );
-          })}
-        </div>
-      )}
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {isProfMode && rechercheModalTarget && (
         <ProfRechercheForm

@@ -274,7 +274,13 @@ export default function App() {
 
   // 2. APPLICATION PRINCIPALE (4 onglets + Mode Prof)
   return (
-    <div className="min-h-screen bg-[#F7F9FC] flex flex-col">
+    <div
+      className={`min-h-screen flex flex-col transition-colors ${
+        activeTab === 'lecons'
+          ? 'bg-gradient-to-b from-[#EEF5FF] via-[#F4F8FF] to-[#F7FAFF]'
+          : 'bg-[#F7F9FC]'
+      }`}
+    >
       <TopNav
         activeTab={activeTab}
         onSelectTab={(tab) => {
@@ -290,7 +296,7 @@ export default function App() {
         onLogoutProf={handleLogoutProf}
       />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-8">
         {data.firestoreWarning && (
           <div
             role="alert"
@@ -419,7 +425,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white mt-12">
+      <footer className="border-t border-slate-200 bg-white mt-12 pb-20 md:pb-0">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
             🤖 <span className="robotix-logo-brand font-extrabold text-blue-600">Informatique collège</span> ·{' '}

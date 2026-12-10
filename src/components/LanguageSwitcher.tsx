@@ -36,7 +36,10 @@ export function LanguageSwitcher({ compact = false }: LanguageSwitcherProps) {
                 : 'text-slate-700 hover:text-slate-950 hover:bg-white/80'
             }`}
           >
-            <span aria-hidden="true" className="leading-none">
+            <span
+              aria-hidden="true"
+              className={`leading-none ${compact ? 'hidden sm:inline' : 'inline'}`}
+            >
               {opt.flag}
             </span>
             <span>{opt.label}</span>

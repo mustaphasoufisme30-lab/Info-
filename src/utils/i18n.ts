@@ -47,6 +47,7 @@ export interface UiTranslations {
   navProfil: string;
   navProfilMobile: string;
   navOnlineSoftware: string;
+  navOnlineSoftwareMobile: string;
   navWordOnline: string;
   navWordSubtitle: string;
   navExcelOnline: string;
@@ -58,6 +59,7 @@ export interface UiTranslations {
   loadingSchool: string;
   footerSchoolFallback: string;
   footerCopyright: string;
+  brandSlogan: string;
 
   // Identification
   idTopSubtitle: string;
@@ -167,6 +169,32 @@ export interface UiTranslations {
   lessonsReadyExercise: string;
   lessonsReadyEval: string;
   lessonsReadyRecherche: string;
+  lessonsBannerTitle: string;
+  lessonsBannerSubtitle: string;
+  lessonsStatTotal: string;
+  lessonsStatCompleted: string;
+  lessonsStatPublishedProf: string;
+  lessonsStatProgress: string;
+  lessonsStatRemaining: string;
+  lessonsSearchInputPlaceholder: string;
+  lessonsFiltersBtn: string;
+  lessonsFilterAllLevels: string;
+  lessonsFilterAllYears: string;
+  lessonsFilterAllGroups: string;
+  lessonsFilterStatusAll: string;
+  lessonsFilterStatusPublished: string;
+  lessonsFilterStatusDraft: string;
+  lessonsMyLearningTitle: string;
+  lessonsAvailableCount: (n: number) => string;
+  lessonsCardNumber: (n: number) => string;
+  lessonsProgressLabel: string;
+  lessonsReadinessLabel: string;
+  lessonsCtaStart: string;
+  lessonsCtaContinue: string;
+  lessonsCtaReview: string;
+  lessonsBadgePublished: string;
+  lessonsBadgeDraft: string;
+  lessonsTabExercisesPlural: string;
 
   // Résumé
   resumeTitle: string;
@@ -262,6 +290,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navProfil: 'ملفي',
     navProfilMobile: 'ملفي',
     navOnlineSoftware: 'برامج عبر الإنترنت',
+    navOnlineSoftwareMobile: 'برامج',
     navWordOnline: 'Word عبر الإنترنت',
     navWordSubtitle: 'فتح Google Docs',
     navExcelOnline: 'Excel عبر الإنترنت',
@@ -273,6 +302,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     loadingSchool: 'جاري الاتصال المباشر بمدرستك…',
     footerSchoolFallback: 'الإعدادية بالمغرب',
     footerCopyright: 'المعلوميات · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
+    brandSlogan: 'تعلّم • تدرّب • انجح',
 
     idTopSubtitle: '🇲🇦 المعلوميات · 1APIC · 2APIC · 3APIC',
     idWelcomeBadge: '👋 مرحباً بك في Informatique collège !',
@@ -379,6 +409,32 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     lessonsReadyExercise: '🧩 تمرين جاهز',
     lessonsReadyEval: '🎯 تقويم جاهز',
     lessonsReadyRecherche: '🔍 بحث جاهز',
+    lessonsBannerTitle: 'دروس المعلوميات',
+    lessonsBannerSubtitle: 'استكشف، تعلّم وتقدّم خطوة بخطوة!',
+    lessonsStatTotal: 'الدروس',
+    lessonsStatCompleted: 'المكتملة',
+    lessonsStatPublishedProf: 'المنشورة',
+    lessonsStatProgress: 'التقدم',
+    lessonsStatRemaining: 'المتبقية',
+    lessonsSearchInputPlaceholder: 'ابحث عن درس...',
+    lessonsFiltersBtn: 'تصفية',
+    lessonsFilterAllLevels: 'جميع المستويات',
+    lessonsFilterAllYears: 'جميع السنوات',
+    lessonsFilterAllGroups: 'جميع الأفواج',
+    lessonsFilterStatusAll: 'الكل',
+    lessonsFilterStatusPublished: 'المنشورة',
+    lessonsFilterStatusDraft: 'المسودات',
+    lessonsMyLearningTitle: 'تعلّماتي',
+    lessonsAvailableCount: (n) => `${n} ${n === 1 ? 'درس متاح' : 'دروس متاحة'}`,
+    lessonsCardNumber: (n) => `الدرس ${String(n).padStart(2, '0')}`,
+    lessonsProgressLabel: 'التقدم :',
+    lessonsReadinessLabel: 'المحتوى الجاهز :',
+    lessonsCtaStart: 'ابدأ الدرس',
+    lessonsCtaContinue: 'مواصلة الدرس',
+    lessonsCtaReview: 'مراجعة الدرس',
+    lessonsBadgePublished: 'منشور',
+    lessonsBadgeDraft: 'مسودة',
+    lessonsTabExercisesPlural: 'التمارين',
 
     resumeTitle: '📖 ملخص الدرس',
     resumeSubtitle: (niveau, published) =>
@@ -470,6 +526,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navProfil: 'Mon Profil',
     navProfilMobile: 'Profil',
     navOnlineSoftware: 'Logiciels en ligne',
+    navOnlineSoftwareMobile: 'Logiciels',
     navWordOnline: 'Word en ligne',
     navWordSubtitle: 'Ouvrir avec Google Docs',
     navExcelOnline: 'Excel en ligne',
@@ -481,6 +538,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     loadingSchool: 'Connexion en temps réel à ton école…',
     footerSchoolFallback: 'Collège au Maroc',
     footerCopyright: 'Informatique collège · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
+    brandSlogan: 'Apprendre • Pratiquer • Réussir',
 
     idTopSubtitle: '🇲🇦 Informatique · 1APIC · 2APIC · 3APIC',
     idWelcomeBadge: '👋 Bienvenue sur Informatique collège !',
@@ -589,6 +647,33 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     lessonsReadyExercise: '🧩 Exercice prêt',
     lessonsReadyEval: '🎯 Évaluation prête',
     lessonsReadyRecherche: '🔍 Recherche prête',
+    lessonsBannerTitle: "Leçons d'Informatique",
+    lessonsBannerSubtitle: 'Explore, apprends et progresse pas à pas !',
+    lessonsStatTotal: 'Leçons',
+    lessonsStatCompleted: 'Terminées',
+    lessonsStatPublishedProf: 'Publiées',
+    lessonsStatProgress: 'Progression',
+    lessonsStatRemaining: 'Restantes',
+    lessonsSearchInputPlaceholder: 'Rechercher une leçon...',
+    lessonsFiltersBtn: 'Filtres',
+    lessonsFilterAllLevels: 'Tous les niveaux',
+    lessonsFilterAllYears: 'Toutes les années',
+    lessonsFilterAllGroups: 'Tous les groupes',
+    lessonsFilterStatusAll: 'Toutes',
+    lessonsFilterStatusPublished: 'Publiées',
+    lessonsFilterStatusDraft: 'Brouillons',
+    lessonsMyLearningTitle: 'Mes apprentissages',
+    lessonsAvailableCount: (n) =>
+      `${n} ${n > 1 ? 'leçons disponibles' : 'leçon disponible'}`,
+    lessonsCardNumber: (n) => `Leçon ${String(n).padStart(2, '0')}`,
+    lessonsProgressLabel: 'Progression :',
+    lessonsReadinessLabel: 'Contenu prêt :',
+    lessonsCtaStart: 'Commencer la leçon',
+    lessonsCtaContinue: 'Continuer la leçon',
+    lessonsCtaReview: 'Revoir la leçon',
+    lessonsBadgePublished: 'Publiée',
+    lessonsBadgeDraft: 'Brouillon',
+    lessonsTabExercisesPlural: 'Exercices',
 
     resumeTitle: '📖 Résumé de la leçon',
     resumeSubtitle: (niveau, published) =>
@@ -680,6 +765,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navProfil: 'My Profile',
     navProfilMobile: 'Profile',
     navOnlineSoftware: 'Online Software',
+    navOnlineSoftwareMobile: 'Software',
     navWordOnline: 'Word Online',
     navWordSubtitle: 'Open with Google Docs',
     navExcelOnline: 'Excel Online',
@@ -691,6 +777,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     loadingSchool: 'Connecting to your school in real time…',
     footerSchoolFallback: 'Middle School in Morocco',
     footerCopyright: 'Computing · Prof Mahfoud Mustapha · Copyright@Mahfoud2026',
+    brandSlogan: 'Learn • Practice • Succeed',
 
     idTopSubtitle: '🇲🇦 Computing · 1APIC · 2APIC · 3APIC',
     idWelcomeBadge: '👋 Welcome to Informatique collège!',
@@ -799,6 +886,33 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     lessonsReadyExercise: '🧩 Exercise ready',
     lessonsReadyEval: '🎯 Quiz ready',
     lessonsReadyRecherche: '🔍 Research ready',
+    lessonsBannerTitle: 'Computing Lessons',
+    lessonsBannerSubtitle: 'Explore, learn, and progress step by step!',
+    lessonsStatTotal: 'Lessons',
+    lessonsStatCompleted: 'Completed',
+    lessonsStatPublishedProf: 'Published',
+    lessonsStatProgress: 'Progress',
+    lessonsStatRemaining: 'Remaining',
+    lessonsSearchInputPlaceholder: 'Search a lesson...',
+    lessonsFiltersBtn: 'Filters',
+    lessonsFilterAllLevels: 'All levels',
+    lessonsFilterAllYears: 'All years',
+    lessonsFilterAllGroups: 'All groups',
+    lessonsFilterStatusAll: 'All',
+    lessonsFilterStatusPublished: 'Published',
+    lessonsFilterStatusDraft: 'Drafts',
+    lessonsMyLearningTitle: 'My Learning',
+    lessonsAvailableCount: (n) =>
+      `${n} ${n === 1 ? 'lesson available' : 'lessons available'}`,
+    lessonsCardNumber: (n) => `Lesson ${String(n).padStart(2, '0')}`,
+    lessonsProgressLabel: 'Progress:',
+    lessonsReadinessLabel: 'Content ready:',
+    lessonsCtaStart: 'Start lesson',
+    lessonsCtaContinue: 'Continue lesson',
+    lessonsCtaReview: 'Review lesson',
+    lessonsBadgePublished: 'Published',
+    lessonsBadgeDraft: 'Draft',
+    lessonsTabExercisesPlural: 'Exercises',
 
     resumeTitle: '📖 Lesson Summary',
     resumeSubtitle: (niveau, published) =>

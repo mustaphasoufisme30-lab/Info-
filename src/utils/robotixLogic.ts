@@ -1545,3 +1545,419 @@ export const ONLINE_SOFTWARE_LINKS: readonly OnlineSoftwareLinkConfig[] = [
     target: '_blank',
   },
 ] as const;
+
+export type LessonIllustrationTopic =
+  | 'formatting'
+  | 'hardware'
+  | 'spreadsheet'
+  | 'algorithm'
+  | 'internet'
+  | 'presentation'
+  | 'general';
+
+export function getLessonIllustrationTopic(title: string): LessonIllustrationTopic {
+  const norm = normalizeAnswerText(title);
+  if (!norm) return 'general';
+
+  if (
+    /\b(mise en forme|traitement de texte|word|police|paragraphes?|textes?|redaction|documents?)\b/.test(
+      norm
+    )
+  ) {
+    return 'formatting';
+  }
+  if (
+    /\b(excel|tableurs?|feuilles? de calcul|cellules?|formules?|graphiques?|tableaux?|calc)\b/.test(
+      norm
+    )
+  ) {
+    return 'spreadsheet';
+  }
+  if (
+    /\b(algorithmes?|boucles?|conditions?|variables?|programmation|scratch|organigrammes?|logique|programmes?|code)\b/.test(
+      norm
+    )
+  ) {
+    return 'algorithm';
+  }
+  if (
+    /\b(internet|reseau|reseaux|web|navigateurs?|emails?|messagerie|securite|cloud|sites?|urls?)\b/.test(
+      norm
+    )
+  ) {
+    return 'internet';
+  }
+  if (
+    /\b(powerpoint|diaporamas?|presentations?|multimedia|diapositives?|images?|videos?|audio)\b/.test(
+      norm
+    )
+  ) {
+    return 'presentation';
+  }
+  if (
+    /\b(souris|claviers?|ecrans?|ordinateurs?|peripheriques?|unite centrale|composants?|imprimantes?|memoires?|disques?|processeurs?|materiel|hardware)\b/.test(
+      norm
+    )
+  ) {
+    return 'hardware';
+  }
+  return 'general';
+}
+
+export function getLessonSchoolYear(createdAt?: string | null, now: Date = new Date()): string {
+  let date = now;
+  if (createdAt && typeof createdAt === 'string') {
+    const parsed = new Date(createdAt);
+    if (!Number.isNaN(parsed.getTime())) {
+      date = parsed;
+    }
+  }
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth(); // 0-indexed: 8 = Sept
+  if (month >= 8) {
+    return `${year}-${year + 1}`;
+  }
+  return `${year - 1}-${year}`;
+}
+
+export function extractAvailableSchoolYears(lessons: Lesson[]): string[] {
+  const set = new Set<string>();
+  for (const lesson of lessons) {
+    set.add(getLessonSchoolYear(lesson.createdAt));
+  }
+  return Array.from(set).sort((a, b) => b.localeCompare(a));
+}
+
+export function getLessonShortDescription(
+  lesson: Pick<Lesson, 'titre' | 'contenu' | 'resume'>,
+  translatedText?: string
+): string {
+  const source = (translatedText ?? lesson.contenu ?? lesson.resume ?? '').trim();
+  if (source) {
+    const cleaned = source
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[*_`>#~]+/g, ' ')
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^[-•\d.)\s]+/, '').trim())
+      .filter(Boolean);
+
+    const normalizedTitle = normalizeAnswerText(lesson.titre);
+    const meaningful =
+      cleaned.find((line) => {
+        const normLine = normalizeAnswerText(line);
+        return normLine.length >= 12 && normLine !== normalizedTitle;
+      }) ?? cleaned[0];
+
+    if (meaningful) {
+      const compact = meaningful.replace(/\s+/g, ' ').trim();
+      if (compact.length <= 115) return compact;
+      return `${compact.slice(0, 112).trimEnd()}…`;
+    }
+  }
+
+  const topic = getLessonIllustrationTopic(lesson.titre);
+  switch (topic) {
+    case 'formatting':
+      return 'Apprenons à mettre en forme un texte sur ordinateur.';
+    case 'hardware':
+      return "Découvrons les composants et le fonctionnement de l'ordinateur.";
+    case 'spreadsheet':
+      return 'Apprenons à organiser des données et créer des formules.';
+    case 'algorithm':
+      return 'Découvrons la logique, les étapes et la programmation pas à pas.';
+    case 'internet':
+      return 'Explorons les réseaux, le web et la navigation en sécurité.';
+    case 'presentation':
+      return 'Créons des présentations claires, structurées et visuelles.';
+    default:
+      return 'Explore le résumé, les exercices et l’évaluation de cette leçon.';
+  }
+}
+
+export interface LessonProgressInfo {
+  progressPercent: number;
+  completed: boolean;
+  started: boolean;
+  hasResume: boolean;
+  hasExercice: boolean;
+  hasEvaluation: boolean;
+  hasRecherche: boolean;
+  resumeDone: boolean;
+  exerciceDone: boolean;
+  evaluationDone: boolean;
+  rechercheDone: boolean;
+}
+
+export function computeLessonProgress(params: {
+  lesson: Lesson;
+  exercises: Exercise[];
+  results: Result[];
+  exerciseSubmissions: StudentExerciseSubmission[];
+  recherches: StudentRechercheWork[];
+  studentId?: string | null;
+  isProfMode?: boolean;
+  isResumeOpened?: boolean;
+}): LessonProgressInfo {
+  const {
+    lesson,
+    exercises,
+    results,
+    exerciseSubmissions,
+    recherches,
+    studentId,
+    isProfMode = false,
+    isResumeOpened = false,
+  } = params;
+
+  const exDoc = exercises.find((e) => e.lessonId === lesson.id && e.type === 'exercice');
+  const evDoc = exercises.find((e) => e.lessonId === lesson.id && e.type === 'evaluation');
+
+  const hasResume = Boolean(
+    lesson.resume?.trim() || lesson.contenu?.trim() || lesson.resumePDF_URL?.trim()
+  );
+  const hasExercice = Boolean(
+    exDoc &&
+      exDoc.statut === 'publie' &&
+      (exDoc.questions.length > 0 || Boolean(exDoc.fichier_URL))
+  );
+  const hasEvaluation = Boolean(evDoc && evDoc.statut === 'publie');
+  const hasRecherche = Boolean(lesson.recherche_URL?.trim());
+
+  const cleanStudentId = studentId?.trim() || '';
+
+  if (isProfMode && !cleanStudentId) {
+    // Mode Professeur : progression basée sur la complétude pédagogique publiée
+    const readinessItems = [
+      hasResume && lesson.statut === 'publie',
+      hasExercice,
+      hasEvaluation,
+      hasRecherche,
+    ];
+    const readyCount = readinessItems.filter(Boolean).length;
+    const progressPercent = Math.round((readyCount / 4) * 100);
+    return {
+      progressPercent,
+      completed: lesson.statut === 'publie' && !lesson.masquee,
+      started: readyCount > 0 && !(lesson.statut === 'publie' && !lesson.masquee),
+      hasResume,
+      hasExercice,
+      hasEvaluation,
+      hasRecherche,
+      resumeDone: hasResume && lesson.statut === 'publie',
+      exerciceDone: hasExercice,
+      evaluationDone: hasEvaluation,
+      rechercheDone: hasRecherche,
+    };
+  }
+
+  if (!cleanStudentId) {
+    return {
+      progressPercent: 0,
+      completed: false,
+      started: false,
+      hasResume,
+      hasExercice,
+      hasEvaluation,
+      hasRecherche,
+      resumeDone: false,
+      exerciceDone: false,
+      evaluationDone: false,
+      rechercheDone: false,
+    };
+  }
+
+  const exerciceDone =
+    results.some(
+      (r) =>
+        r.studentId === cleanStudentId &&
+        r.lessonId === lesson.id &&
+        (r.type ?? 'exercice') === 'exercice'
+    ) ||
+    exerciseSubmissions.some(
+      (s) => s.studentId === cleanStudentId && s.lessonId === lesson.id
+    );
+
+  const evaluationDone = results.some(
+    (r) =>
+      r.studentId === cleanStudentId &&
+      r.lessonId === lesson.id &&
+      r.type === 'evaluation'
+  );
+
+  const rechercheDone = recherches.some(
+    (w) => w.eleveId === cleanStudentId && w.lessonId === lesson.id
+  );
+
+  const resumeDone = Boolean(isResumeOpened);
+
+  const activeSteps: boolean[] = [];
+  if (hasResume || (!hasExercice && !hasEvaluation && !hasRecherche)) {
+    activeSteps.push(resumeDone || exerciceDone || evaluationDone);
+  }
+  if (hasExercice || exerciceDone) {
+    activeSteps.push(exerciceDone);
+  }
+  if (hasEvaluation || evaluationDone) {
+    activeSteps.push(evaluationDone);
+  }
+  if (hasRecherche || rechercheDone) {
+    activeSteps.push(rechercheDone);
+  }
+
+  const completedCount = activeSteps.filter(Boolean).length;
+  const progressPercent =
+    activeSteps.length > 0 ? Math.round((completedCount / activeSteps.length) * 100) : 0;
+  const hasAnyDone = resumeDone || exerciceDone || evaluationDone || rechercheDone;
+  const completed =
+    activeSteps.length > 0 && completedCount === activeSteps.length && hasAnyDone;
+  const started = hasAnyDone && !completed;
+
+  return {
+    progressPercent,
+    completed,
+    started,
+    hasResume,
+    hasExercice,
+    hasEvaluation,
+    hasRecherche,
+    resumeDone,
+    exerciceDone,
+    evaluationDone,
+    rechercheDone,
+  };
+}
+
+export interface LessonsSummaryStats {
+  totalLessons: number;
+  completedLessons: number;
+  progressPercent: number;
+  remainingLessons: number;
+}
+
+export function computeLessonsSummaryStats(params: {
+  lessons: Lesson[];
+  exercises: Exercise[];
+  results: Result[];
+  exerciseSubmissions: StudentExerciseSubmission[];
+  recherches: StudentRechercheWork[];
+  studentId?: string | null;
+  isProfMode?: boolean;
+  openedLessonIds?: ReadonlySet<string> | string[];
+}): LessonsSummaryStats {
+  const {
+    lessons,
+    exercises,
+    results,
+    exerciseSubmissions,
+    recherches,
+    studentId,
+    isProfMode = false,
+    openedLessonIds,
+  } = params;
+
+  const totalLessons = lessons.length;
+  if (totalLessons === 0) {
+    return {
+      totalLessons: 0,
+      completedLessons: 0,
+      progressPercent: 0,
+      remainingLessons: 0,
+    };
+  }
+
+  const openedSet =
+    openedLessonIds instanceof Set
+      ? openedLessonIds
+      : new Set(Array.isArray(openedLessonIds) ? openedLessonIds : []);
+
+  let completedLessons = 0;
+  let totalPercent = 0;
+
+  for (const lesson of lessons) {
+    const info = computeLessonProgress({
+      lesson,
+      exercises,
+      results,
+      exerciseSubmissions,
+      recherches,
+      studentId,
+      isProfMode,
+      isResumeOpened: openedSet.has(lesson.id),
+    });
+    if (info.completed) {
+      completedLessons += 1;
+    }
+    totalPercent += studentId ? info.progressPercent : info.completed ? 100 : 0;
+  }
+
+  const remainingLessons = Math.max(0, totalLessons - completedLessons);
+  const progressPercent = Math.round(totalPercent / totalLessons);
+
+  return {
+    totalLessons,
+    completedLessons,
+    progressPercent,
+    remainingLessons,
+  };
+}
+
+export type LessonStatusFilter = 'all' | 'publie' | 'brouillon';
+
+export interface LessonAdvancedFilterOptions {
+  searchQuery?: string;
+  classeFilter?: 'Toutes' | NiveauClasse;
+  yearFilter?: 'Toutes' | string;
+  groupFilter?: 'Tous' | TargetGroupe;
+  statusFilter?: LessonStatusFilter;
+  isStudentOnly?: boolean;
+}
+
+export function filterLessonsAdvanced(
+  scopedLessons: Lesson[],
+  options: LessonAdvancedFilterOptions
+): Lesson[] {
+  const {
+    searchQuery = '',
+    classeFilter = 'Toutes',
+    yearFilter = 'Toutes',
+    groupFilter = 'Tous',
+    statusFilter = 'all',
+    isStudentOnly = false,
+  } = options;
+
+  const q = normalizeAnswerText(searchQuery);
+
+  return scopedLessons.filter((lesson) => {
+    if (isStudentOnly && lesson.masquee === true) {
+      return false;
+    }
+    if (!isStudentOnly && classeFilter !== 'Toutes') {
+      if ((lesson.classe || lesson.niveau) !== classeFilter) return false;
+    }
+    if (isStudentOnly && classeFilter !== 'Toutes') {
+      if ((lesson.classe || lesson.niveau) !== classeFilter) return false;
+    }
+    if (yearFilter !== 'Toutes') {
+      if (getLessonSchoolYear(lesson.createdAt) !== yearFilter) return false;
+    }
+    if (groupFilter !== 'Tous') {
+      if (lesson.groupe !== groupFilter) return false;
+    }
+    if (statusFilter === 'publie' && lesson.statut !== 'publie') {
+      return false;
+    }
+    if (!isStudentOnly && statusFilter === 'brouillon' && lesson.statut !== 'brouillon') {
+      return false;
+    }
+    if (q) {
+      const hay = normalizeAnswerText(
+        `${lesson.titre} ${lesson.resume} ${lesson.contenu} ${lesson.classe} ${getLessonSchoolYear(lesson.createdAt)}`
+      );
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+

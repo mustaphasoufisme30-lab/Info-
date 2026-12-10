@@ -57,6 +57,13 @@ import {
   verifyParentChildLink,
   verifySchoolCode,
   ONLINE_SOFTWARE_LINKS,
+  getLessonIllustrationTopic,
+  getLessonSchoolYear,
+  extractAvailableSchoolYears,
+  getLessonShortDescription,
+  computeLessonProgress,
+  computeLessonsSummaryStats,
+  filterLessonsAdvanced,
 } from './robotixLogic';
 import { GEMINI_MODEL, buildGoogleGeminiUrl } from './geminiClient';
 import type {
@@ -1315,3 +1322,246 @@ test('ONLINE_SOFTWARE_LINKS provides exact Google Docs and Google Sheets URLs wi
     },
   ]);
 });
+
+test('getLessonIllustrationTopic, getLessonSchoolYear, and getLessonShortDescription handle real lesson metadata', () => {
+  assert.equal(getLessonIllustrationTopic('Mise en forme de texte'), 'formatting');
+  assert.equal(getLessonIllustrationTopic('Les composants de l’ordinateur'), 'hardware');
+  assert.equal(getLessonIllustrationTopic('Initiation au tableur Excel'), 'spreadsheet');
+  assert.equal(getLessonIllustrationTopic('Les boucles et algorithmes'), 'algorithm');
+  assert.equal(getLessonIllustrationTopic('Sécurité sur Internet'), 'internet');
+  assert.equal(getLessonIllustrationTopic('Créer un diaporama PowerPoint'), 'presentation');
+  assert.equal(getLessonIllustrationTopic('Atelier libre'), 'general');
+
+  assert.equal(getLessonSchoolYear('2026-10-15T10:00:00Z'), '2026-2027');
+  assert.equal(getLessonSchoolYear('2026-03-10T10:00:00Z'), '2025-2026');
+
+  const desc = getLessonShortDescription({
+    titre: 'Mise en forme de texte',
+    contenu: '# Mise en forme de texte\nApprenons à modifier la police, la taille et la couleur d’un texte.',
+    resume: '',
+  });
+  assert.equal(desc, 'Apprenons à modifier la police, la taille et la couleur d’un texte.');
+
+  const fallbackDesc = getLessonShortDescription({
+    titre: 'Mise en forme de texte',
+    contenu: '',
+    resume: '',
+  });
+  assert.equal(fallbackDesc, 'Apprenons à mettre en forme un texte sur ordinateur.');
+});
+
+test('computeLessonProgress and computeLessonsSummaryStats calculate strictly from real Firebase records', () => {
+  const l1: Lesson = {
+    id: 'l-1',
+    codeEcole: 'ECOLE-1',
+    classe: '1APIC',
+    niveau: '1APIC',
+    groupe: 'Tous',
+    titre: 'Mise en forme de texte',
+    contenu: 'Texte Word',
+    resume: 'Texte Word',
+    resumePDF_URL: '',
+    recherche_URL: 'https://youtu.be/abc123',
+    statut: 'publie',
+    createdAt: '2026-10-01T10:00:00Z',
+  };
+  const l2: Lesson = {
+    id: 'l-2',
+    codeEcole: 'ECOLE-1',
+    classe: '1APIC',
+    niveau: '1APIC',
+    groupe: 'A',
+    titre: 'Le clavier',
+    contenu: 'Touches du clavier',
+    resume: 'Touches du clavier',
+    resumePDF_URL: '',
+    statut: 'publie',
+    createdAt: '2026-02-01T10:00:00Z',
+  };
+
+  const exercises: Exercise[] = [
+    {
+      id: 'ex-1',
+      lessonId: 'l-1',
+      type: 'exercice',
+      questions: [
+        {
+          id: 'q1',
+          question: 'Q1',
+          type: 'QCM',
+          choix: ['A', 'B'],
+          bonneReponse: 'A',
+          explication: 'ok',
+          points: 20,
+        },
+      ],
+      statut: 'publie',
+      totalSur20: 20,
+    },
+    {
+      id: 'ev-1',
+      lessonId: 'l-1',
+      type: 'evaluation',
+      questions: [
+        {
+          id: 'q2',
+          question: 'Q2',
+          type: 'QCM',
+          choix: ['A', 'B'],
+          bonneReponse: 'A',
+          explication: 'ok',
+          points: 20,
+        },
+      ],
+      statut: 'publie',
+      totalSur20: 20,
+    },
+  ];
+
+  // Student completed l-1 resume (opened), exercice (via result), evaluation (via result), recherche (via work)
+  const results: Result[] = [
+    { id: 'r1', studentId: 'st-1', lessonId: 'l-1', type: 'exercice', score: 18, date: '2026-10-02' },
+    { id: 'r2', studentId: 'st-1', lessonId: 'l-1', type: 'evaluation', score: 19, date: '2026-10-03' },
+  ];
+  const recherches: StudentRechercheWork[] = [
+    {
+      id: 'rec-1',
+      eleveId: 'st-1',
+      nomEleve: 'BENALI AYA',
+      classe: '1APIC',
+      groupe: 'Groupe A',
+      prof: 'Mahfoud Mustapha',
+      type: 'texte',
+      contenu: 'Recherche Word',
+      lessonId: 'l-1',
+      date: '2026-10-04',
+      statut: 'valide',
+    },
+  ];
+
+  const p1 = computeLessonProgress({
+    lesson: l1,
+    exercises,
+    results,
+    exerciseSubmissions: [],
+    recherches,
+    studentId: 'st-1',
+    isResumeOpened: true,
+  });
+  assert.equal(p1.progressPercent, 100);
+  assert.equal(p1.completed, true);
+
+  const p2 = computeLessonProgress({
+    lesson: l2,
+    exercises,
+    results,
+    exerciseSubmissions: [],
+    recherches,
+    studentId: 'st-1',
+    isResumeOpened: false,
+  });
+  assert.equal(p2.progressPercent, 0);
+  assert.equal(p2.completed, false);
+
+  const summary = computeLessonsSummaryStats({
+    lessons: [l1, l2],
+    exercises,
+    results,
+    exerciseSubmissions: [],
+    recherches,
+    studentId: 'st-1',
+    openedLessonIds: new Set(['l-1']),
+  });
+  assert.deepEqual(summary, {
+    totalLessons: 2,
+    completedLessons: 1,
+    progressPercent: 50,
+    remainingLessons: 1,
+  });
+
+  const guestSummary = computeLessonsSummaryStats({
+    lessons: [l1, l2],
+    exercises,
+    results,
+    exerciseSubmissions: [],
+    recherches,
+    studentId: null,
+    isProfMode: false,
+  });
+  assert.deepEqual(guestSummary, {
+    totalLessons: 2,
+    completedLessons: 0,
+    progressPercent: 0,
+    remainingLessons: 2,
+  });
+});
+
+test('filterLessonsAdvanced combines search, year, group, and status filters without leaking hidden student lessons', () => {
+  const lessons: Lesson[] = [
+    {
+      id: 'l-pub-2627',
+      codeEcole: 'E1',
+      classe: '1APIC',
+      niveau: '1APIC',
+      groupe: 'A',
+      titre: 'Mise en forme de texte',
+      contenu: 'Police et couleur',
+      resume: 'Police et couleur',
+      resumePDF_URL: '',
+      statut: 'publie',
+      masquee: false,
+      createdAt: '2026-10-12T08:00:00Z',
+    },
+    {
+      id: 'l-draft-2526',
+      codeEcole: 'E1',
+      classe: '1APIC',
+      niveau: '1APIC',
+      groupe: 'Tous',
+      titre: 'Algorithmique',
+      contenu: 'Boucles',
+      resume: 'Boucles',
+      resumePDF_URL: '',
+      statut: 'brouillon',
+      masquee: false,
+      createdAt: '2026-02-12T08:00:00Z',
+    },
+    {
+      id: 'l-hidden',
+      codeEcole: 'E1',
+      classe: '1APIC',
+      niveau: '1APIC',
+      groupe: 'Tous',
+      titre: 'Leçon masquée',
+      contenu: 'Secret',
+      resume: 'Secret',
+      resumePDF_URL: '',
+      statut: 'publie',
+      masquee: true,
+      createdAt: '2026-10-12T08:00:00Z',
+    },
+  ];
+
+  assert.deepEqual(extractAvailableSchoolYears(lessons), ['2026-2027', '2025-2026']);
+
+  assert.deepEqual(
+    filterLessonsAdvanced(lessons, {
+      statusFilter: 'publie',
+      yearFilter: '2026-2027',
+      groupFilter: 'A',
+      searchQuery: 'texte',
+      isStudentOnly: true,
+    }).map((l) => l.id),
+    ['l-pub-2627']
+  );
+
+  // Even with statusFilter: 'all', hidden lessons never leak in student mode
+  assert.deepEqual(
+    filterLessonsAdvanced(lessons, {
+      statusFilter: 'all',
+      isStudentOnly: true,
+    }).map((l) => l.id),
+    ['l-pub-2627', 'l-draft-2526']
+  );
+});
+
