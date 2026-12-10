@@ -1370,6 +1370,24 @@ export function useRobotixData() {
     [requireProfAuthForWrite, reportWriteError]
   );
 
+  const deleteRechercheWork = useCallback(
+    async (workId: string) => {
+      requireProfAuthForWrite('supprimer un travail de recherche');
+      setFirestoreError(null);
+      try {
+        await deleteDoc(doc(db, 'recherches', workId));
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `recherches/${workId}`,
+          'supprimer le travail de recherche'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
   const loading = !(loadedFlags.schools && loadedFlags.students && loadedFlags.requests);
 
   return {
@@ -1416,5 +1434,6 @@ export function useRobotixData() {
     uploadStudentRechercheDocx,
     deleteStudentRechercheWork,
     validateRechercheWork,
+    deleteRechercheWork,
   };
 }

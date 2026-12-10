@@ -418,6 +418,7 @@ export default function App() {
             onDeleteExerciseSubmission={data.deleteExerciseSubmission}
             onValidateExerciseSubmission={data.validateExerciseSubmission}
             onValidateRechercheWork={data.validateRechercheWork}
+            onDeleteRechercheWork={data.deleteRechercheWork}
             onDeleteResult={data.deleteResult}
             profEmail={profUser?.email ?? null}
             onLogoutProf={handleLogoutProf}

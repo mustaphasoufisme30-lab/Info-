@@ -106,6 +106,7 @@ interface ProfDashboardViewProps {
     statutValidation: 'valide' | 'non_valide'
   ) => Promise<void>;
   onValidateRechercheWork: (workId: string, statut: RechercheWorkStatus) => Promise<void>;
+  onDeleteRechercheWork: (workId: string) => Promise<void>;
   onDeleteResult: (resultId: string) => Promise<void>;
   profEmail: string | null;
   onLogoutProf: () => Promise<void> | void;
@@ -140,6 +141,7 @@ export function ProfDashboardView({
   onDeleteExerciseSubmission,
   onValidateExerciseSubmission,
   onValidateRechercheWork,
+  onDeleteRechercheWork,
   onDeleteResult,
   profEmail,
   onLogoutProf,
@@ -159,6 +161,8 @@ export function ProfDashboardView({
   const [deletingStudent, setDeletingStudent] = useState(false);
   const [resultToDelete, setResultToDelete] = useState<Result | null>(null);
   const [deletingResult, setDeletingResult] = useState(false);
+  const [rechercheToDelete, setRechercheToDelete] = useState<StudentRechercheWork | null>(null);
+  const [deletingRecherche, setDeletingRecherche] = useState(false);
   const [validatingSubId, setValidatingSubId] = useState<string | null>(null);
   const [validatingRechercheId, setValidatingRechercheId] = useState<string | null>(null);
   const [openingPdfId, setOpeningPdfId] = useState<string | null>(null);
@@ -1322,6 +1326,17 @@ export function ProfDashboardView({
                           <span>{isBusy ? 'Validation…' : 'Valider'}</span>
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        data-testid={`prof-delete-recherche-${rec.id}`}
+                        aria-label={`Supprimer la recherche de ${studentDisplayName}`}
+                        onClick={() => setRechercheToDelete(rec)}
+                        className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Supprimer</span>
+                      </button>
                     </div>
                   </div>
                 );
@@ -1933,6 +1948,73 @@ export function ProfDashboardView({
                 className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-bold transition-colors"
               >
                 {deletingResult ? 'Suppression…' : 'Oui'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CONFIRMATION SUPPRESSION RECHERCHE */}
+      {rechercheToDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-recherche-title"
+          data-testid="confirm-delete-recherche-modal"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3
+              id="confirm-delete-recherche-title"
+              className="font-display text-lg font-extrabold text-slate-900"
+            >
+              Supprimer cette recherche ?
+            </h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Le travail de recherche de{' '}
+              <strong>
+                {(() => {
+                  const matched = students.find((s) => s.id === rechercheToDelete.eleveId);
+                  return matched
+                    ? `${matched.nom} ${matched.prenom}`.trim()
+                    : rechercheToDelete.nomEleve;
+                })()}
+              </strong>{' '}
+              {rechercheToDelete.lessonTitre ? (
+                <>
+                  (leçon : <strong>{rechercheToDelete.lessonTitre}</strong>)
+                </>
+              ) : null}{' '}
+              sera supprimé définitivement. L&apos;élève ne sera pas supprimé.
+            </p>
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingRecherche}
+                onClick={() => setRechercheToDelete(null)}
+                className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition-colors"
+              >
+                Non
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-delete-recherche-yes"
+                disabled={deletingRecherche}
+                onClick={async () => {
+                  const targetId = rechercheToDelete.id;
+                  setDeletingRecherche(true);
+                  try {
+                    await runProfAction(async () => {
+                      await onDeleteRechercheWork(targetId);
+                      setRechercheToDelete(null);
+                    });
+                  } finally {
+                    setDeletingRecherche(false);
+                  }
+                }}
+                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-bold transition-colors"
+              >
+                {deletingRecherche ? 'Suppression…' : 'Oui'}
               </button>
             </div>
           </div>
