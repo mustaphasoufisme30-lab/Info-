@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Bell,
   BookOpen,
+  CheckCheck,
   ChevronDown,
   ExternalLink,
   FileSpreadsheet,
@@ -16,7 +18,12 @@ import {
 } from 'lucide-react';
 import type { ActiveTab, Student } from '../types';
 import { useLanguage } from '../context/LanguageContext';
-import { ONLINE_SOFTWARE_LINKS } from '../utils/robotixLogic';
+import { formatLevelForLang } from '../utils/i18n';
+import {
+  ONLINE_SOFTWARE_LINKS,
+  getAvatarEmoji,
+  type AppNotificationItem,
+} from '../utils/robotixLogic';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface TopNavProps {
@@ -27,6 +34,8 @@ interface TopNavProps {
   isProfMode: boolean;
   profEmail?: string | null;
   pendingCount: number;
+  notifications?: AppNotificationItem[];
+  onOpenLessonFromNotification?: (lessonId: string) => void;
   onClickModeProf: () => void;
   onLogoutProf?: () => void;
 }
@@ -83,15 +92,70 @@ export function TopNav({
   isProfMode,
   profEmail = null,
   pendingCount,
+  notifications = [],
+  onOpenLessonFromNotification,
   onClickModeProf,
   onLogoutProf,
 }: TopNavProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [desktopHoverOpen, setDesktopHoverOpen] = useState(false);
   const [desktopPinnedOpen, setDesktopPinnedOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [notifMenuOpen, setNotifMenuOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   const mobileBarRef = useRef<HTMLElement>(null);
+
+  const notifStorageKey = `robotix_read_notifs_${student?.id ?? (isProfMode ? 'prof' : 'guest')}`;
+  const [readNotifIds, setReadNotifIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(notifStorageKey);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(notifStorageKey);
+      setReadNotifIds(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      setReadNotifIds([]);
+    }
+  }, [notifStorageKey]);
+
+  const unreadNotifications = notifications.filter((n) => !readNotifIds.includes(n.id));
+  const unreadNotifCount = unreadNotifications.length;
+
+  const persistReadNotifs = (nextIds: string[]) => {
+    setReadNotifIds(nextIds);
+    try {
+      localStorage.setItem(notifStorageKey, JSON.stringify(nextIds));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const handleMarkAllNotifsRead = () => {
+    const merged = Array.from(new Set([...readNotifIds, ...notifications.map((n) => n.id)]));
+    persistReadNotifs(merged);
+  };
+
+  const handleOpenNotification = (item: AppNotificationItem) => {
+    if (!readNotifIds.includes(item.id)) {
+      persistReadNotifs([...readNotifIds, item.id]);
+    }
+    setNotifMenuOpen(false);
+    setProfileMenuOpen(false);
+    closeDesktopMenu();
+    setMobileMenuOpen(false);
+    if (item.lessonId && onOpenLessonFromNotification) {
+      onOpenLessonFromNotification(item.lessonId);
+      return;
+    }
+    onSelectTab(item.targetTab);
+  };
 
   const desktopMenuOpen = desktopHoverOpen || desktopPinnedOpen;
 
@@ -108,12 +172,16 @@ export function TopNav({
       if (!inHeader && !inMobileBar) {
         closeDesktopMenu();
         setMobileMenuOpen(false);
+        setProfileMenuOpen(false);
+        setNotifMenuOpen(false);
       }
     };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         closeDesktopMenu();
         setMobileMenuOpen(false);
+        setProfileMenuOpen(false);
+        setNotifMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -141,6 +209,8 @@ export function TopNav({
   const handleSelectNavTab = (tab: Exclude<ActiveTab, 'prof'>) => {
     closeDesktopMenu();
     setMobileMenuOpen(false);
+    setProfileMenuOpen(false);
+    setNotifMenuOpen(false);
     onSelectTab(tab);
   };
 
@@ -148,10 +218,10 @@ export function TopNav({
     <>
       <header
         ref={headerRef}
-        className="sticky top-0 z-30 bg-gradient-to-b from-[#EFF6FF]/95 via-white/95 to-white/95 backdrop-blur-md border-b border-blue-100/80 shadow-[0_2px_14px_rgba(30,58,138,0.05)]"
+        className="md:sticky md:top-0 z-30 bg-gradient-to-b from-[#EFF6FF]/95 via-white/95 to-white/95 backdrop-blur-md border-b border-blue-100/80 shadow-[0_2px_14px_rgba(30,58,138,0.05)]"
       >
-        {/* Top Brand + Language + Profile + Actions Row */}
-        <div className="max-w-6xl mx-auto px-2.5 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-4">
+        {/* Top Brand + Language + Notifications + Student Profile + Mode Prof Row */}
+        <div className="relative max-w-6xl mx-auto px-2.5 sm:px-6 py-2 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-4">
           {/* Left: Mascot + Brand Title + Slogan */}
           <button
             type="button"
@@ -172,17 +242,212 @@ export function TopNav({
             </div>
           </button>
 
-          {/* Right: Language Switcher + Prof/Logout + Profile Icon */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Right: Language Switcher + Notifications Bell + Student Profile Dropdown + Mode Prof */}
+          <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 shrink-0">
             <LanguageSwitcher compact />
 
-            {isProfMode && profEmail && (
-              <span
-                title={profEmail}
-                className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900 max-w-[150px] truncate"
+            {/* Notification Bell Icon + Dropdown */}
+            <div className="sm:relative">
+              <button
+                type="button"
+                data-testid="notifications-bell-btn"
+                aria-label={t.notificationsLabel}
+                aria-expanded={notifMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => {
+                  setNotifMenuOpen((prev) => !prev);
+                  setProfileMenuOpen(false);
+                }}
+                className={`relative w-9 h-9 rounded-full border flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                  notifMenuOpen
+                    ? 'border-blue-400 bg-blue-50 text-blue-700'
+                    : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                }`}
               >
-                {profEmail}
-              </span>
+                <Bell className="w-4 h-4" aria-hidden="true" />
+                {unreadNotifCount > 0 && (
+                  <span
+                    data-testid="notifications-badge-count"
+                    className="absolute -top-1 -end-1 min-w-[18px] h-[18px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-extrabold flex items-center justify-center ring-2 ring-white tabular-nums"
+                  >
+                    {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                  </span>
+                )}
+              </button>
+
+              {notifMenuOpen && (
+                <div
+                  role="menu"
+                  data-testid="notifications-menu"
+                  aria-label={t.notificationsLabel}
+                  className="absolute inset-x-2.5 sm:inset-x-auto sm:end-0 top-full mt-1.5 sm:mt-2 sm:w-80 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-50 animate-card-enter"
+                >
+                  <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-slate-900 uppercase tracking-wide">
+                      {t.notificationsLabel}
+                    </span>
+                    {unreadNotifCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllNotifsRead}
+                        className="text-[11px] font-bold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t.notificationsMarkAllRead}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {notifications.length === 0 ? (
+                    <div className="px-4 py-6 text-center text-xs text-slate-500">
+                      {t.notificationsEmpty}
+                    </div>
+                  ) : (
+                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                      {notifications.map((item) => {
+                        const isUnread = !readNotifIds.includes(item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleOpenNotification(item)}
+                            className={`w-full px-4 py-2.5 text-start hover:bg-slate-50 transition-colors flex items-start gap-2.5 ${
+                              isUnread ? 'bg-blue-50/40' : ''
+                            }`}
+                          >
+                            <span
+                              className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
+                                item.tone === 'emerald'
+                                  ? 'bg-emerald-500'
+                                  : item.tone === 'rose'
+                                    ? 'bg-rose-500'
+                                    : item.tone === 'amber'
+                                      ? 'bg-amber-500'
+                                      : 'bg-blue-600'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-slate-900 leading-snug line-clamp-2">
+                                {item.title}
+                              </p>
+                              <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                {item.subtitle}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Student Profile Pill + Dropdown Submenu (Avatar/Photo + Name -> Full Name, Mon Profil, Déconnexion) */}
+            {student ? (
+              <div className="relative">
+                <button
+                  type="button"
+                  data-testid="student-profile-trigger"
+                  aria-expanded={profileMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label={`${student.prenom} ${student.nom}`}
+                  onClick={() => {
+                    setProfileMenuOpen((prev) => !prev);
+                    setNotifMenuOpen(false);
+                  }}
+                  className={`h-9 ps-1 pe-2.5 rounded-full border flex items-center gap-1.5 sm:gap-2 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    profileMenuOpen || activeTab === 'profil'
+                      ? 'border-blue-400 bg-blue-50/70'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  {student.photo_URL ? (
+                    <img
+                      src={student.photo_URL}
+                      alt={`${student.prenom} ${student.nom}`}
+                      className="w-7 h-7 rounded-full object-cover border border-blue-200 shrink-0"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center text-sm shrink-0"
+                    >
+                      {getAvatarEmoji(student.avatar)}
+                    </span>
+                  )}
+                  <span className="text-xs font-extrabold text-slate-800 uppercase max-w-[74px] sm:max-w-[110px] truncate">
+                    {student.prenom}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform duration-150 ${
+                      profileMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {profileMenuOpen && (
+                  <div
+                    role="menu"
+                    data-testid="student-profile-menu"
+                    aria-label={`${student.prenom} ${student.nom}`}
+                    className="absolute end-0 top-full mt-2 w-56 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-50 animate-card-enter"
+                  >
+                    <div className="px-4 py-2.5 border-b border-slate-100">
+                      <p className="text-sm font-extrabold text-slate-900 uppercase truncate">
+                        {student.prenom} {student.nom}
+                      </p>
+                      <p className="text-xs font-medium text-slate-500 mt-0.5 truncate">
+                        {formatLevelForLang(student.classe, lang)} · {student.groupe}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="student-menu-profil"
+                      onClick={() => handleSelectNavTab('profil')}
+                      className="w-full px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 text-start transition-colors"
+                    >
+                      <User className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+                      <span>{t.navProfil}</span>
+                    </button>
+
+                    {onLogoutStudent && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="student-menu-logout"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          onLogoutStudent();
+                        }}
+                        className="w-full px-4 py-2.5 text-sm font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 text-start border-t border-slate-100 transition-colors"
+                      >
+                        <LogOut className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
+                        <span>{t.logout}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleSelectNavTab('profil')}
+                aria-label={t.navProfil}
+                title={t.navProfil}
+                className={`w-9 h-9 rounded-full p-0.5 flex items-center justify-center shrink-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                  activeTab === 'profil'
+                    ? 'ring-2 ring-blue-600 ring-offset-2 bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm'
+                    : 'border-2 border-blue-500/80 bg-gradient-to-br from-blue-500 to-blue-700 text-white hover:scale-105 shadow-xs'
+                }`}
+              >
+                <User className="w-4 h-4" aria-hidden="true" />
+              </button>
             )}
 
             <button
@@ -190,10 +455,10 @@ export function TopNav({
               onClick={onClickModeProf}
               aria-label={isProfMode ? t.espaceProf : t.modeProf}
               title={isProfMode ? t.espaceProf : t.modeProf}
-              className={`px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                 isProfMode
                   ? 'bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-xs'
-                  : 'text-slate-600 hover:text-blue-700 bg-white/90 hover:bg-blue-50 border border-blue-100'
+                  : 'text-slate-600 hover:text-blue-700 bg-white hover:bg-blue-50 border border-slate-200'
               }`}
             >
               {isProfMode ? (
@@ -201,26 +466,11 @@ export function TopNav({
               ) : (
                 <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               )}
-              <span className="hidden lg:inline">
-                {isProfMode ? t.espaceProf : t.modeProf}
-              </span>
+              <span>{isProfMode ? t.espaceProf : t.modeProf}</span>
               {isProfMode && pendingCount > 0 && (
                 <span className="font-mono text-[11px] font-bold">({pendingCount})</span>
               )}
             </button>
-
-            {student && onLogoutStudent && (
-              <button
-                type="button"
-                onClick={onLogoutStudent}
-                aria-label={t.logout}
-                title={`${t.logout} (${student.prenom} ${student.nom})`}
-                className="px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 border border-rose-200 bg-rose-50/90 text-rose-700 hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
-              >
-                <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden xl:inline">{t.logout}</span>
-              </button>
-            )}
 
             {isProfMode && onLogoutProf && (
               <button
@@ -228,39 +478,12 @@ export function TopNav({
                 onClick={onLogoutProf}
                 aria-label="Déconnexion Professeur"
                 title={profEmail ? `Déconnexion (${profEmail})` : 'Déconnexion'}
-                className="px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 border border-rose-200 bg-rose-50/90 text-rose-700 hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                className="px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 border border-rose-200 bg-rose-50/90 text-rose-700 hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
               >
                 <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden xl:inline">{t.logout}</span>
               </button>
             )}
-
-            {/* Profile circular icon button */}
-            <button
-              type="button"
-              onClick={() => handleSelectNavTab('profil')}
-              aria-label={t.navProfil}
-              title={
-                student
-                  ? `${student.prenom} ${student.nom} — ${t.navProfil}`
-                  : t.navProfil
-              }
-              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full p-0.5 flex items-center justify-center shrink-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                activeTab === 'profil'
-                  ? 'ring-2 ring-blue-600 ring-offset-2 bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm'
-                  : 'border-2 border-blue-500/80 bg-gradient-to-br from-blue-500 to-blue-700 text-white hover:scale-105 shadow-xs'
-              }`}
-            >
-              {student?.photo_URL ? (
-                <img
-                  src={student.photo_URL}
-                  alt={`${student.prenom} ${student.nom}`}
-                  className="w-full h-full rounded-full object-cover"
-                />
-              ) : (
-                <User className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
-              )}
-            </button>
           </div>
         </div>
 

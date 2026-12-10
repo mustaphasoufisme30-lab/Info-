@@ -53,6 +53,9 @@ export interface UiTranslations {
   navExcelOnline: string;
   navExcelSubtitle: string;
   logout: string;
+  notificationsLabel: string;
+  notificationsEmpty: string;
+  notificationsMarkAllRead: string;
   modeProf: string;
   espaceProf: string;
   espaceParent: string;
@@ -296,6 +299,9 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navExcelOnline: 'Excel عبر الإنترنت',
     navExcelSubtitle: 'فتح Google Sheets',
     logout: 'خروج',
+    notificationsLabel: 'الإشعارات',
+    notificationsEmpty: 'لا توجد إشعارات جديدة حالياً',
+    notificationsMarkAllRead: 'تحديد الكل كمقروء',
     modeProf: 'فضاء الأستاذ',
     espaceProf: 'فضاء الأستاذ',
     espaceParent: 'فضاء الولي',
@@ -532,6 +538,9 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navExcelOnline: 'Excel en ligne',
     navExcelSubtitle: 'Ouvrir avec Google Sheets',
     logout: 'Déconnexion',
+    notificationsLabel: 'Notifications',
+    notificationsEmpty: 'Aucune notification pour le moment',
+    notificationsMarkAllRead: 'Tout marquer comme lu',
     modeProf: 'Mode Prof',
     espaceProf: 'Espace Prof',
     espaceParent: 'espace parent',
@@ -771,6 +780,9 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navExcelOnline: 'Excel Online',
     navExcelSubtitle: 'Open with Google Sheets',
     logout: 'Sign out',
+    notificationsLabel: 'Notifications',
+    notificationsEmpty: 'No notifications yet',
+    notificationsMarkAllRead: 'Mark all as read',
     modeProf: 'Teacher Mode',
     espaceProf: 'Teacher Space',
     espaceParent: 'Parent Space',

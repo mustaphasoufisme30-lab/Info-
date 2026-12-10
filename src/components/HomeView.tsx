@@ -155,7 +155,7 @@ export function HomeView({
           </div>
 
           <div className="lg:col-span-4 flex justify-center lg:justify-end">
-            <div className="w-full max-w-[360px] lg:max-w-none bg-blue-600 rounded-2xl border-2 border-white/25 overflow-hidden shadow-md h-[175px] sm:h-[195px] lg:h-[205px] flex items-center justify-center">
+            <div className="w-full max-w-[340px] lg:max-w-none bg-blue-600 rounded-2xl border-2 border-white/25 overflow-hidden shadow-md h-[160px] sm:h-[180px] lg:h-[190px] flex items-center justify-center">
               {!heroErr ? (
                 <img
                   src="https://www.stjowelk.be/assets/images/infra-informatique.jpg"

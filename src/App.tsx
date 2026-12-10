@@ -14,7 +14,11 @@ import {
 } from './firebase';
 import { useRobotixData } from './hooks/useRobotixData';
 import type { ActiveTab, Lesson } from './types';
-import { formatFirebaseAuthError } from './utils/robotixLogic';
+import {
+  buildAppNotifications,
+  formatFirebaseAuthError,
+  splitExerciseSubmissionsByValidation,
+} from './utils/robotixLogic';
 import { IdentificationView } from './components/IdentificationView';
 import { TopNav } from './components/TopNav';
 import { HomeView } from './components/HomeView';
@@ -171,9 +175,25 @@ export default function App() {
   };
 
   const isAuthenticated = Boolean(activeStudent) || isProfMode || isAutostartPreview;
+  const pendingExercisesCount = splitExerciseSubmissionsByValidation(
+    data.exerciseSubmissions
+  ).pending.length;
   const totalPendingNotifications =
     data.requests.length +
-    data.ateliers.filter((a) => a.statut === 'en_attente').length;
+    data.ateliers.filter((a) => a.statut === 'en_attente').length +
+    pendingExercisesCount;
+  const topNavNotifications = buildAppNotifications({
+    student: activeStudent,
+    isProfMode,
+    schoolCode: primarySchool?.codeEcole,
+    lessons: data.lessons,
+    exercises: data.exercises,
+    results: data.results,
+    exerciseSubmissions: data.exerciseSubmissions,
+    recherches: data.recherches,
+    requests: data.requests,
+    ateliers: data.ateliers,
+  });
 
   // Écran de chargement initial bref pendant la connexion Firestore
   if (data.loading && !isProfMode && !isAutostartPreview) {
@@ -292,6 +312,11 @@ export default function App() {
         isProfMode={isProfMode}
         profEmail={profUser?.email ?? null}
         pendingCount={totalPendingNotifications}
+        notifications={topNavNotifications}
+        onOpenLessonFromNotification={(lessonId) => {
+          setHomeLessonId(lessonId);
+          setActiveTab('lecons');
+        }}
         onClickModeProf={handleOpenModeProf}
         onLogoutProf={handleLogoutProf}
       />

@@ -1,4 +1,5 @@
 import type {
+  ActiveTab,
   Atelier,
   AvatarKey,
   Exercise,
@@ -12,6 +13,7 @@ import type {
   Student,
   StudentExerciseSubmission,
   StudentRechercheWork,
+  StudentRequest,
   TargetGroupe,
 } from '../types';
 
@@ -1977,5 +1979,144 @@ export function filterLessonsAdvanced(
     }
     return true;
   });
+}
+
+export interface AppNotificationItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  targetTab: ActiveTab;
+  lessonId?: string;
+  tone: 'emerald' | 'blue' | 'amber' | 'rose';
+}
+
+export function buildAppNotifications(params: {
+  student: Student | null;
+  isProfMode: boolean;
+  schoolCode?: string;
+  lessons: Lesson[];
+  exercises: Exercise[];
+  results: Result[];
+  exerciseSubmissions: StudentExerciseSubmission[];
+  recherches: StudentRechercheWork[];
+  requests: StudentRequest[];
+  ateliers: Atelier[];
+}): AppNotificationItem[] {
+  const {
+    student,
+    isProfMode,
+    schoolCode,
+    lessons,
+    exercises,
+    results,
+    exerciseSubmissions,
+    recherches,
+    requests,
+    ateliers,
+  } = params;
+
+  const items: AppNotificationItem[] = [];
+
+  if (isProfMode) {
+    if (requests.length > 0) {
+      items.push({
+        id: `prof-requests-${requests.length}`,
+        title: `${requests.length} demande${requests.length > 1 ? 's' : ''} d'accès en attente`,
+        subtitle: 'Valider les nouveaux élèves inscrits',
+        targetTab: 'prof',
+        tone: 'amber',
+      });
+    }
+    const pendingExercises = splitExerciseSubmissionsByValidation(exerciseSubmissions).pending;
+    if (pendingExercises.length > 0) {
+      items.push({
+        id: `prof-exercises-${pendingExercises.length}`,
+        title: `${pendingExercises.length} exercice${pendingExercises.length > 1 ? 's' : ''} à valider`,
+        subtitle: 'Corriger les fichiers envoyés par les élèves',
+        targetTab: 'prof',
+        tone: 'blue',
+      });
+    }
+    const pendingAteliers = ateliers.filter((a) => a.statut === 'en_attente');
+    if (pendingAteliers.length > 0) {
+      items.push({
+        id: `prof-ateliers-${pendingAteliers.length}`,
+        title: `${pendingAteliers.length} atelier${pendingAteliers.length > 1 ? 's' : ''} à valider`,
+        subtitle: 'Examiner les projets avant publication',
+        targetTab: 'prof',
+        tone: 'emerald',
+      });
+    }
+    return items;
+  }
+
+  if (!student) {
+    return items;
+  }
+
+  // 1. Exercices corrigés par le prof
+  for (const sub of exerciseSubmissions) {
+    if (sub.studentId !== student.id) continue;
+    if (sub.statutValidation === 'valide') {
+      items.push({
+        id: `ex-valide-${sub.id}`,
+        title: `Exercice validé : ${sub.lessonTitre}`,
+        subtitle: sub.fichier_nom,
+        targetTab: 'lecons',
+        lessonId: sub.lessonId,
+        tone: 'emerald',
+      });
+    } else if (sub.statutValidation === 'non_valide') {
+      items.push({
+        id: `ex-nonvalide-${sub.id}`,
+        title: `Exercice à revoir : ${sub.lessonTitre}`,
+        subtitle: sub.fichier_nom,
+        targetTab: 'lecons',
+        lessonId: sub.lessonId,
+        tone: 'rose',
+      });
+    }
+  }
+
+  // 2. Recherches validées par le prof
+  for (const rec of recherches) {
+    if (rec.eleveId !== student.id || rec.statut !== 'valide') continue;
+    items.push({
+      id: `rec-valide-${rec.id}`,
+      title: `Recherche validée : ${rec.lessonTitre || 'Travail de recherche'}`,
+      subtitle: rec.fichierNom || 'Travail texte',
+      targetTab: 'lecons',
+      lessonId: rec.lessonId,
+      tone: 'emerald',
+    });
+  }
+
+  // 3. Leçons publiées à découvrir / compléter pour l'élève
+  const studentLessons = filterLessonsForStudent(lessons, student, schoolCode).filter(
+    (l) => l.statut === 'publie' && l.masquee !== true
+  );
+  for (const lesson of studentLessons) {
+    const progress = computeLessonProgress({
+      lesson,
+      exercises,
+      results,
+      exerciseSubmissions,
+      recherches,
+      studentId: student.id,
+      isProfMode: false,
+    });
+    if (!progress.completed) {
+      items.push({
+        id: `lesson-todo-${lesson.id}`,
+        title: `Leçon disponible : ${lesson.titre}`,
+        subtitle: `${lesson.classe} · Progression ${progress.progressPercent}%`,
+        targetTab: 'lecons',
+        lessonId: lesson.id,
+        tone: 'blue',
+      });
+    }
+  }
+
+  return items.slice(0, 12);
 }
 

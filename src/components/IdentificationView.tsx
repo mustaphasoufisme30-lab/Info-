@@ -9,6 +9,13 @@ import {
   RotateCcw,
   LogIn,
   ImagePlus,
+  BookOpen,
+  Award,
+  Wrench,
+  School as SchoolIcon,
+  Monitor,
+  Users,
+  UserPlus,
 } from 'lucide-react';
 import { db } from '../firebase';
 import type {
@@ -55,6 +62,10 @@ interface IdentificationViewProps {
   onResetPending: () => void;
   onOpenProfModal: () => void;
   onOpenParentModal: () => void;
+}
+
+function stripLeadingEmoji(text: string): string {
+  return text.replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F]+\s*/u, '');
 }
 
 export function IdentificationView({
@@ -239,7 +250,7 @@ export function IdentificationView({
               aria-label={t.espaceParent}
               className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
             >
-              <span aria-hidden="true">👨‍👩‍👧</span>
+              <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{t.espaceParent}</span>
             </button>
             <button
@@ -274,49 +285,102 @@ export function IdentificationView({
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-          {/* Colonne gauche : Visuel de bienvenue + explication enfant */}
-          <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 flex flex-col justify-between">
-            <div>
-              <p className="text-sm font-semibold text-blue-600 mb-2">{t.idWelcomeBadge}</p>
-              <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight mb-4">
-                {t.idHeroTitle}
-              </h1>
-              <p className="text-slate-600 text-base leading-relaxed mb-6">
-                {t.idHeroBodyPrefix}
-                <strong className="text-slate-900">{t.idHeroBodyCode}</strong>
-                {t.idHeroBodySuffix}
-              </p>
-            </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-9 items-start">
+          {/* Colonne gauche : Bannière d'accueil moderne et personnalisée + photo réduite + rubriques cohérentes */}
+          <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col animate-card-enter">
+            {/* Bannière d'accueil personnalisée */}
+            <div className="relative overflow-hidden bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 px-6 py-6 sm:px-7 sm:py-7 text-white">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-16 -end-14 w-48 h-48 rounded-full bg-white/10 blur-2xl"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-16 -start-10 w-40 h-40 rounded-full bg-sky-300/15 blur-2xl"
+              />
 
-            <div className="rounded-2xl overflow-hidden bg-blue-50 border border-slate-100 aspect-[4/3] flex items-center justify-center">
-              {!imgError ? (
-                <img
-                  src="/src/assets/images/identification_robot_mascot_1796152916359.jpg"
-                  alt="Informatique collège"
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgError(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="text-center p-6">
-                  <div className="text-6xl mb-2">🤖</div>
-                  <p className="robotix-logo-brand font-bold text-blue-700">Informatique collège</p>
+              <div className="relative z-10 space-y-3">
+                <div className="inline-flex flex-wrap items-center gap-2 text-xs font-semibold text-blue-100">
+                  <SchoolIcon className="w-4 h-4 text-sky-200 shrink-0" aria-hidden="true" />
+                  <span>
+                    {primarySchool ? primarySchool.nomEcole : stripLeadingEmoji(t.homeDefaultSchool)}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{t.brandSlogan}</span>
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
                 </div>
-              )}
+
+                <p className="text-xs sm:text-sm font-semibold text-sky-100">
+                  {stripLeadingEmoji(t.idWelcomeBadge)}
+                </p>
+
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white leading-tight">
+                  {stripLeadingEmoji(t.idHeroTitle).replace(/\s*🚀\s*$/, '')}
+                </h1>
+
+                <p className="text-blue-100/95 text-sm leading-relaxed">
+                  {t.idHeroBodyPrefix}
+                  <strong className="text-white">{t.idHeroBodyCode}</strong>
+                  {t.idHeroBodySuffix}
+                </p>
+              </div>
             </div>
 
-            <div className="mt-6 pt-5 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
-              <span>{t.idFeatureLevels}</span>
-              <span aria-hidden="true">·</span>
-              <span>{t.idFeatureBadges}</span>
-              <span aria-hidden="true">·</span>
-              <span>{t.idFeatureAteliers}</span>
+            <div className="p-5 sm:p-6 flex flex-col gap-5">
+              {/* Photo légèrement réduite et encadrée */}
+              <div className="rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-xs w-full max-w-[300px] sm:max-w-[340px] lg:max-w-full mx-auto h-[160px] sm:h-[180px] lg:h-[195px] flex items-center justify-center animate-card-enter animate-delay-1">
+                {!imgError ? (
+                  <img
+                    src="/src/assets/images/identification_robot_mascot_1796152916359.jpg"
+                    alt="Informatique collège"
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgError(true)}
+                    className="w-full h-full object-cover object-center transition-transform duration-500 hover:scale-[1.03]"
+                  />
+                ) : (
+                  <div className="text-center p-5 flex flex-col items-center justify-center">
+                    <Monitor className="w-10 h-10 text-blue-600 mb-2" aria-hidden="true" />
+                    <p className="robotix-logo-brand font-bold text-blue-700">
+                      Informatique collège
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Rubriques avec icônes cohérentes et animations légères */}
+              <div className="grid grid-cols-3 gap-2.5 pt-4 border-t border-slate-100">
+                <div className="rounded-2xl bg-slate-50/80 border border-slate-100 p-2.5 sm:p-3 text-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs animate-card-enter animate-delay-1">
+                  <span className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 inline-flex items-center justify-center mx-auto mb-1.5">
+                    <BookOpen className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <p className="text-[11px] sm:text-xs font-bold text-slate-700 leading-snug">
+                    {stripLeadingEmoji(t.idFeatureLevels)}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50/80 border border-slate-100 p-2.5 sm:p-3 text-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs animate-card-enter animate-delay-2">
+                  <span className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 inline-flex items-center justify-center mx-auto mb-1.5">
+                    <Award className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <p className="text-[11px] sm:text-xs font-bold text-slate-700 leading-snug">
+                    {stripLeadingEmoji(t.idFeatureBadges)}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50/80 border border-slate-100 p-2.5 sm:p-3 text-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs animate-card-enter animate-delay-3">
+                  <span className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 inline-flex items-center justify-center mx-auto mb-1.5">
+                    <Wrench className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <p className="text-[11px] sm:text-xs font-bold text-slate-700 leading-snug">
+                    {stripLeadingEmoji(t.idFeatureAteliers)}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 
           {/* Colonne droite : Formulaire d'identification ou état d'attente */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 flex flex-col justify-start">
+          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 flex flex-col justify-start animate-card-enter animate-delay-2">
             {pendingRequest ? (
               <div className="text-center py-8 px-4 max-w-md mx-auto my-auto">
                 <div className="flex justify-center mb-5">
@@ -378,13 +442,14 @@ export function IdentificationView({
                     aria-selected={activeAuthTab === 'inscrire'}
                     aria-controls="panel-inscrire"
                     onClick={() => setActiveAuthTab('inscrire')}
-                    className={`w-full py-3.5 px-4 rounded-2xl text-sm sm:text-base font-bold border transition-colors whitespace-nowrap flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    className={`w-full py-3.5 px-4 rounded-2xl text-sm sm:text-base font-bold border transition-all whitespace-nowrap flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                       activeAuthTab === 'inscrire'
                         ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
                         : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
                     }`}
                   >
-                    {t.idTabRegister}
+                    <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{t.idTabRegister}</span>
                   </button>
                   <button
                     type="button"
@@ -393,18 +458,24 @@ export function IdentificationView({
                     aria-selected={activeAuthTab === 'connexion'}
                     aria-controls="panel-connexion"
                     onClick={() => setActiveAuthTab('connexion')}
-                    className={`w-full py-3.5 px-4 rounded-2xl text-sm sm:text-base font-bold border transition-colors whitespace-nowrap flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    className={`w-full py-3.5 px-4 rounded-2xl text-sm sm:text-base font-bold border transition-all whitespace-nowrap flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                       activeAuthTab === 'connexion'
                         ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
                         : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
                     }`}
                   >
-                    {t.idTabLogin}
+                    <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{t.idTabLogin}</span>
                   </button>
                 </div>
 
                 {activeAuthTab === 'inscrire' && (
-                  <div id="panel-inscrire" role="tabpanel" aria-labelledby="tab-inscrire">
+                  <div
+                    id="panel-inscrire"
+                    role="tabpanel"
+                    aria-labelledby="tab-inscrire"
+                    className="animate-card-enter"
+                  >
 
                 {schools.length === 0 && (
                   <div className="mb-5 rounded-2xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-900">
@@ -709,7 +780,12 @@ export function IdentificationView({
                 )}
 
                 {activeAuthTab === 'connexion' && (
-                  <div id="panel-connexion" role="tabpanel" aria-labelledby="tab-connexion">
+                  <div
+                    id="panel-connexion"
+                    role="tabpanel"
+                    aria-labelledby="tab-connexion"
+                    className="animate-card-enter"
+                  >
                     <div className="rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50/60 to-white border border-emerald-200 p-5">
                       <div className="mb-4">
                         <h3 className="font-display text-xl font-extrabold flex items-center gap-2">

@@ -46,6 +46,7 @@ import {
   filterExerciseSubmissionsForProf,
   filterExerciseSubmissionsForStudent,
   splitExerciseSubmissionsByValidation,
+  buildAppNotifications,
   filterRecherchesForProf,
   filterRecherchesForStudentAndLesson,
   findUnvalidatedExerciseResultsForSubmission,
@@ -1598,5 +1599,119 @@ test('filterLessonsAdvanced combines search, year, group, and status filters wit
     }).map((l) => l.id),
     ['l-pub-2627', 'l-draft-2526']
   );
+});
+
+test('buildAppNotifications builds real student and prof notifications from Firebase records', () => {
+  const student: Student = {
+    id: 'st-1',
+    nom: 'ALAMI',
+    prenom: 'DRISS',
+    classe: '1APIC',
+    groupe: 'Groupe A',
+    avatar: 'garcon',
+    points: 20,
+    badges: [],
+    derniereActivite: '2026-12-10',
+    codeEcole: 'INFO-2026',
+  };
+  const lessons: Lesson[] = [
+    {
+      id: 'l-1',
+      titre: 'La souris',
+      classe: '1APIC',
+      niveau: '1APIC',
+      groupe: 'Tous',
+      contenu: 'Contenu',
+      resume: 'Résumé',
+      resumePDF_URL: '',
+      statut: 'publie',
+      codeEcole: 'INFO-2026',
+    },
+    {
+      id: 'l-2',
+      titre: 'Le clavier',
+      classe: '1APIC',
+      niveau: '1APIC',
+      groupe: 'Tous',
+      contenu: 'Contenu',
+      resume: 'Résumé',
+      resumePDF_URL: '',
+      statut: 'publie',
+      codeEcole: 'INFO-2026',
+    },
+    {
+      id: 'l-hidden',
+      titre: 'Cachée',
+      classe: '1APIC',
+      niveau: '1APIC',
+      groupe: 'Tous',
+      contenu: 'Contenu',
+      resume: 'Résumé',
+      resumePDF_URL: '',
+      statut: 'publie',
+      masquee: true,
+      codeEcole: 'INFO-2026',
+    },
+  ];
+  const submissions: StudentExerciseSubmission[] = [
+    {
+      id: 'sub-1',
+      lessonId: 'l-1',
+      lessonTitre: 'La souris',
+      studentId: 'st-1',
+      eleveNom: 'ALAMI',
+      elevePrenom: 'DRISS',
+      classe: '1APIC',
+      groupe: 'Groupe A',
+      codeEcole: 'INFO-2026',
+      natureFichier: 'word',
+      fichier_nom: 'souris.docx',
+      fichier_taille_ko: 12,
+      fichier_data: 'data:text/plain;base64,QQ==',
+      statutValidation: 'valide',
+      dateEnvoi: '2026-12-10',
+    },
+  ];
+  const studentNotifs = buildAppNotifications({
+    student,
+    isProfMode: false,
+    schoolCode: 'INFO-2026',
+    lessons,
+    exercises: [],
+    results: [],
+    exerciseSubmissions: submissions,
+    recherches: [],
+    requests: [],
+    ateliers: [],
+  });
+  assert.equal(studentNotifs.length, 2);
+  assert.equal(studentNotifs[0].id, 'ex-valide-sub-1');
+  assert.equal(studentNotifs[1].id, 'lesson-todo-l-2');
+
+  const profNotifs = buildAppNotifications({
+    student: null,
+    isProfMode: true,
+    schoolCode: 'INFO-2026',
+    lessons,
+    exercises: [],
+    results: [],
+    exerciseSubmissions: [{ ...submissions[0], id: 'sub-2', statutValidation: '' }],
+    recherches: [],
+    requests: [
+      {
+        id: 'req-1',
+        nom: 'BENALI',
+        prenom: 'AYA',
+        classe: '1APIC',
+        groupe: 'Groupe A',
+        avatar: 'fille',
+        codeEcole: 'INFO-2026',
+        createdAt: '2026-12-10',
+      },
+    ],
+    ateliers: [],
+  });
+  assert.equal(profNotifs.length, 2);
+  assert.equal(profNotifs[0].targetTab, 'prof');
 });
 
