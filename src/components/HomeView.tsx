@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import {
   ArrowRight,
+  Award,
   BookOpen,
-  Wrench,
-  Trophy,
-  Heart,
-  Star,
   FileText,
+  Heart,
+  Monitor,
+  School as SchoolIcon,
+  Sparkles,
+  Star,
+  TrendingUp,
+  Wrench,
+  Zap,
 } from 'lucide-react';
 import type { ActiveTab, Atelier, Lesson, School, Student } from '../types';
 import {
@@ -30,6 +35,10 @@ interface HomeViewProps {
   isProfMode: boolean;
   onNavigate: (tab: ActiveTab) => void;
   onOpenLessonFromHome: (lesson: Lesson) => void;
+}
+
+function stripLeadingEmoji(text: string): string {
+  return text.replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F]+\s*/u, '');
 }
 
 export function HomeView({
@@ -58,83 +67,125 @@ export function HomeView({
         : lessons.slice(0, 4);
 
   const levelInfo = getRobotixLevel(student?.points ?? 0);
+  const lessonsSectionTitle = stripLeadingEmoji(
+    student
+      ? t.homeStudentLessons(formatLevelForLang(student.classe, lang), student.groupe)
+      : t.homeLatestLessons
+  );
+  const schoolDisplayName = school ? school.nomEcole : stripLeadingEmoji(t.homeDefaultSchool);
 
   return (
     <div className="space-y-8">
-      {/* Hero section 2-column balanced split */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      {/* Bannière d'accueil moderne et personnalisée + photo salle informatique légèrement réduite */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 p-6 sm:p-8 text-white shadow-lg shadow-blue-900/10 animate-card-enter">
         <div
-          className={`lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 flex flex-col ${
-            isProfMode ? 'justify-between' : 'justify-center'
-          }`}
-        >
-          <div>
-            <p className="text-sm font-semibold text-blue-600 mb-2">
-              {school ? `🏫 ${school.nomEcole}` : t.homeDefaultSchool}
-              {student ? ` · ${formatLevelForLang(student.classe, lang)} · ${student.groupe}` : ''}
-            </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight mb-4">
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -end-20 w-72 h-72 rounded-full bg-white/10 blur-2xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 -start-16 w-64 h-64 rounded-full bg-sky-300/15 blur-2xl"
+        />
+
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-8 space-y-4">
+            <div className="inline-flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-blue-100">
+              <SchoolIcon className="w-4 h-4 text-sky-200 shrink-0" aria-hidden="true" />
+              <span>{schoolDisplayName}</span>
+              {student ? (
+                <span>
+                  · {formatLevelForLang(student.classe, lang)} · {student.groupe}
+                </span>
+              ) : (
+                <span>· Prof Mustapha Mahfoud</span>
+              )}
+              <Sparkles className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+            </div>
+
+            <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-white leading-tight">
               {student
                 ? t.homeWelcomeStudent(student.prenom, getAvatarEmoji(student.avatar))
-                : t.homeWelcomeGuest}
+                : stripLeadingEmoji(t.homeWelcomeGuest).replace(/\s*🤖\s*$/, '')}
             </h1>
-            <p className="text-slate-600 text-base leading-relaxed max-w-xl">
+
+            <p className="text-blue-100/95 text-sm sm:text-base leading-relaxed max-w-2xl">
               {t.homeSubtitle}
             </p>
+
+            {student && (
+              <div className="inline-flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl bg-white/15 backdrop-blur-xs border border-white/20 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white">
+                <span className="inline-flex items-center gap-1.5">
+                  <TrendingUp className="w-4 h-4 text-sky-200" aria-hidden="true" />
+                  <span>{translateRobotixLevelName(levelInfo.nom, lang)}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <Zap className="w-4 h-4 text-amber-300" aria-hidden="true" />
+                  <span>{student.points} pts</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <BookOpen className="w-4 h-4 text-emerald-300" aria-hidden="true" />
+                  <span>
+                    {studentLessons.length} {studentLessons.length > 1 ? 'leçons' : 'leçon'}
+                  </span>
+                </span>
+              </div>
+            )}
+
+            {isProfMode && (
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('lecons')}
+                  className="px-5 py-2.5 rounded-xl bg-white text-blue-700 hover:bg-blue-50 font-bold text-sm transition-colors flex items-center gap-2 whitespace-nowrap shadow-sm"
+                >
+                  <BookOpen className="w-4 h-4" aria-hidden="true" />
+                  <span>{t.homeBtnLessons}</span>
+                  <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('ateliers')}
+                  className="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-sm transition-colors flex items-center gap-2 whitespace-nowrap"
+                >
+                  <Wrench className="w-4 h-4" aria-hidden="true" />
+                  <span>{t.homeBtnAteliers}</span>
+                </button>
+              </div>
+            )}
           </div>
 
-          {isProfMode && (
-            <div className="flex flex-wrap items-center gap-3 mt-6">
-              <button
-                type="button"
-                onClick={() => onNavigate('lecons')}
-                className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-colors flex items-center gap-2 whitespace-nowrap shadow-sm"
-              >
-                <BookOpen className="w-4 h-4" aria-hidden="true" />
-                <span>{t.homeBtnLessons}</span>
-                <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('ateliers')}
-                className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm transition-colors flex items-center gap-2 whitespace-nowrap"
-              >
-                <Wrench className="w-4 h-4" aria-hidden="true" />
-                <span>{t.homeBtnAteliers}</span>
-              </button>
+          <div className="lg:col-span-4 flex justify-center lg:justify-end">
+            <div className="w-full max-w-[360px] lg:max-w-none bg-blue-600 rounded-2xl border-2 border-white/25 overflow-hidden shadow-md h-[175px] sm:h-[195px] lg:h-[205px] flex items-center justify-center">
+              {!heroErr ? (
+                <img
+                  src="https://www.stjowelk.be/assets/images/infra-informatique.jpg"
+                  alt="Élèves de collège travaillant dans une salle informatique"
+                  referrerPolicy="no-referrer"
+                  onError={() => setHeroErr(true)}
+                  className="w-full h-full object-cover transition-transform duration-500 hover:scale-[1.03]"
+                />
+              ) : (
+                <div className="w-full h-full bg-blue-600 p-6 flex flex-col items-center justify-center text-center text-white">
+                  <Monitor className="w-11 h-11 text-white/90 mb-2" aria-hidden="true" />
+                  <p className="robotix-logo-brand font-bold text-white">Informatique collège</p>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-
-        <div className="lg:col-span-5 bg-blue-600 rounded-3xl border border-slate-200 overflow-hidden flex items-center justify-center min-h-[240px] sm:min-h-[280px]">
-          {!heroErr ? (
-            <img
-              src="https://www.stjowelk.be/assets/images/infra-informatique.jpg"
-              alt="Élèves de collège travaillant dans une salle informatique"
-              referrerPolicy="no-referrer"
-              onError={() => setHeroErr(true)}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full bg-blue-600 p-8 flex flex-col items-center justify-center text-center text-white">
-              <div className="text-6xl mb-2">💻🧑‍💻</div>
-              <p className="robotix-logo-brand font-bold text-white">Informatique collège</p>
-            </div>
-          )}
+          </div>
         </div>
       </section>
 
       {/* Bandeau Progression Élève (si élève actif) */}
       {student && (
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-3xl shrink-0">
-              {levelInfo.emoji}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md animate-card-enter animate-delay-1">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
+              <TrendingUp className="w-6 h-6" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-slate-500">{t.homeCurrentLevel}</p>
               <p className="font-display text-lg font-extrabold text-slate-900 truncate">
-                {translateRobotixLevelName(levelInfo.nom, lang)}
+                {levelInfo.emoji} {translateRobotixLevelName(levelInfo.nom, lang)}
               </p>
               <div className="mt-2 h-2 w-full bg-slate-100 rounded-full overflow-hidden">
                 <div
@@ -145,7 +196,7 @@ export function HomeView({
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md animate-card-enter animate-delay-2">
             <div>
               <p className="text-xs font-medium text-slate-500">{t.homeRobotixPoints}</p>
               <p className="font-display text-3xl font-extrabold text-blue-600 tabular-nums mt-0.5">
@@ -157,15 +208,15 @@ export function HomeView({
                   : t.homeMaxLevel}
               </p>
             </div>
-            <span className="text-4xl" aria-hidden="true">
-              ⚡
-            </span>
+            <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+              <Zap className="w-6 h-6" aria-hidden="true" />
+            </div>
           </div>
 
           <button
             type="button"
             onClick={() => onNavigate('profil')}
-            className="bg-white hover:bg-slate-50 rounded-2xl border border-slate-200 p-5 flex items-center justify-between text-start transition-colors"
+            className="bg-white hover:bg-slate-50 rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-4 text-start transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md animate-card-enter animate-delay-3"
           >
             <div>
               <p className="text-xs font-medium text-slate-500">{t.homeMyBadges}</p>
@@ -174,24 +225,25 @@ export function HomeView({
               </p>
               <p className="text-xs text-blue-600 font-semibold mt-1 inline-flex items-center gap-1">
                 <span>{t.homeSeeCollection}</span>
-                <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
+                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
               </p>
             </div>
-            <span className="text-4xl" aria-hidden="true">
-              🏅
-            </span>
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shrink-0">
+              <Award className="w-6 h-6" aria-hidden="true" />
+            </div>
           </button>
         </section>
       )}
 
       {/* Section double : Leçons de ma classe + Projet de la semaine */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6">
+        <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 transition-shadow duration-200 hover:shadow-sm animate-card-enter animate-delay-2">
           <div className="flex items-center justify-between gap-4 mb-5">
-            <h2 className="font-display text-xl font-extrabold text-slate-900">
-              {student
-                ? t.homeStudentLessons(formatLevelForLang(student.classe, lang), student.groupe)
-                : t.homeLatestLessons}
+            <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2.5">
+              <span className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 inline-flex items-center justify-center shrink-0">
+                <BookOpen className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <span>{lessonsSectionTitle}</span>
             </h2>
             <button
               type="button"
@@ -204,27 +256,35 @@ export function HomeView({
 
           {studentLessons.length === 0 ? (
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center">
-              <div className="text-4xl mb-2">📖</div>
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 text-blue-500 flex items-center justify-center mx-auto mb-3">
+                <BookOpen className="w-6 h-6" aria-hidden="true" />
+              </div>
               <p className="font-semibold text-slate-800">{t.homeNoLessons}</p>
               <p className="text-sm text-slate-500 mt-1">{t.homeNoLessonsSub}</p>
             </div>
           ) : (
             <div className="space-y-3">
-              {studentLessons.slice(0, 4).map((lesson) => (
+              {studentLessons.slice(0, 4).map((lesson, idx) => (
                 <button
                   key={lesson.id}
                   type="button"
                   onClick={() => onOpenLessonFromHome(lesson)}
-                  className="w-full text-start p-4 rounded-2xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition-colors flex items-center justify-between gap-4"
+                  style={{ animationDelay: `${180 + idx * 65}ms` }}
+                  className="w-full text-start p-4 rounded-2xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs flex items-center justify-between gap-4 animate-card-enter"
                 >
-                  <div className="min-w-0">
-                    <p className="font-bold text-slate-900 truncate">
-                      {getTranslatedLessonTitle(lesson, lang)}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {formatLevelForLang(lesson.classe, lang)} · {formatTargetGroupForLang(lesson.groupe, lang)} ·{' '}
-                      {t.homeLessonMeta}
-                    </p>
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <span className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 inline-flex items-center justify-center shrink-0">
+                      <BookOpen className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 truncate">
+                        {getTranslatedLessonTitle(lesson, lang)}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {formatLevelForLang(lesson.classe, lang)} ·{' '}
+                        {formatTargetGroupForLang(lesson.groupe, lang)} · {t.homeLessonMeta}
+                      </p>
+                    </div>
                   </div>
                   <ArrowRight
                     className="w-4 h-4 text-blue-600 shrink-0 rtl:rotate-180"
@@ -236,11 +296,13 @@ export function HomeView({
           )}
         </div>
 
-        <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 flex flex-col justify-between transition-shadow duration-200 hover:shadow-sm animate-card-enter animate-delay-3">
           <div>
             <div className="flex items-center justify-between gap-2 mb-4">
-              <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2">
-                <Star className="w-5 h-5 text-amber-500 fill-amber-400" aria-hidden="true" />
+              <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-500 inline-flex items-center justify-center shrink-0">
+                  <Star className="w-5 h-5 fill-amber-400" aria-hidden="true" />
+                </span>
                 <span>{t.homeProjectOfWeek}</span>
               </h2>
               <button
@@ -275,8 +337,8 @@ export function HomeView({
                   {featuredAtelier.titre}
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  {featuredAtelier.prenom} {featuredAtelier.nom} · {formatLevelForLang(featuredAtelier.classe, lang)} ·{' '}
-                  {featuredAtelier.groupe}
+                  {featuredAtelier.prenom} {featuredAtelier.nom} ·{' '}
+                  {formatLevelForLang(featuredAtelier.classe, lang)} · {featuredAtelier.groupe}
                 </p>
                 <p className="text-sm text-slate-600 mt-2 line-clamp-2">
                   {featuredAtelier.description}
@@ -290,15 +352,18 @@ export function HomeView({
               </div>
             ) : (
               <div className="rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center">
-                <div className="text-4xl mb-2">🔧✨</div>
+                <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-3">
+                  <Wrench className="w-6 h-6" aria-hidden="true" />
+                </div>
                 <p className="font-semibold text-slate-800">{t.homeFirstProject}</p>
                 <p className="text-sm text-slate-500 mt-1 mb-4">{t.homeFirstProjectSub}</p>
                 <button
                   type="button"
                   onClick={() => onNavigate('ateliers')}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors"
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5"
                 >
-                  {t.homeGoAteliers}
+                  <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.homeGoAteliers}</span>
                 </button>
               </div>
             )}
@@ -308,3 +373,4 @@ export function HomeView({
     </div>
   );
 }
+

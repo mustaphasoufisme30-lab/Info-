@@ -269,12 +269,13 @@ export function AteliersView({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {filteredAteliers.map((item) => {
+          {filteredAteliers.map((item, idx) => {
             const hasLiked = Array.isArray(item.likedBy) && item.likedBy.includes(actorId);
             return (
               <article
                 key={item.id}
-                className={`bg-white rounded-3xl border overflow-hidden flex flex-col justify-between ${
+                style={{ animationDelay: `${Math.min(idx, 6) * 65}ms` }}
+                className={`bg-white rounded-3xl border overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md animate-card-enter ${
                   item.projetSemaine
                     ? 'border-amber-400 ring-2 ring-amber-200/70'
                     : 'border-slate-200'

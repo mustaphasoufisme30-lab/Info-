@@ -1139,7 +1139,8 @@ export function LessonsView({
             return (
               <article
                 key={lesson.id}
-                className={`min-w-0 rounded-3xl border p-5 sm:p-6 transition-all flex flex-col justify-between gap-4 ${
+                style={{ animationDelay: `${Math.min(idx, 6) * 55}ms` }}
+                className={`min-w-0 rounded-3xl border p-5 sm:p-6 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between gap-4 animate-card-enter ${
                   isProfMode && isHidden
                     ? 'bg-amber-50/35 border-amber-300 hover:border-amber-400'
                     : 'bg-white border-slate-200 hover:border-blue-400'

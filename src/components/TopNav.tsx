@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Award,
+  BookOpen,
   ChevronDown,
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  Home,
+  Laptop,
   Lock,
   LogOut,
+  Monitor,
   ShieldCheck,
+  Wrench,
+  type LucideIcon,
 } from 'lucide-react';
 import type { ActiveTab, Student } from '../types';
 import { useLanguage } from '../context/LanguageContext';
@@ -76,12 +83,12 @@ export function TopNav({
     id: Exclude<ActiveTab, 'prof'>;
     label: string;
     mobileLabel?: string;
-    emoji: string;
+    Icon: LucideIcon;
   }[] = [
-    { id: 'accueil', label: t.navAccueil, emoji: '🏠' },
-    { id: 'lecons', label: t.navLecons, emoji: '📚' },
-    { id: 'ateliers', label: t.navAteliers, emoji: '🔧' },
-    { id: 'profil', label: t.navProfil, mobileLabel: t.navProfilMobile, emoji: '🏅' },
+    { id: 'accueil', label: t.navAccueil, Icon: Home },
+    { id: 'lecons', label: t.navLecons, Icon: BookOpen },
+    { id: 'ateliers', label: t.navAteliers, Icon: Wrench },
+    { id: 'profil', label: t.navProfil, mobileLabel: t.navProfilMobile, Icon: Award },
   ];
 
   const handleSelectNavTab = (tab: Exclude<ActiveTab, 'prof'>) => {
@@ -100,10 +107,12 @@ export function TopNav({
         <button
           type="button"
           onClick={() => handleSelectNavTab('accueil')}
-          className="text-sm sm:text-base lg:text-lg font-extrabold tracking-tight text-blue-600 hover:text-blue-700 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1 sm:gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg px-1"
+          className="text-sm sm:text-base lg:text-lg font-extrabold tracking-tight text-blue-600 hover:text-blue-700 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 sm:gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg px-1"
           dir="ltr"
         >
-          <span aria-hidden="true">🤖</span>
+          <span className="w-7 h-7 rounded-lg bg-blue-600 text-white inline-flex items-center justify-center shrink-0">
+            <Laptop className="w-4 h-4" aria-hidden="true" />
+          </span>
           <span className="robotix-logo-brand">Informatique collège</span>
         </button>
 
@@ -114,6 +123,7 @@ export function TopNav({
         >
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
+            const NavIcon = item.Icon;
             return (
               <button
                 key={item.id}
@@ -126,7 +136,7 @@ export function TopNav({
                 }`}
                 aria-current={isActive ? 'page' : undefined}
               >
-                <span aria-hidden="true">{item.emoji}</span>
+                <NavIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{item.label}</span>
                 {isActive && (
                   <span className="absolute bottom-0 left-1 right-1 h-0.5 rounded-full bg-blue-600" />
@@ -157,7 +167,7 @@ export function TopNav({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <span aria-hidden="true">💻</span>
+              <Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.navOnlineSoftware}</span>
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform duration-150 ${
@@ -295,6 +305,7 @@ export function TopNav({
       >
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
+          const NavIcon = item.Icon;
           return (
             <button
               key={item.id}
@@ -307,7 +318,7 @@ export function TopNav({
               }`}
               aria-current={isActive ? 'page' : undefined}
             >
-              <span aria-hidden="true" className="text-sm leading-none">{item.emoji}</span>
+              <NavIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{item.mobileLabel ?? item.label}</span>
             </button>
           );
@@ -324,7 +335,7 @@ export function TopNav({
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <span aria-hidden="true" className="text-sm leading-none">💻</span>
+          <Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="inline-flex items-center gap-0.5">
             <span>{t.navOnlineSoftware}</span>
             <ChevronDown
