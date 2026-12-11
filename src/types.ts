@@ -5,7 +5,15 @@ export type AvatarKey = 'fille' | 'garcon';
 export type QuestionType = 'QCM' | 'Vrai/Faux' | 'Compléter';
 export type PublicationStatut = 'brouillon' | 'publie';
 export type AtelierStatut = 'en_attente' | 'publie';
-export type ActiveTab = 'accueil' | 'lecons' | 'ateliers' | 'profil' | 'prof';
+export type ActiveTab =
+  | 'accueil'
+  | 'lecons'
+  | 'ateliers'
+  | 'profil'
+  | 'prof'
+  | 'formation-word'
+  | 'formation-excel';
+export type FormationTrack = 'word' | 'excel';
 
 export interface School {
   id: string;

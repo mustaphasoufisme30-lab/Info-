@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  GraduationCap,
   Home,
   Lock,
   LogOut,
@@ -16,7 +17,7 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import type { ActiveTab, Student } from '../types';
+import type { ActiveTab, FormationTrack, Student } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { formatLevelForLang } from '../utils/i18n';
 import {
@@ -29,6 +30,7 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 interface TopNavProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
+  onSelectFormation?: (track: FormationTrack) => void;
   student?: Student | null;
   onLogoutStudent?: () => void;
   isProfMode: boolean;
@@ -87,6 +89,7 @@ function EducationalMascotLogo() {
 export function TopNav({
   activeTab,
   onSelectTab,
+  onSelectFormation,
   student,
   onLogoutStudent,
   isProfMode,
@@ -100,7 +103,10 @@ export function TopNav({
   const { lang, t } = useLanguage();
   const [desktopHoverOpen, setDesktopHoverOpen] = useState(false);
   const [desktopPinnedOpen, setDesktopPinnedOpen] = useState(false);
+  const [formationHoverOpen, setFormationHoverOpen] = useState(false);
+  const [formationPinnedOpen, setFormationPinnedOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileFormationOpen, setMobileFormationOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
@@ -158,10 +164,15 @@ export function TopNav({
   };
 
   const desktopMenuOpen = desktopHoverOpen || desktopPinnedOpen;
+  const formationMenuOpen = formationHoverOpen || formationPinnedOpen;
+  const isFormationActive =
+    activeTab === 'formation-word' || activeTab === 'formation-excel';
 
   const closeDesktopMenu = () => {
     setDesktopHoverOpen(false);
     setDesktopPinnedOpen(false);
+    setFormationHoverOpen(false);
+    setFormationPinnedOpen(false);
   };
 
   useEffect(() => {
@@ -172,6 +183,7 @@ export function TopNav({
       if (!inHeader && !inMobileBar) {
         closeDesktopMenu();
         setMobileMenuOpen(false);
+        setMobileFormationOpen(false);
         setProfileMenuOpen(false);
         setNotifMenuOpen(false);
       }
@@ -180,6 +192,7 @@ export function TopNav({
       if (event.key === 'Escape') {
         closeDesktopMenu();
         setMobileMenuOpen(false);
+        setMobileFormationOpen(false);
         setProfileMenuOpen(false);
         setNotifMenuOpen(false);
       }
@@ -194,24 +207,46 @@ export function TopNav({
     };
   }, []);
 
-  const navItems: {
-    id: Exclude<ActiveTab, 'prof'>;
+  const beforeFormationNavItems: {
+    id: Exclude<ActiveTab, 'prof' | 'formation-word' | 'formation-excel'>;
     label: string;
     mobileLabel?: string;
     Icon: LucideIcon;
   }[] = [
     { id: 'accueil', label: t.navAccueil, Icon: Home },
     { id: 'lecons', label: t.navLecons, Icon: BookOpen },
+  ];
+
+  const afterFormationNavItems: {
+    id: Exclude<ActiveTab, 'prof' | 'formation-word' | 'formation-excel'>;
+    label: string;
+    mobileLabel?: string;
+    Icon: LucideIcon;
+  }[] = [
     { id: 'ateliers', label: t.navAteliers, Icon: Wrench },
     { id: 'profil', label: t.navProfil, mobileLabel: t.navProfilMobile, Icon: User },
   ];
 
-  const handleSelectNavTab = (tab: Exclude<ActiveTab, 'prof'>) => {
+  const handleSelectNavTab = (tab: ActiveTab) => {
     closeDesktopMenu();
     setMobileMenuOpen(false);
+    setMobileFormationOpen(false);
     setProfileMenuOpen(false);
     setNotifMenuOpen(false);
     onSelectTab(tab);
+  };
+
+  const handleChooseFormationTrack = (track: FormationTrack) => {
+    closeDesktopMenu();
+    setMobileMenuOpen(false);
+    setMobileFormationOpen(false);
+    setProfileMenuOpen(false);
+    setNotifMenuOpen(false);
+    if (onSelectFormation) {
+      onSelectFormation(track);
+      return;
+    }
+    onSelectTab(track === 'word' ? 'formation-word' : 'formation-excel');
   };
 
   return (
@@ -492,8 +527,155 @@ export function TopNav({
           aria-label="Navigation principale"
           className="hidden md:block border-t border-blue-100/70 bg-white/90"
         >
-          <div className="max-w-6xl mx-auto px-3 sm:px-6 grid grid-cols-[repeat(4,minmax(0,1fr))_auto] items-stretch">
-            {navItems.map((item) => {
+          <div className="max-w-6xl mx-auto px-3 sm:px-6 grid grid-cols-[repeat(5,minmax(0,1fr))_auto] items-stretch">
+            {beforeFormationNavItems.map((item) => {
+              const isActive = activeTab === item.id;
+              const NavIcon = item.Icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectNavTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative py-2.5 px-3 text-xs lg:text-sm font-bold transition-all flex items-center justify-center gap-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${
+                    isActive
+                      ? 'bg-gradient-to-b from-[#EEF5FF] to-[#DCEBFF] text-blue-700'
+                      : 'text-slate-600 hover:text-blue-700 hover:bg-blue-50/40'
+                  }`}
+                >
+                  <span
+                    className={`w-7 h-7 rounded-xl inline-flex items-center justify-center transition-colors ${
+                      isActive
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    <NavIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  </span>
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <span className="absolute bottom-0 inset-x-3 h-[3px] rounded-t-full bg-blue-600" />
+                  )}
+                </button>
+              );
+            })}
+
+            {/* Formation Dropdown Menu (Microsoft Word / Microsoft Excel) */}
+            <div
+              className="relative flex"
+              onMouseEnter={() => setFormationHoverOpen(true)}
+              onMouseLeave={() => setFormationHoverOpen(false)}
+            >
+              <button
+                type="button"
+                data-testid="topnav-formation-btn"
+                onClick={() => {
+                  setDesktopHoverOpen(false);
+                  setDesktopPinnedOpen(false);
+                  if (formationPinnedOpen) {
+                    setFormationPinnedOpen(false);
+                    setFormationHoverOpen(false);
+                  } else {
+                    setFormationPinnedOpen(true);
+                  }
+                }}
+                aria-expanded={formationMenuOpen}
+                aria-haspopup="menu"
+                aria-current={isFormationActive ? 'page' : undefined}
+                className={`relative w-full py-2.5 px-3 text-xs lg:text-sm font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${
+                  isFormationActive
+                    ? 'bg-gradient-to-b from-[#EEF5FF] to-[#DCEBFF] text-blue-700'
+                    : formationMenuOpen
+                      ? 'bg-blue-50 text-blue-700'
+                      : 'text-slate-600 hover:text-blue-700 hover:bg-blue-50/40'
+                }`}
+              >
+                <span
+                  className={`w-7 h-7 rounded-xl inline-flex items-center justify-center transition-colors ${
+                    isFormationActive || formationMenuOpen
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </span>
+                <span>{t.navFormation}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                    formationMenuOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                {isFormationActive && (
+                  <span className="absolute bottom-0 inset-x-3 h-[3px] rounded-t-full bg-blue-600" />
+                )}
+              </button>
+
+              {formationMenuOpen && (
+                <div className="absolute start-0 top-full pt-1.5 z-50">
+                  <div
+                    role="menu"
+                    data-testid="topnav-formation-menu"
+                    aria-label={t.navFormation}
+                    className="w-76 bg-white rounded-2xl border border-blue-100 shadow-xl p-2 space-y-1 animate-card-enter"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="topnav-formation-word"
+                      onClick={() => handleChooseFormationTrack('word')}
+                      className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl transition-colors text-start group ${
+                        activeTab === 'formation-word'
+                          ? 'bg-blue-50 border border-blue-200'
+                          : 'hover:bg-blue-50/80'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                          <FileText className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900 leading-tight truncate group-hover:text-blue-700">
+                            1. {t.navFormationWord}
+                          </p>
+                          <p className="text-xs text-slate-500 mt-0.5 leading-tight truncate">
+                            {t.navFormationWordSub}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="topnav-formation-excel"
+                      onClick={() => handleChooseFormationTrack('excel')}
+                      className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl transition-colors text-start group ${
+                        activeTab === 'formation-excel'
+                          ? 'bg-emerald-50 border border-emerald-200'
+                          : 'hover:bg-emerald-50/80'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                          <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900 leading-tight truncate group-hover:text-emerald-700">
+                            2. {t.navFormationExcel}
+                          </p>
+                          <p className="text-xs text-slate-500 mt-0.5 leading-tight truncate">
+                            {t.navFormationExcelSub}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {afterFormationNavItems.map((item) => {
               const isActive = activeTab === item.id;
               const NavIcon = item.Icon;
               return (
@@ -639,6 +821,64 @@ export function TopNav({
         aria-label="Navigation mobile"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-blue-100 shadow-[0_-6px_24px_rgba(15,44,103,0.1)] px-1.5 pt-1 pb-[max(0.45rem,env(safe-area-inset-bottom))]"
       >
+        {mobileFormationOpen && (
+          <div
+            id="mobile-formation-menu"
+            data-testid="mobile-formation-menu"
+            className="absolute bottom-full inset-x-2 mb-2 bg-white rounded-2xl border border-blue-100 shadow-2xl p-2.5 grid grid-cols-1 gap-2"
+          >
+            <button
+              type="button"
+              data-testid="mobile-formation-word"
+              onClick={() => handleChooseFormationTrack('word')}
+              className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border text-start transition-colors ${
+                activeTab === 'formation-word'
+                  ? 'bg-blue-50 border-blue-300'
+                  : 'border-slate-100 bg-blue-50/40 hover:border-blue-300'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                  <FileText className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    1. {t.navFormationWord}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {t.navFormationWordSub}
+                  </p>
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-testid="mobile-formation-excel"
+              onClick={() => handleChooseFormationTrack('excel')}
+              className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border text-start transition-colors ${
+                activeTab === 'formation-excel'
+                  ? 'bg-emerald-50 border-emerald-300'
+                  : 'border-slate-100 bg-emerald-50/40 hover:border-emerald-300'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    2. {t.navFormationExcel}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {t.navFormationExcelSub}
+                  </p>
+                </div>
+              </div>
+            </button>
+          </div>
+        )}
+
         {mobileMenuOpen && (
           <div
             id="mobile-online-software-menu"
@@ -685,8 +925,8 @@ export function TopNav({
           </div>
         )}
 
-        <div className="grid grid-cols-5 items-stretch gap-1">
-          {navItems.map((item) => {
+        <div className="grid grid-cols-6 items-stretch gap-0.5">
+          {beforeFormationNavItems.map((item) => {
             const isActive = activeTab === item.id;
             const NavIcon = item.Icon;
             return (
@@ -695,22 +935,22 @@ export function TopNav({
                 type="button"
                 onClick={() => handleSelectNavTab(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative py-1.5 px-1 rounded-xl text-[10.5px] font-bold transition-all flex flex-col items-center justify-center gap-0.5 whitespace-nowrap ${
+                className={`relative py-1.5 px-0.5 rounded-xl text-[10px] font-bold transition-all flex flex-col items-center justify-center gap-0.5 whitespace-nowrap ${
                   isActive
                     ? 'text-blue-700'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
                 <span
-                  className={`w-8 h-7 rounded-xl inline-flex items-center justify-center transition-colors ${
+                  className={`w-7 h-6 rounded-xl inline-flex items-center justify-center transition-colors ${
                     isActive ? 'bg-blue-600 text-white shadow-xs' : 'bg-transparent'
                   }`}
                 >
-                  <NavIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <NavIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </span>
                 <span className="truncate max-w-full">{item.mobileLabel ?? item.label}</span>
                 {isActive && (
-                  <span className="absolute bottom-0 inset-x-2.5 h-[3px] rounded-full bg-blue-600" />
+                  <span className="absolute bottom-0 inset-x-2 h-[3px] rounded-full bg-blue-600" />
                 )}
               </button>
             );
@@ -718,21 +958,85 @@ export function TopNav({
 
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            data-testid="mobile-formation-btn"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setMobileFormationOpen((prev) => !prev);
+            }}
+            aria-expanded={mobileFormationOpen}
+            aria-controls="mobile-formation-menu"
+            aria-current={isFormationActive ? 'page' : undefined}
+            className={`relative py-1.5 px-0.5 rounded-xl text-[10px] font-bold transition-all flex flex-col items-center justify-center gap-0.5 whitespace-nowrap ${
+              isFormationActive || mobileFormationOpen
+                ? 'text-blue-700'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <span
+              className={`w-7 h-6 rounded-xl inline-flex items-center justify-center transition-colors ${
+                isFormationActive || mobileFormationOpen
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-transparent'
+              }`}
+            >
+              <GraduationCap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </span>
+            <span className="truncate max-w-full">{t.navFormation}</span>
+            {isFormationActive && (
+              <span className="absolute bottom-0 inset-x-2 h-[3px] rounded-full bg-blue-600" />
+            )}
+          </button>
+
+          {afterFormationNavItems.map((item) => {
+            const isActive = activeTab === item.id;
+            const NavIcon = item.Icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectNavTab(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative py-1.5 px-0.5 rounded-xl text-[10px] font-bold transition-all flex flex-col items-center justify-center gap-0.5 whitespace-nowrap ${
+                  isActive
+                    ? 'text-blue-700'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <span
+                  className={`w-7 h-6 rounded-xl inline-flex items-center justify-center transition-colors ${
+                    isActive ? 'bg-blue-600 text-white shadow-xs' : 'bg-transparent'
+                  }`}
+                >
+                  <NavIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </span>
+                <span className="truncate max-w-full">{item.mobileLabel ?? item.label}</span>
+                {isActive && (
+                  <span className="absolute bottom-0 inset-x-2 h-[3px] rounded-full bg-blue-600" />
+                )}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => {
+              setMobileFormationOpen(false);
+              setMobileMenuOpen((prev) => !prev);
+            }}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-online-software-menu"
-            className={`relative py-1.5 px-1 rounded-xl text-[10.5px] font-bold transition-all flex flex-col items-center justify-center gap-0.5 whitespace-nowrap ${
+            className={`relative py-1.5 px-0.5 rounded-xl text-[10px] font-bold transition-all flex flex-col items-center justify-center gap-0.5 whitespace-nowrap ${
               mobileMenuOpen
                 ? 'text-blue-700 bg-blue-50'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <span
-              className={`w-8 h-7 rounded-xl inline-flex items-center justify-center ${
+              className={`w-7 h-6 rounded-xl inline-flex items-center justify-center ${
                 mobileMenuOpen ? 'bg-blue-600 text-white' : ''
               }`}
             >
-              <Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <Monitor className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </span>
             <span className="truncate max-w-full inline-flex items-center gap-0.5">
               <span className="truncate">{t.navOnlineSoftwareMobile}</span>

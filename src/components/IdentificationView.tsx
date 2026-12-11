@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import {
   Lock,
@@ -16,6 +16,10 @@ import {
   Monitor,
   Users,
   UserPlus,
+  GraduationCap,
+  FileText,
+  FileSpreadsheet,
+  ChevronDown,
 } from 'lucide-react';
 import { db } from '../firebase';
 import type {
@@ -62,6 +66,7 @@ interface IdentificationViewProps {
   onResetPending: () => void;
   onOpenProfModal: () => void;
   onOpenParentModal: () => void;
+  onOpenFormation: (track: 'word' | 'excel') => void;
 }
 
 function stripLeadingEmoji(text: string): string {
@@ -80,8 +85,37 @@ export function IdentificationView({
   onResetPending,
   onOpenProfModal,
   onOpenParentModal,
+  onOpenFormation,
 }: IdentificationViewProps) {
   const { lang, t } = useLanguage();
+  const [formationHoverOpen, setFormationHoverOpen] = useState(false);
+  const [formationPinnedOpen, setFormationPinnedOpen] = useState(false);
+  const formationMenuRef = useRef<HTMLDivElement>(null);
+
+  const formationDropdownOpen = formationHoverOpen || formationPinnedOpen;
+
+  useEffect(() => {
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      if (formationMenuRef.current && !formationMenuRef.current.contains(event.target as Node)) {
+        setFormationHoverOpen(false);
+        setFormationPinnedOpen(false);
+      }
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setFormationHoverOpen(false);
+        setFormationPinnedOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, []);
   const [codeEcole, setCodeEcole] = useState('');
   const [nomFr, setNomFr] = useState('');
   const [prenomFr, setPrenomFr] = useState('');
@@ -242,7 +276,103 @@ export function IdentificationView({
           <div className="hidden lg:block text-sm text-slate-500 truncate">
             {primarySchool ? `🏫 ${primarySchool.nomEcole}` : t.idTopSubtitle}
           </div>
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 flex-wrap">
+          <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 flex-wrap">
+            {/* Rubrique Formation (hover + click dropdown -> Microsoft Word & Microsoft Excel) */}
+            <div
+              ref={formationMenuRef}
+              className="relative"
+              onMouseEnter={() => setFormationHoverOpen(true)}
+              onMouseLeave={() => setFormationHoverOpen(false)}
+            >
+              <button
+                type="button"
+                data-testid="landing-formation-btn"
+                aria-expanded={formationDropdownOpen}
+                aria-haspopup="menu"
+                onClick={() => {
+                  if (formationPinnedOpen) {
+                    setFormationPinnedOpen(false);
+                    setFormationHoverOpen(false);
+                  } else {
+                    setFormationPinnedOpen(true);
+                  }
+                }}
+                className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-xs font-bold border transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                  formationDropdownOpen
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                    : 'bg-blue-50 text-blue-700 hover:bg-blue-100 border-blue-200'
+                }`}
+              >
+                <GraduationCap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{t.navFormation}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                    formationDropdownOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {formationDropdownOpen && (
+                <div className="absolute start-0 sm:start-auto sm:end-0 top-full pt-1.5 z-50">
+                  <div
+                    role="menu"
+                    data-testid="landing-formation-menu"
+                    aria-label={t.navFormation}
+                    className="w-72 bg-white rounded-2xl border border-blue-100 shadow-xl p-2 space-y-1 animate-card-enter"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="landing-formation-word"
+                      onClick={() => {
+                        setFormationHoverOpen(false);
+                        setFormationPinnedOpen(false);
+                        onOpenFormation('word');
+                      }}
+                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-blue-50/80 transition-colors text-start group"
+                    >
+                      <span className="w-10 h-10 rounded-xl bg-[#185ABD] text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <FileText className="w-5 h-5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-slate-900 group-hover:text-blue-700 truncate">
+                          1. {t.navFormationWord}
+                        </span>
+                        <span className="block text-xs text-slate-500 truncate">
+                          {t.navFormationWordSub}
+                        </span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="landing-formation-excel"
+                      onClick={() => {
+                        setFormationHoverOpen(false);
+                        setFormationPinnedOpen(false);
+                        onOpenFormation('excel');
+                      }}
+                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-emerald-50/80 transition-colors text-start group"
+                    >
+                      <span className="w-10 h-10 rounded-xl bg-[#107C41] text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-slate-900 group-hover:text-emerald-700 truncate">
+                          2. {t.navFormationExcel}
+                        </span>
+                        <span className="block text-xs text-slate-500 truncate">
+                          {t.navFormationExcelSub}
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <LanguageSwitcher compact />
             <button
               type="button"

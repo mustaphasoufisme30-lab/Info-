@@ -13,12 +13,20 @@ import {
   saveStudentId,
 } from './firebase';
 import { useRobotixData } from './hooks/useRobotixData';
-import type { ActiveTab, Lesson } from './types';
+import type { ActiveTab, FormationTrack, Lesson } from './types';
 import {
   buildAppNotifications,
   formatFirebaseAuthError,
   splitExerciseSubmissionsByValidation,
 } from './utils/robotixLogic';
+import {
+  getFormationPath,
+  loadFormationProgress,
+  parseFormationRoute,
+  saveFormationProgress,
+  type FormationProgressMap,
+  type FormationTrackProgress,
+} from './utils/formationLogic';
 import { IdentificationView } from './components/IdentificationView';
 import { TopNav } from './components/TopNav';
 import { HomeView } from './components/HomeView';
@@ -29,6 +37,7 @@ import { ProfDashboardView } from './components/ProfDashboardView';
 import { ProfAuthModal } from './components/ProfAuthModal';
 import { ParentAuthModal } from './components/ParentAuthModal';
 import { ParentDashboardView } from './components/ParentDashboardView';
+import { FormationView } from './components/FormationView';
 import { useLanguage } from './context/LanguageContext';
 
 export default function App() {
@@ -46,7 +55,13 @@ export default function App() {
   const [showProfAuthModal, setShowProfAuthModal] = useState(false);
   const [profAuthError, setProfAuthError] = useState<string | null>(null);
   const [showParentModal, setShowParentModal] = useState(false);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('accueil');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    if (typeof window === 'undefined') return 'accueil';
+    const track = parseFormationRoute(window.location.pathname);
+    if (track === 'word') return 'formation-word';
+    if (track === 'excel') return 'formation-excel';
+    return 'accueil';
+  });
   const [homeLessonId, setHomeLessonId] = useState<string | null>(null);
   const generatedCodeGuardRef = useRef<Set<string>>(new Set());
   const pendingProfNavRef = useRef(false);
@@ -57,6 +72,32 @@ export default function App() {
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
   const activeStudent = data.students.find((s) => s.id === studentId) ?? null;
+  const formationOwnerKey = activeStudent?.id ?? (isProfMode ? 'prof' : 'guest');
+  const [formationProgressMap, setFormationProgressMap] = useState<FormationProgressMap>(() =>
+    loadFormationProgress('guest')
+  );
+
+  useEffect(() => {
+    setFormationProgressMap(loadFormationProgress(formationOwnerKey));
+  }, [formationOwnerKey]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const track = parseFormationRoute(window.location.pathname);
+      if (track === 'word') {
+        setActiveTab('formation-word');
+      } else if (track === 'excel') {
+        setActiveTab('formation-excel');
+      } else {
+        setActiveTab((prev) =>
+          prev === 'formation-word' || prev === 'formation-excel' ? 'accueil' : prev
+        );
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const activeParent = data.parents.find((p) => p.id === parentId) ?? null;
   const pendingRequest =
     data.requests.find((r) => r.id === pendingRequestId) ?? null;
@@ -174,7 +215,52 @@ export default function App() {
     setShowParentModal(false);
   };
 
+  const handleOpenFormation = (track: FormationTrack) => {
+    const targetTab: ActiveTab = track === 'word' ? 'formation-word' : 'formation-excel';
+    setHomeLessonId(null);
+    setActiveTab(targetTab);
+    if (typeof window !== 'undefined') {
+      const targetPath = getFormationPath(track);
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleSelectMainTab = (tab: ActiveTab) => {
+    if (tab === 'formation-word') {
+      handleOpenFormation('word');
+      return;
+    }
+    if (tab === 'formation-excel') {
+      handleOpenFormation('excel');
+      return;
+    }
+    setHomeLessonId(null);
+    setActiveTab(tab);
+    if (typeof window !== 'undefined' && parseFormationRoute(window.location.pathname) !== null) {
+      window.history.pushState(null, '', '/');
+    }
+  };
+
+  const handleUpdateFormationProgress = (
+    track: FormationTrack,
+    next: FormationTrackProgress
+  ) => {
+    setFormationProgressMap((prev) => {
+      const updated: FormationProgressMap = {
+        ...prev,
+        [track]: next,
+      };
+      saveFormationProgress(formationOwnerKey, updated);
+      return updated;
+    });
+  };
+
   const isAuthenticated = Boolean(activeStudent) || isProfMode || isAutostartPreview;
+  const isFormationTab =
+    activeTab === 'formation-word' || activeTab === 'formation-excel';
   const pendingExercisesCount = splitExerciseSubmissionsByValidation(
     data.exerciseSubmissions
   ).pending.length;
@@ -195,8 +281,8 @@ export default function App() {
     ateliers: data.ateliers,
   });
 
-  // Écran de chargement initial bref pendant la connexion Firestore
-  if (data.loading && !isProfMode && !isAutostartPreview) {
+  // Écran de chargement initial bref pendant la connexion Firestore (hors routes Formation publiques)
+  if (data.loading && !isProfMode && !isAutostartPreview && !isFormationTab) {
     return (
       <div className="min-h-screen bg-[#F7F9FC] flex flex-col items-center justify-center p-6 text-center">
         <div className="text-5xl mb-4">🤖</div>
@@ -207,7 +293,7 @@ export default function App() {
   }
 
   // 0. ESPACE PARENT (Strictement limité à son unique enfant lié)
-  if (activeParent && !isProfMode) {
+  if (activeParent && !isProfMode && !isFormationTab) {
     return (
       <ParentDashboardView
         parent={activeParent}
@@ -221,8 +307,8 @@ export default function App() {
     );
   }
 
-  // 1. IDENTIFICATION OBLIGATOIRE AU DÉBUT (tant que l'élève n'est pas validé et que Mode Prof n'est pas actif)
-  if (!isAuthenticated) {
+  // 1. IDENTIFICATION OBLIGATOIRE AU DÉBUT (hors rubrique Formation ouverte aux visiteurs)
+  if (!isAuthenticated && !isFormationTab) {
     return (
       <>
         <IdentificationView
@@ -261,6 +347,7 @@ export default function App() {
           }}
           onOpenProfModal={handleOpenModeProf}
           onOpenParentModal={() => setShowParentModal(true)}
+          onOpenFormation={handleOpenFormation}
         />
         {showProfAuthModal && (
           <ProfAuthModal
@@ -292,21 +379,19 @@ export default function App() {
     );
   }
 
-  // 2. APPLICATION PRINCIPALE (4 onglets + Mode Prof)
+  // 2. APPLICATION PRINCIPALE + RUBRIQUE FORMATION
   return (
     <div
       className={`min-h-screen flex flex-col transition-colors ${
-        activeTab === 'lecons'
+        activeTab === 'lecons' || isFormationTab
           ? 'bg-gradient-to-b from-[#EEF5FF] via-[#F4F8FF] to-[#F7FAFF]'
           : 'bg-[#F7F9FC]'
       }`}
     >
       <TopNav
         activeTab={activeTab}
-        onSelectTab={(tab) => {
-          setHomeLessonId(null);
-          setActiveTab(tab);
-        }}
+        onSelectTab={handleSelectMainTab}
+        onSelectFormation={handleOpenFormation}
         student={activeStudent}
         onLogoutStudent={handleStudentLogout}
         isProfMode={isProfMode}
@@ -315,7 +400,7 @@ export default function App() {
         notifications={topNavNotifications}
         onOpenLessonFromNotification={(lessonId) => {
           setHomeLessonId(lessonId);
-          setActiveTab('lecons');
+          handleSelectMainTab('lecons');
         }}
         onClickModeProf={handleOpenModeProf}
         onLogoutProf={handleLogoutProf}
@@ -354,8 +439,18 @@ export default function App() {
             lessons={data.lessons}
             ateliers={data.ateliers}
             isProfMode={isProfMode}
-            onNavigate={(tab) => setActiveTab(tab)}
+            onNavigate={handleSelectMainTab}
             onOpenLessonFromHome={handleOpenLessonFromHome}
+          />
+        )}
+
+        {(activeTab === 'formation-word' || activeTab === 'formation-excel') && (
+          <FormationView
+            track={activeTab === 'formation-word' ? 'word' : 'excel'}
+            progressMap={formationProgressMap}
+            onUpdateTrackProgress={handleUpdateFormationProgress}
+            onSwitchTrack={handleOpenFormation}
+            onBackHome={() => handleSelectMainTab('accueil')}
           />
         )}
 

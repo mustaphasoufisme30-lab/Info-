@@ -46,6 +46,11 @@ export interface UiTranslations {
   navAteliers: string;
   navProfil: string;
   navProfilMobile: string;
+  navFormation: string;
+  navFormationWord: string;
+  navFormationWordSub: string;
+  navFormationExcel: string;
+  navFormationExcelSub: string;
   navOnlineSoftware: string;
   navOnlineSoftwareMobile: string;
   navWordOnline: string;
@@ -292,6 +297,11 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navAteliers: 'الورشات',
     navProfil: 'ملفي',
     navProfilMobile: 'ملفي',
+    navFormation: 'التكوين',
+    navFormationWord: 'Microsoft Word',
+    navFormationWordSub: '20 درساً تفاعلياً من الألف إلى الياء',
+    navFormationExcel: 'Microsoft Excel',
+    navFormationExcelSub: '9 فصول مع الدوال والتمارين',
     navOnlineSoftware: 'برامج عبر الإنترنت',
     navOnlineSoftwareMobile: 'برامج',
     navWordOnline: 'Word عبر الإنترنت',
@@ -531,6 +541,11 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navAteliers: 'Ateliers',
     navProfil: 'Mon Profil',
     navProfilMobile: 'Profil',
+    navFormation: 'Formation',
+    navFormationWord: 'Microsoft Word',
+    navFormationWordSub: '20 leçons progressives de A à Z',
+    navFormationExcel: 'Microsoft Excel',
+    navFormationExcelSub: '9 chapitres, formules & quiz',
     navOnlineSoftware: 'Logiciels en ligne',
     navOnlineSoftwareMobile: 'Logiciels',
     navWordOnline: 'Word en ligne',
@@ -773,6 +788,11 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navAteliers: 'Workshops',
     navProfil: 'My Profile',
     navProfilMobile: 'Profile',
+    navFormation: 'Formation',
+    navFormationWord: 'Microsoft Word',
+    navFormationWordSub: '20 step-by-step Word lessons',
+    navFormationExcel: 'Microsoft Excel',
+    navFormationExcelSub: '9 chapters, formulas & quizzes',
     navOnlineSoftware: 'Online Software',
     navOnlineSoftwareMobile: 'Software',
     navWordOnline: 'Word Online',

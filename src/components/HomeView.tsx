@@ -3,7 +3,9 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  FileSpreadsheet,
   FileText,
+  GraduationCap,
   Heart,
   Monitor,
   School as SchoolIcon,
@@ -368,6 +370,67 @@ export function HomeView({
               </div>
             )}
           </div>
+        </div>
+      </section>
+
+      {/* Section Formation Microsoft Word & Excel */}
+      <section className="bg-white rounded-3xl border border-slate-200 p-6 animate-card-enter animate-delay-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 inline-flex items-center justify-center shrink-0">
+              <GraduationCap className="w-5 h-5" aria-hidden="true" />
+            </span>
+            <span>{t.navFormation} · Microsoft Word &amp; Excel</span>
+          </h2>
+          <span className="text-xs font-medium text-slate-500">
+            Cours illustrés, exercices pratiques &amp; quiz interactifs
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <button
+            type="button"
+            data-testid="home-formation-word-card"
+            onClick={() => onNavigate('formation-word')}
+            className="text-start rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/70 via-white to-white hover:border-blue-300 hover:shadow-sm p-5 transition-all flex items-center justify-between gap-4 group"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <span className="w-12 h-12 rounded-2xl bg-[#185ABD] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <FileText className="w-6 h-6" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-display text-base font-extrabold text-slate-900 group-hover:text-blue-700 truncate">
+                  Formation {t.navFormationWord}
+                </p>
+                <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">
+                  20 leçons progressives : interface, mise en forme, tableaux, images, mise en page et PDF.
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-5 h-5 text-blue-600 shrink-0 rtl:rotate-180" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            data-testid="home-formation-excel-card"
+            onClick={() => onNavigate('formation-excel')}
+            className="text-start rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/70 via-white to-white hover:border-emerald-300 hover:shadow-sm p-5 transition-all flex items-center justify-between gap-4 group"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <span className="w-12 h-12 rounded-2xl bg-[#107C41] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <FileSpreadsheet className="w-6 h-6" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-display text-base font-extrabold text-slate-900 group-hover:text-emerald-700 truncate">
+                  Formation {t.navFormationExcel}
+                </p>
+                <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">
+                  9 chapitres complets : tableaux, formules, SI, tri/filtre, RECHERCHEV/X, SOMME.SI, NB.SI.
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-5 h-5 text-emerald-600 shrink-0 rtl:rotate-180" aria-hidden="true" />
+          </button>
         </div>
       </section>
     </div>
