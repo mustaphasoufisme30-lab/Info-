@@ -20,10 +20,13 @@ import {
   FileText,
   FileSpreadsheet,
   ChevronDown,
+  Globe,
+  Terminal,
 } from 'lucide-react';
 import { db } from '../firebase';
 import type {
   AvatarKey,
+  FormationTrack,
   GroupeClasse,
   NiveauClasse,
   School,
@@ -66,7 +69,7 @@ interface IdentificationViewProps {
   onResetPending: () => void;
   onOpenProfModal: () => void;
   onOpenParentModal: () => void;
-  onOpenFormation: (track: 'word' | 'excel') => void;
+  onOpenFormation: (track: FormationTrack) => void;
 }
 
 function stripLeadingEmoji(text: string): string {
@@ -365,6 +368,54 @@ export function IdentificationView({
                         </span>
                         <span className="block text-xs text-slate-500 truncate">
                           {t.navFormationExcelSub}
+                        </span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="landing-formation-web"
+                      onClick={() => {
+                        setFormationHoverOpen(false);
+                        setFormationPinnedOpen(false);
+                        onOpenFormation('web');
+                      }}
+                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-indigo-50/80 transition-colors text-start group"
+                    >
+                      <span className="w-10 h-10 rounded-xl bg-[#1E3A8A] text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <Globe className="w-5 h-5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-slate-900 group-hover:text-indigo-800 truncate">
+                          3. {t.navFormationWeb}
+                        </span>
+                        <span className="block text-xs text-slate-500 truncate">
+                          {t.navFormationWebSub}
+                        </span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="landing-formation-python"
+                      onClick={() => {
+                        setFormationHoverOpen(false);
+                        setFormationPinnedOpen(false);
+                        onOpenFormation('python');
+                      }}
+                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-amber-50/70 transition-colors text-start group"
+                    >
+                      <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#306998] to-[#1E3A8A] text-[#FFD43B] flex items-center justify-center shrink-0 shadow-xs">
+                        <Terminal className="w-5 h-5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-slate-900 group-hover:text-[#306998] truncate">
+                          4. {t.navFormationPython}
+                        </span>
+                        <span className="block text-xs text-slate-500 truncate">
+                          {t.navFormationPythonSub}
                         </span>
                       </span>
                     </button>

@@ -1,6 +1,19 @@
 import { useState } from 'react';
-import { Check, Copy, ImagePlus, Lock, LogOut, Pencil, Save, X } from 'lucide-react';
-import type { AvatarKey, Lesson, Result, Student } from '../types';
+import {
+  Check,
+  Copy,
+  FileSpreadsheet,
+  FileText,
+  Globe,
+  ImagePlus,
+  Lock,
+  LogOut,
+  Pencil,
+  Save,
+  Terminal,
+  X,
+} from 'lucide-react';
+import type { AvatarKey, FormationTrack, Lesson, Result, Student } from '../types';
 import {
   AVATARS,
   BADGE_CATALOG,
@@ -8,6 +21,16 @@ import {
   getRobotixLevel,
   validateAvatarOrPhotoSelection,
 } from '../utils/robotixLogic';
+import {
+  computeOverallPythonSummary,
+  computeTrackStats,
+  type FormationProgressMap,
+} from '../utils/formationLogic';
+import { EXCEL_CHAPTERS } from '../data/excelFormationData';
+import { HTML_CHAPTERS } from '../data/htmlFormationData';
+import { PYTHON_CHAPTERS } from '../data/pythonChaptersData';
+import { PYTHON_CHALLENGES, PYTHON_PRACTICE_EXERCISES } from '../data/pythonPracticeData';
+import { WORD_LESSONS } from '../data/wordFormationData';
 import { compressImageToBase64 } from '../utils/mediaAndPdf';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -21,6 +44,8 @@ interface ProfileViewProps {
   student: Student | null;
   results: Result[];
   lessons: Lesson[];
+  formationProgress?: FormationProgressMap;
+  onOpenFormation?: (track: FormationTrack) => void;
   onUpdateAppearance?: (studentId: string, avatar: AvatarKey, photoUrl: string) => Promise<void>;
   onSwitchStudent: () => void;
 }
@@ -61,6 +86,8 @@ export function ProfileView({
   student,
   results,
   lessons,
+  formationProgress,
+  onOpenFormation,
   onUpdateAppearance,
   onSwitchStudent,
 }: ProfileViewProps) {
@@ -446,6 +473,155 @@ export function ProfileView({
           </div>
         </div>
       </section>
+
+      {/* Progression des Formations (Word, Excel, HTML, Python) */}
+      {formationProgress && (
+        <section
+          data-testid="profile-formation-progress"
+          className="bg-white rounded-3xl border border-blue-100 p-6 sm:p-8 space-y-5"
+        >
+          {(() => {
+            const wordStats = computeTrackStats(
+              WORD_LESSONS.map((l) => l.id),
+              formationProgress.word
+            );
+            const excelStats = computeTrackStats(
+              EXCEL_CHAPTERS.map((c) => c.id),
+              formationProgress.excel
+            );
+            const webStats = computeTrackStats(
+              HTML_CHAPTERS.map((c) => c.id),
+              formationProgress.web
+            );
+            const pythonSummary = computeOverallPythonSummary(
+              formationProgress.python,
+              formationProgress.pythonLab,
+              PYTHON_CHAPTERS.map((c) => c.id),
+              PYTHON_PRACTICE_EXERCISES.map((e) => e.id),
+              PYTHON_CHALLENGES.map((ch) => ch.id)
+            );
+
+            return (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+                      <Terminal className="w-5 h-5 text-[#306998]" aria-hidden="true" />
+                      <span>Ma progression dans les Formations</span>
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                      Suivi en temps réel de tes parcours Word, Excel, Création de sites Web et
+                      Python.
+                    </p>
+                  </div>
+                  {onOpenFormation && (
+                    <button
+                      type="button"
+                      data-testid="profile-open-python-btn"
+                      onClick={() => onOpenFormation('python')}
+                      className="px-4 py-2 rounded-xl bg-[#306998] hover:bg-[#1E3A8A] text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Terminal className="w-3.5 h-3.5 text-[#FFD43B]" aria-hidden="true" />
+                      <span>Continuer Python</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                  <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#185ABD]">
+                        <FileText className="w-4 h-4" aria-hidden="true" />
+                        Microsoft Word
+                      </span>
+                      <span className="text-xs font-extrabold tabular-nums text-slate-700">
+                        {wordStats.percent}%
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 tabular-nums">
+                      {wordStats.completedCount} / {wordStats.total} leçons
+                    </p>
+                    <div className="h-2 rounded-full bg-white overflow-hidden border border-blue-100">
+                      <div
+                        className="h-full bg-[#185ABD] rounded-full"
+                        style={{ width: `${wordStats.percent}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#107C41]">
+                        <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+                        Microsoft Excel
+                      </span>
+                      <span className="text-xs font-extrabold tabular-nums text-slate-700">
+                        {excelStats.percent}%
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 tabular-nums">
+                      {excelStats.completedCount} / {excelStats.total} chapitres
+                    </p>
+                    <div className="h-2 rounded-full bg-white overflow-hidden border border-emerald-100">
+                      <div
+                        className="h-full bg-[#107C41] rounded-full"
+                        style={{ width: `${excelStats.percent}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1E3A8A]">
+                        <Globe className="w-4 h-4" aria-hidden="true" />
+                        Sites Web (HTML)
+                      </span>
+                      <span className="text-xs font-extrabold tabular-nums text-slate-700">
+                        {webStats.percent}%
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 tabular-nums">
+                      {webStats.completedCount} / {webStats.total} chapitres
+                    </p>
+                    <div className="h-2 rounded-full bg-white overflow-hidden border border-indigo-100">
+                      <div
+                        className="h-full bg-[#1E3A8A] rounded-full"
+                        style={{ width: `${webStats.percent}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border-2 border-[#306998]/30 bg-gradient-to-br from-blue-50/70 to-amber-50/50 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#306998]">
+                        <Terminal className="w-4 h-4" aria-hidden="true" />
+                        Python
+                      </span>
+                      <span
+                        data-testid="profile-python-percent"
+                        className="text-xs font-extrabold tabular-nums text-[#1E3A8A]"
+                      >
+                        {pythonSummary.overallPercent}%
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-700 tabular-nums">
+                      {pythonSummary.completedChapters}/{pythonSummary.totalChapters} chapitres ·{' '}
+                      {pythonSummary.passedExercises}/{pythonSummary.totalExercises} exos ·{' '}
+                      {pythonSummary.passedChallenges}/{pythonSummary.totalChallenges} défis
+                    </p>
+                    <div className="h-2 rounded-full bg-white overflow-hidden border border-blue-200">
+                      <div
+                        className="h-full bg-[#306998] rounded-full"
+                        style={{ width: `${pythonSummary.overallPercent}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </section>
+      )}
 
       {/* Collection de Badges */}
       <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-5">

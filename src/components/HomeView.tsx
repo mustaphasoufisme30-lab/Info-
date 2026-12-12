@@ -5,12 +5,14 @@ import {
   BookOpen,
   FileSpreadsheet,
   FileText,
+  Globe,
   GraduationCap,
   Heart,
   Monitor,
   School as SchoolIcon,
   Sparkles,
   Star,
+  Terminal,
   TrendingUp,
   Wrench,
   Zap,
@@ -373,17 +375,17 @@ export function HomeView({
         </div>
       </section>
 
-      {/* Section Formation Microsoft Word & Excel */}
+      {/* Section Formation Microsoft Word, Excel, Création de sites Web & Python */}
       <section className="bg-white rounded-3xl border border-slate-200 p-6 animate-card-enter animate-delay-4">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2.5">
             <span className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 inline-flex items-center justify-center shrink-0">
               <GraduationCap className="w-5 h-5" aria-hidden="true" />
             </span>
-            <span>{t.navFormation} · Microsoft Word &amp; Excel</span>
+            <span>{t.navFormation} · Word, Excel, Sites Web &amp; Python</span>
           </h2>
           <span className="text-xs font-medium text-slate-500">
-            Cours illustrés, exercices pratiques &amp; quiz interactifs
+            Cours illustrés, simulateurs HTML &amp; Python et quiz interactifs
           </span>
         </div>
 
@@ -394,20 +396,20 @@ export function HomeView({
             onClick={() => onNavigate('formation-word')}
             className="text-start rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/70 via-white to-white hover:border-blue-300 hover:shadow-sm p-5 transition-all flex items-center justify-between gap-4 group"
           >
-            <div className="flex items-center gap-4 min-w-0">
-              <span className="w-12 h-12 rounded-2xl bg-[#185ABD] text-white flex items-center justify-center shrink-0 shadow-xs">
-                <FileText className="w-6 h-6" aria-hidden="true" />
+            <div className="flex items-center gap-3.5 min-w-0">
+              <span className="w-11 h-11 rounded-2xl bg-[#185ABD] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <FileText className="w-5 h-5" aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <p className="font-display text-base font-extrabold text-slate-900 group-hover:text-blue-700 truncate">
-                  Formation {t.navFormationWord}
+                  {t.navFormationWord}
                 </p>
                 <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">
-                  20 leçons progressives : interface, mise en forme, tableaux, images, mise en page et PDF.
+                  20 leçons : interface, mise en forme, tableaux, images et PDF.
                 </p>
               </div>
             </div>
-            <ArrowRight className="w-5 h-5 text-blue-600 shrink-0 rtl:rotate-180" aria-hidden="true" />
+            <ArrowRight className="w-4 h-4 text-blue-600 shrink-0 rtl:rotate-180" aria-hidden="true" />
           </button>
 
           <button
@@ -416,20 +418,64 @@ export function HomeView({
             onClick={() => onNavigate('formation-excel')}
             className="text-start rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/70 via-white to-white hover:border-emerald-300 hover:shadow-sm p-5 transition-all flex items-center justify-between gap-4 group"
           >
-            <div className="flex items-center gap-4 min-w-0">
-              <span className="w-12 h-12 rounded-2xl bg-[#107C41] text-white flex items-center justify-center shrink-0 shadow-xs">
-                <FileSpreadsheet className="w-6 h-6" aria-hidden="true" />
+            <div className="flex items-center gap-3.5 min-w-0">
+              <span className="w-11 h-11 rounded-2xl bg-[#107C41] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <p className="font-display text-base font-extrabold text-slate-900 group-hover:text-emerald-700 truncate">
-                  Formation {t.navFormationExcel}
+                  {t.navFormationExcel}
                 </p>
                 <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">
-                  9 chapitres complets : tableaux, formules, SI, tri/filtre, RECHERCHEV/X, SOMME.SI, NB.SI.
+                  9 chapitres : tableaux, formules, SI, RECHERCHEV/X, SOMME.SI.
                 </p>
               </div>
             </div>
-            <ArrowRight className="w-5 h-5 text-emerald-600 shrink-0 rtl:rotate-180" aria-hidden="true" />
+            <ArrowRight className="w-4 h-4 text-emerald-600 shrink-0 rtl:rotate-180" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            data-testid="home-formation-web-card"
+            onClick={() => onNavigate('formation-web')}
+            className="text-start rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 via-white to-white hover:border-indigo-300 hover:shadow-sm p-5 transition-all flex items-center justify-between gap-4 group"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <span className="w-11 h-11 rounded-2xl bg-[#1E3A8A] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Globe className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-display text-base font-extrabold text-slate-900 group-hover:text-indigo-800 truncate">
+                  {t.navFormationWeb}
+                </p>
+                <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">
+                  13 chapitres HTML5, simulateur en direct, 13 exercices et 5 défis.
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-indigo-700 shrink-0 rtl:rotate-180" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            data-testid="home-formation-python-card"
+            onClick={() => onNavigate('formation-python')}
+            className="text-start rounded-2xl border border-amber-200/80 bg-gradient-to-br from-sky-50/70 via-white to-amber-50/40 hover:border-[#306998] hover:shadow-sm p-5 transition-all flex items-center justify-between gap-4 group"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#306998] to-[#1E3A8A] text-[#FFD43B] flex items-center justify-center shrink-0 shadow-xs">
+                <Terminal className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-display text-base font-extrabold text-slate-900 group-hover:text-[#306998] truncate">
+                  {t.navFormationPython} – Programmation de zéro
+                </p>
+                <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">
+                  14 chapitres, console Python réelle (Pyodide), 18 exercices et 6 défis.
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-[#306998] shrink-0 rtl:rotate-180" aria-hidden="true" />
           </button>
         </div>
       </section>

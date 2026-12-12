@@ -12,8 +12,10 @@ export type ActiveTab =
   | 'profil'
   | 'prof'
   | 'formation-word'
-  | 'formation-excel';
-export type FormationTrack = 'word' | 'excel';
+  | 'formation-excel'
+  | 'formation-web'
+  | 'formation-python';
+export type FormationTrack = 'word' | 'excel' | 'web' | 'python';
 
 export interface School {
   id: string;
@@ -53,6 +55,7 @@ export interface Student {
   points: number;
   badges: string[];
   derniereActivite: string;
+  formationProgress?: unknown;
 }
 
 export interface ParentAccount {

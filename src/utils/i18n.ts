@@ -51,6 +51,10 @@ export interface UiTranslations {
   navFormationWordSub: string;
   navFormationExcel: string;
   navFormationExcelSub: string;
+  navFormationWeb: string;
+  navFormationWebSub: string;
+  navFormationPython: string;
+  navFormationPythonSub: string;
   navOnlineSoftware: string;
   navOnlineSoftwareMobile: string;
   navWordOnline: string;
@@ -302,6 +306,10 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navFormationWordSub: '20 درساً تفاعلياً من الألف إلى الياء',
     navFormationExcel: 'Microsoft Excel',
     navFormationExcelSub: '9 فصول مع الدوال والتمارين',
+    navFormationWeb: 'إنشاء مواقع الويب',
+    navFormationWebSub: '13 فصلاً HTML ومحرر تفاعلي',
+    navFormationPython: 'Python',
+    navFormationPythonSub: '14 فصلاً ومحرر بايثون مباشر',
     navOnlineSoftware: 'برامج عبر الإنترنت',
     navOnlineSoftwareMobile: 'برامج',
     navWordOnline: 'Word عبر الإنترنت',
@@ -546,6 +554,10 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navFormationWordSub: '20 leçons progressives de A à Z',
     navFormationExcel: 'Microsoft Excel',
     navFormationExcelSub: '9 chapitres, formules & quiz',
+    navFormationWeb: 'Création de sites Web',
+    navFormationWebSub: '13 chapitres HTML & simulateur interactif',
+    navFormationPython: 'Python',
+    navFormationPythonSub: '14 chapitres & simulateur Pyodide',
     navOnlineSoftware: 'Logiciels en ligne',
     navOnlineSoftwareMobile: 'Logiciels',
     navWordOnline: 'Word en ligne',
@@ -793,6 +805,10 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navFormationWordSub: '20 step-by-step Word lessons',
     navFormationExcel: 'Microsoft Excel',
     navFormationExcelSub: '9 chapters, formulas & quizzes',
+    navFormationWeb: 'Web Creation (HTML)',
+    navFormationWebSub: '13 HTML chapters & live simulator',
+    navFormationPython: 'Python',
+    navFormationPythonSub: '14 chapters & interactive Python lab',
     navOnlineSoftware: 'Online Software',
     navOnlineSoftwareMobile: 'Software',
     navWordOnline: 'Word Online',

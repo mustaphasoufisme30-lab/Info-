@@ -7,12 +7,14 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  Globe,
   GraduationCap,
   Home,
   Lock,
   LogOut,
   Monitor,
   ShieldCheck,
+  Terminal,
   User,
   Wrench,
   type LucideIcon,
@@ -166,7 +168,10 @@ export function TopNav({
   const desktopMenuOpen = desktopHoverOpen || desktopPinnedOpen;
   const formationMenuOpen = formationHoverOpen || formationPinnedOpen;
   const isFormationActive =
-    activeTab === 'formation-word' || activeTab === 'formation-excel';
+    activeTab === 'formation-word' ||
+    activeTab === 'formation-excel' ||
+    activeTab === 'formation-web' ||
+    activeTab === 'formation-python';
 
   const closeDesktopMenu = () => {
     setDesktopHoverOpen(false);
@@ -208,7 +213,10 @@ export function TopNav({
   }, []);
 
   const beforeFormationNavItems: {
-    id: Exclude<ActiveTab, 'prof' | 'formation-word' | 'formation-excel'>;
+    id: Exclude<
+      ActiveTab,
+      'prof' | 'formation-word' | 'formation-excel' | 'formation-web' | 'formation-python'
+    >;
     label: string;
     mobileLabel?: string;
     Icon: LucideIcon;
@@ -218,7 +226,10 @@ export function TopNav({
   ];
 
   const afterFormationNavItems: {
-    id: Exclude<ActiveTab, 'prof' | 'formation-word' | 'formation-excel'>;
+    id: Exclude<
+      ActiveTab,
+      'prof' | 'formation-word' | 'formation-excel' | 'formation-web' | 'formation-python'
+    >;
     label: string;
     mobileLabel?: string;
     Icon: LucideIcon;
@@ -246,7 +257,15 @@ export function TopNav({
       onSelectFormation(track);
       return;
     }
-    onSelectTab(track === 'word' ? 'formation-word' : 'formation-excel');
+    onSelectTab(
+      track === 'word'
+        ? 'formation-word'
+        : track === 'excel'
+          ? 'formation-excel'
+          : track === 'web'
+            ? 'formation-web'
+            : 'formation-python'
+    );
   };
 
   return (
@@ -670,6 +689,58 @@ export function TopNav({
                         </div>
                       </div>
                     </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="topnav-formation-web"
+                      onClick={() => handleChooseFormationTrack('web')}
+                      className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl transition-colors text-start group ${
+                        activeTab === 'formation-web'
+                          ? 'bg-indigo-50 border border-indigo-200'
+                          : 'hover:bg-indigo-50/80'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#1E3A8A] text-white flex items-center justify-center shrink-0 shadow-xs">
+                          <Globe className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900 leading-tight truncate group-hover:text-indigo-800">
+                            3. {t.navFormationWeb}
+                          </p>
+                          <p className="text-xs text-slate-500 mt-0.5 leading-tight truncate">
+                            {t.navFormationWebSub}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="topnav-formation-python"
+                      onClick={() => handleChooseFormationTrack('python')}
+                      className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl transition-colors text-start group ${
+                        activeTab === 'formation-python'
+                          ? 'bg-amber-50 border border-amber-200'
+                          : 'hover:bg-amber-50/70'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#306998] to-[#1E3A8A] text-[#FFD43B] flex items-center justify-center shrink-0 shadow-xs">
+                          <Terminal className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900 leading-tight truncate group-hover:text-[#306998]">
+                            4. {t.navFormationPython}
+                          </p>
+                          <p className="text-xs text-slate-500 mt-0.5 leading-tight truncate">
+                            {t.navFormationPythonSub}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
                   </div>
                 </div>
               )}
@@ -872,6 +943,56 @@ export function TopNav({
                   </p>
                   <p className="text-[11px] text-slate-500 truncate">
                     {t.navFormationExcelSub}
+                  </p>
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-testid="mobile-formation-web"
+              onClick={() => handleChooseFormationTrack('web')}
+              className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border text-start transition-colors ${
+                activeTab === 'formation-web'
+                  ? 'bg-indigo-50 border-indigo-300'
+                  : 'border-slate-100 bg-indigo-50/40 hover:border-indigo-300'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#1E3A8A] text-white flex items-center justify-center shrink-0">
+                  <Globe className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    3. {t.navFormationWeb}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {t.navFormationWebSub}
+                  </p>
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-testid="mobile-formation-python"
+              onClick={() => handleChooseFormationTrack('python')}
+              className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border text-start transition-colors ${
+                activeTab === 'formation-python'
+                  ? 'bg-amber-50 border-amber-300'
+                  : 'border-slate-100 bg-amber-50/40 hover:border-amber-300'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#306998] to-[#1E3A8A] text-[#FFD43B] flex items-center justify-center shrink-0">
+                  <Terminal className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    4. {t.navFormationPython}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {t.navFormationPythonSub}
                   </p>
                 </div>
               </div>

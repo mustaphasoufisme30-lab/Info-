@@ -16,6 +16,7 @@ import {
   FileSpreadsheet,
   FileText,
   Filter,
+  Globe,
   HelpCircle,
   Info,
   Layers,
@@ -27,6 +28,7 @@ import {
   Sparkles,
   Table,
   Target,
+  Terminal,
   type LucideIcon,
 } from 'lucide-react';
 import type { FormationTrack } from '../types';
@@ -49,13 +51,19 @@ import {
   type FormationProgressMap,
   type FormationQuizQuestion,
   type FormationTrackProgress,
+  type PythonLabProgress,
+  type WebLabProgress,
 } from '../utils/formationLogic';
 import { ExcelChapterMockup, WordLessonMockup } from './FormationMockups';
+import { HtmlFormationView } from './HtmlFormationView';
+import { PythonFormationView } from './PythonFormationView';
 
 interface FormationViewProps {
   track: FormationTrack;
   progressMap: FormationProgressMap;
   onUpdateTrackProgress: (track: FormationTrack, next: FormationTrackProgress) => void;
+  onUpdateWebLabProgress: (next: WebLabProgress) => void;
+  onUpdatePythonLabProgress: (next: PythonLabProgress) => void;
   onSwitchTrack: (track: FormationTrack) => void;
   onBackHome: () => void;
 }
@@ -202,10 +210,13 @@ export function FormationView({
   track,
   progressMap,
   onUpdateTrackProgress,
+  onUpdateWebLabProgress,
+  onUpdatePythonLabProgress,
   onSwitchTrack,
   onBackHome,
 }: FormationViewProps) {
   const isWord = track === 'word';
+  const isExcel = track === 'excel';
   const trackProgress = progressMap[track];
   const itemIds = isWord
     ? WORD_LESSONS.map((l) => l.id)
@@ -229,7 +240,7 @@ export function FormationView({
   const [showWordExerciseSolution, setShowWordExerciseSolution] = useState<Record<string, boolean>>({});
   const [showExcelSolutions, setShowExcelSolutions] = useState<Record<string, boolean>>({});
   const [copiedSyntaxId, setCopiedSyntaxId] = useState<string | null>(null);
-  const [bannerImgErr, setBannerImgErr] = useState<Record<FormationTrack, boolean>>({
+  const [bannerImgErr, setBannerImgErr] = useState<Record<'word' | 'excel', boolean>>({
     word: false,
     excel: false,
   });
@@ -335,7 +346,7 @@ export function FormationView({
 
   return (
     <div className="space-y-7 pb-12" data-testid={`formation-view-${track}`}>
-      {/* Barre supérieure contextuelle : Retour + Bascule Word / Excel */}
+      {/* Barre supérieure contextuelle : Retour + Bascule Word / Excel / Création de sites Web */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -347,7 +358,7 @@ export function FormationView({
         </button>
 
         <div
-          className="inline-flex items-center gap-1 p-1 rounded-xl bg-white border border-slate-200 shadow-xs"
+          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white border border-slate-200 shadow-xs"
           role="group"
           aria-label="Choisir une formation"
         >
@@ -369,7 +380,7 @@ export function FormationView({
             data-testid="formation-switch-excel"
             onClick={() => onSwitchTrack('excel')}
             className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap ${
-              !isWord
+              isExcel
                 ? 'bg-[#107C41] text-white shadow-xs'
                 : 'text-slate-600 hover:text-emerald-700 hover:bg-emerald-50'
             }`}
@@ -377,8 +388,51 @@ export function FormationView({
             <FileSpreadsheet className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Microsoft Excel</span>
           </button>
+          <button
+            type="button"
+            data-testid="formation-switch-web"
+            onClick={() => onSwitchTrack('web')}
+            className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap ${
+              track === 'web'
+                ? 'bg-[#1E3A8A] text-white shadow-xs'
+                : 'text-slate-600 hover:text-blue-800 hover:bg-blue-50'
+            }`}
+          >
+            <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Création de sites Web</span>
+          </button>
+          <button
+            type="button"
+            data-testid="formation-switch-python"
+            onClick={() => onSwitchTrack('python')}
+            className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap ${
+              track === 'python'
+                ? 'bg-[#306998] text-white shadow-xs'
+                : 'text-slate-600 hover:text-blue-800 hover:bg-blue-50'
+            }`}
+          >
+            <Terminal className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Python</span>
+          </button>
         </div>
       </div>
+
+      {track === 'web' ? (
+        <HtmlFormationView
+          trackProgress={progressMap.web}
+          webLabProgress={progressMap.webLab}
+          onUpdateTrackProgress={(next) => onUpdateTrackProgress('web', next)}
+          onUpdateWebLabProgress={onUpdateWebLabProgress}
+        />
+      ) : track === 'python' ? (
+        <PythonFormationView
+          trackProgress={progressMap.python}
+          pythonLabProgress={progressMap.pythonLab}
+          onUpdateTrackProgress={(next) => onUpdateTrackProgress('python', next)}
+          onUpdatePythonLabProgress={onUpdatePythonLabProgress}
+        />
+      ) : (
+        <>
 
       {/* Grande Bannière LMS avec titre, progression, CTA et illustration */}
       <section
@@ -1288,6 +1342,8 @@ export function FormationView({
           )}
         </article>
       </section>
+        </>
+      )}
     </div>
   );
 }

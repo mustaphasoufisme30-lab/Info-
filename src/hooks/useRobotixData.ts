@@ -214,6 +214,7 @@ export function useRobotixData() {
             points: Number(data.points ?? 0),
             badges: Array.isArray(data.badges) ? data.badges.map(String) : [],
             derniereActivite: String(data.derniereActivite ?? ''),
+            formationProgress: data.formationProgress ?? undefined,
           };
         });
         list.sort((a, b) => b.points - a.points);
@@ -1388,6 +1389,21 @@ export function useRobotixData() {
     [requireProfAuthForWrite, reportWriteError]
   );
 
+  const saveStudentFormationProgress = useCallback(
+    async (studentId: string, formationProgress: unknown) => {
+      if (!studentId) return;
+      try {
+        await updateDoc(doc(db, 'students', studentId), {
+          formationProgress,
+          derniereActivite: new Date().toISOString(),
+        });
+      } catch {
+        // Garde la progression en localStorage si Firestore refuse ou est hors ligne
+      }
+    },
+    []
+  );
+
   const loading = !(loadedFlags.schools && loadedFlags.students && loadedFlags.requests);
 
   return {
@@ -1435,5 +1451,6 @@ export function useRobotixData() {
     deleteStudentRechercheWork,
     validateRechercheWork,
     deleteRechercheWork,
+    saveStudentFormationProgress,
   };
 }

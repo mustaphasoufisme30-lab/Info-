@@ -22,10 +22,13 @@ import {
 import {
   getFormationPath,
   loadFormationProgress,
+  mergeFormationProgress,
   parseFormationRoute,
   saveFormationProgress,
   type FormationProgressMap,
   type FormationTrackProgress,
+  type PythonLabProgress,
+  type WebLabProgress,
 } from './utils/formationLogic';
 import { IdentificationView } from './components/IdentificationView';
 import { TopNav } from './components/TopNav';
@@ -60,11 +63,14 @@ export default function App() {
     const track = parseFormationRoute(window.location.pathname);
     if (track === 'word') return 'formation-word';
     if (track === 'excel') return 'formation-excel';
+    if (track === 'web') return 'formation-web';
+    if (track === 'python') return 'formation-python';
     return 'accueil';
   });
   const [homeLessonId, setHomeLessonId] = useState<string | null>(null);
   const generatedCodeGuardRef = useRef<Set<string>>(new Set());
   const pendingProfNavRef = useRef(false);
+  const formationSyncTimerRef = useRef<number | null>(null);
 
   const isProfMode = Boolean(profUser);
   const isAutostartPreview =
@@ -78,8 +84,23 @@ export default function App() {
   );
 
   useEffect(() => {
-    setFormationProgressMap(loadFormationProgress(formationOwnerKey));
-  }, [formationOwnerKey]);
+    const local = loadFormationProgress(formationOwnerKey);
+    if (activeStudent?.formationProgress) {
+      const merged = mergeFormationProgress(local, activeStudent.formationProgress);
+      saveFormationProgress(formationOwnerKey, merged);
+      setFormationProgressMap(merged);
+    } else {
+      setFormationProgressMap(local);
+    }
+  }, [formationOwnerKey, activeStudent?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (formationSyncTimerRef.current !== null) {
+        window.clearTimeout(formationSyncTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -88,9 +109,18 @@ export default function App() {
         setActiveTab('formation-word');
       } else if (track === 'excel') {
         setActiveTab('formation-excel');
+      } else if (track === 'web') {
+        setActiveTab('formation-web');
+      } else if (track === 'python') {
+        setActiveTab('formation-python');
       } else {
         setActiveTab((prev) =>
-          prev === 'formation-word' || prev === 'formation-excel' ? 'accueil' : prev
+          prev === 'formation-word' ||
+          prev === 'formation-excel' ||
+          prev === 'formation-web' ||
+          prev === 'formation-python'
+            ? 'accueil'
+            : prev
         );
       }
     };
@@ -216,7 +246,14 @@ export default function App() {
   };
 
   const handleOpenFormation = (track: FormationTrack) => {
-    const targetTab: ActiveTab = track === 'word' ? 'formation-word' : 'formation-excel';
+    const targetTab: ActiveTab =
+      track === 'word'
+        ? 'formation-word'
+        : track === 'excel'
+          ? 'formation-excel'
+          : track === 'web'
+            ? 'formation-web'
+            : 'formation-python';
     setHomeLessonId(null);
     setActiveTab(targetTab);
     if (typeof window !== 'undefined') {
@@ -237,11 +274,30 @@ export default function App() {
       handleOpenFormation('excel');
       return;
     }
+    if (tab === 'formation-web') {
+      handleOpenFormation('web');
+      return;
+    }
+    if (tab === 'formation-python') {
+      handleOpenFormation('python');
+      return;
+    }
     setHomeLessonId(null);
     setActiveTab(tab);
     if (typeof window !== 'undefined' && parseFormationRoute(window.location.pathname) !== null) {
       window.history.pushState(null, '', '/');
     }
+  };
+
+  const scheduleStudentFormationSync = (updated: FormationProgressMap) => {
+    if (!activeStudent?.id) return;
+    const studentDocId = activeStudent.id;
+    if (formationSyncTimerRef.current !== null) {
+      window.clearTimeout(formationSyncTimerRef.current);
+    }
+    formationSyncTimerRef.current = window.setTimeout(() => {
+      void data.saveStudentFormationProgress(studentDocId, updated);
+    }, 650);
   };
 
   const handleUpdateFormationProgress = (
@@ -254,13 +310,41 @@ export default function App() {
         [track]: next,
       };
       saveFormationProgress(formationOwnerKey, updated);
+      scheduleStudentFormationSync(updated);
+      return updated;
+    });
+  };
+
+  const handleUpdateWebLabProgress = (nextLab: WebLabProgress) => {
+    setFormationProgressMap((prev) => {
+      const updated: FormationProgressMap = {
+        ...prev,
+        webLab: nextLab,
+      };
+      saveFormationProgress(formationOwnerKey, updated);
+      scheduleStudentFormationSync(updated);
+      return updated;
+    });
+  };
+
+  const handleUpdatePythonLabProgress = (nextLab: PythonLabProgress) => {
+    setFormationProgressMap((prev) => {
+      const updated: FormationProgressMap = {
+        ...prev,
+        pythonLab: nextLab,
+      };
+      saveFormationProgress(formationOwnerKey, updated);
+      scheduleStudentFormationSync(updated);
       return updated;
     });
   };
 
   const isAuthenticated = Boolean(activeStudent) || isProfMode || isAutostartPreview;
   const isFormationTab =
-    activeTab === 'formation-word' || activeTab === 'formation-excel';
+    activeTab === 'formation-word' ||
+    activeTab === 'formation-excel' ||
+    activeTab === 'formation-web' ||
+    activeTab === 'formation-python';
   const pendingExercisesCount = splitExerciseSubmissionsByValidation(
     data.exerciseSubmissions
   ).pending.length;
@@ -444,11 +528,24 @@ export default function App() {
           />
         )}
 
-        {(activeTab === 'formation-word' || activeTab === 'formation-excel') && (
+        {(activeTab === 'formation-word' ||
+          activeTab === 'formation-excel' ||
+          activeTab === 'formation-web' ||
+          activeTab === 'formation-python') && (
           <FormationView
-            track={activeTab === 'formation-word' ? 'word' : 'excel'}
+            track={
+              activeTab === 'formation-word'
+                ? 'word'
+                : activeTab === 'formation-excel'
+                  ? 'excel'
+                  : activeTab === 'formation-web'
+                    ? 'web'
+                    : 'python'
+            }
             progressMap={formationProgressMap}
             onUpdateTrackProgress={handleUpdateFormationProgress}
+            onUpdateWebLabProgress={handleUpdateWebLabProgress}
+            onUpdatePythonLabProgress={handleUpdatePythonLabProgress}
             onSwitchTrack={handleOpenFormation}
             onBackHome={() => handleSelectMainTab('accueil')}
           />
@@ -505,6 +602,8 @@ export default function App() {
             student={activeStudent}
             results={data.results}
             lessons={data.lessons}
+            formationProgress={formationProgressMap}
+            onOpenFormation={handleOpenFormation}
             onSwitchStudent={handleStudentLogout}
             onUpdateAppearance={data.updateStudentProfileAppearance}
           />
