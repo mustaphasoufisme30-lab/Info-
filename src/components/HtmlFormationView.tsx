@@ -42,6 +42,8 @@ import {
   type WebLabProgress,
 } from '../utils/formationLogic';
 import type { HtmlEvaluationResult } from '../utils/htmlLabEngine';
+import { webChapterToPdfSpec } from '../utils/formationPdf';
+import { FormationPdfDownloadButton } from './FormationPdfDownloadButton';
 import { HtmlSimulator } from './HtmlSimulator';
 
 export type WebFormationSubTab = 'course' | 'simulator' | 'practice' | 'challenges';
@@ -663,6 +665,11 @@ export function HtmlFormationView({
                       <Code2 className="w-4 h-4" aria-hidden="true" />
                       <span>Tester dans le simulateur</span>
                     </button>
+
+                    <FormationPdfDownloadButton
+                      track="web"
+                      buildSpec={() => webChapterToPdfSpec(activeChapter)}
+                    />
                   </div>
                 </div>
 

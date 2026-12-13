@@ -48,6 +48,8 @@ import {
   type PythonPracticeLevel,
 } from '../utils/formationLogic';
 import type { PythonEvaluationResult } from '../utils/pythonLabEngine';
+import { pythonChapterToPdfSpec } from '../utils/formationPdf';
+import { FormationPdfDownloadButton } from './FormationPdfDownloadButton';
 import { PythonSimulator } from './PythonSimulator';
 
 export type PythonFormationSubTab = 'course' | 'simulator' | 'practice' | 'challenges';
@@ -689,6 +691,11 @@ export function PythonFormationView({
                       <Terminal className="w-4 h-4 text-[#306998]" aria-hidden="true" />
                       <span>Tester dans le simulateur</span>
                     </button>
+
+                    <FormationPdfDownloadButton
+                      track="python"
+                      buildSpec={() => pythonChapterToPdfSpec(activeChapter)}
+                    />
                   </div>
                 </div>
 

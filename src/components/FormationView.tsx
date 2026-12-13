@@ -55,8 +55,10 @@ import {
   type WebLabProgress,
 } from '../utils/formationLogic';
 import { ExcelChapterMockup, WordLessonMockup } from './FormationMockups';
+import { FormationPdfDownloadButton } from './FormationPdfDownloadButton';
 import { HtmlFormationView } from './HtmlFormationView';
 import { PythonFormationView } from './PythonFormationView';
+import { excelChapterToPdfSpec, wordLessonToPdfSpec } from '../utils/formationPdf';
 
 interface FormationViewProps {
   track: FormationTrack;
@@ -854,6 +856,11 @@ export function FormationView({
                     </span>
                   </button>
 
+                  <FormationPdfDownloadButton
+                    track="word"
+                    buildSpec={() => wordLessonToPdfSpec(activeWordLesson)}
+                  />
+
                   {activeWordLesson.shortcut && (
                     <span className="text-xs font-mono text-slate-600 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
                       {activeWordLesson.shortcut}
@@ -1071,7 +1078,7 @@ export function FormationView({
                   ))}
                 </div>
 
-                <div className="pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
                     data-testid="toggle-lesson-complete-btn"
@@ -1089,6 +1096,11 @@ export function FormationView({
                         : 'Marquer ce chapitre comme terminé'}
                     </span>
                   </button>
+
+                  <FormationPdfDownloadButton
+                    track="excel"
+                    buildSpec={() => excelChapterToPdfSpec(activeExcelChapter)}
+                  />
                 </div>
               </div>
 
