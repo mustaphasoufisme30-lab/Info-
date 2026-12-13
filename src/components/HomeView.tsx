@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  Bot,
   FileSpreadsheet,
   FileText,
   Globe,
@@ -39,6 +40,7 @@ interface HomeViewProps {
   isProfMode: boolean;
   onNavigate: (tab: ActiveTab) => void;
   onOpenLessonFromHome: (lesson: Lesson) => void;
+  onOpenChatbot?: () => void;
 }
 
 function stripLeadingEmoji(text: string): string {
@@ -53,6 +55,7 @@ export function HomeView({
   isProfMode,
   onNavigate,
   onOpenLessonFromHome,
+  onOpenChatbot,
 }: HomeViewProps) {
   const { lang, t } = useLanguage();
   const [heroErr, setHeroErr] = useState(false);
@@ -478,6 +481,34 @@ export function HomeView({
             <ArrowRight className="w-4 h-4 text-[#306998] shrink-0 rtl:rotate-180" aria-hidden="true" />
           </button>
         </div>
+
+        {onOpenChatbot && (
+          <div className="mt-4 pt-4 border-t border-slate-100">
+            <button
+              type="button"
+              data-testid="home-chatbot-card"
+              onClick={onOpenChatbot}
+              className="w-full text-start rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50/80 via-white to-purple-50/60 hover:border-violet-300 hover:shadow-sm p-4 sm:p-5 transition-all flex items-center justify-between gap-4 group"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#8628FA] to-[#5B0FD6] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Bot className="w-5 h-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-display text-base font-extrabold text-slate-900 group-hover:text-violet-700 truncate">
+                    {t.landingAiTitle}
+                  </p>
+                  <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">
+                    {t.landingAiDesc}
+                  </p>
+                </div>
+              </div>
+              <span className="px-4 py-2 rounded-full bg-violet-600 text-white text-xs font-bold shrink-0 whitespace-nowrap group-hover:bg-violet-700 transition-colors">
+                {t.landingAiCta}
+              </span>
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );

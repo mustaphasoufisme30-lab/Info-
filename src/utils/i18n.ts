@@ -292,6 +292,43 @@ export interface UiTranslations {
   exDownloadFileBtn: string;
   exEmptyStudentWarning: string;
   exSuccessMsg: string;
+
+  // Premium LMS Landing Page
+  landingBrandTop: string;
+  landingBrandHighlight: string;
+  landingNavSoftware: string;
+  landingNavMenuLabel: string;
+  landingHeroPrefix: string;
+  landingHeroTitleFirst: string;
+  landingHeroTitleHighlight: string;
+  landingHeroSubtitle: string;
+  landingHeroCta: string;
+  landingStudentTitle: string;
+  landingStudentDesc: string;
+  landingStudentCta: string;
+  landingParentTitle: string;
+  landingParentDesc: string;
+  landingParentCta: string;
+  landingProfTitle: string;
+  landingProfDesc: string;
+  landingProfCta: string;
+  landingAiTitle: string;
+  landingAiDesc: string;
+  landingAiCta: string;
+  landingFooterSchoolFallback: string;
+  landingFooterProf: string;
+  landingFooterYear: string;
+
+  // Educational AI Assistant Modal
+  chatbotTitle: string;
+  chatbotSubtitle: string;
+  chatbotWelcome: string;
+  chatbotSuggestionsLabel: string;
+  chatbotPlaceholder: string;
+  chatbotSend: string;
+  chatbotThinking: string;
+  chatbotReset: string;
+  chatbotClose: string;
 }
 
 export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
@@ -541,6 +578,41 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     exDownloadFileBtn: 'تحميل',
     exEmptyStudentWarning: 'سجل الدخول بحسابك كتلميذ لإرسال تمرينك.',
     exSuccessMsg: '✅ تم إرسال تمرينك بنجاح إلى أستاذك!',
+
+    landingBrandTop: 'المعلوميات',
+    landingBrandHighlight: 'الإعدادي',
+    landingNavSoftware: 'برامج عبر الإنترنت',
+    landingNavMenuLabel: 'القائمة',
+    landingHeroPrefix: 'مرحباً بكم في',
+    landingHeroTitleFirst: 'المعلوميات',
+    landingHeroTitleHighlight: 'الإعدادي',
+    landingHeroSubtitle: 'تعلّم، تدرّب وتقدّم حسب وتيرتك',
+    landingHeroCta: 'اكتشف التكوينات',
+    landingStudentTitle: 'فضاء التلميذ',
+    landingStudentDesc: 'اطلع على دروسك وتمارينك وتقويماتك وتابع مستوى تقدمك.',
+    landingStudentCta: 'الدخول إلى فضائي',
+    landingParentTitle: 'فضاء الولي',
+    landingParentDesc: 'تابع نتائج طفلك وأنشطته وتقدمه الدراسي.',
+    landingParentCta: 'الدخول إلى فضاء الولي',
+    landingProfTitle: 'فضاء الأستاذ',
+    landingProfDesc: 'أدر دروسك وتمارينك وتلاميذك ونتائجهم.',
+    landingProfCta: 'دخول الأستاذ',
+    landingAiTitle: 'المساعد الذكي التعليمي',
+    landingAiDesc: 'اطرح أسئلتك واحصل على مساعدة ذكية لفهم دروسك وتجاوز صعوباتك.',
+    landingAiCta: 'تحدث مع المساعد',
+    landingFooterSchoolFallback: 'مدرسة جلال الأمل',
+    landingFooterProf: 'Prof: MAHFOUD Mustapha',
+    landingFooterYear: '© 2026',
+
+    chatbotTitle: 'المساعد الذكي التعليمي',
+    chatbotSubtitle: 'مساعد ذكي لمساعدتك في المعلوميات و Word و Excel و HTML و Python',
+    chatbotWelcome: 'مرحباً! أنا مساعدك الذكي في المعلوميات. اسألني أي سؤال عن دروسك وسأشرح لك خطوة بخطوة.',
+    chatbotSuggestionsLabel: 'أسئلة مقترحة:',
+    chatbotPlaceholder: 'اكتب سؤالك هنا…',
+    chatbotSend: 'إرسال',
+    chatbotThinking: 'جاري التفكير…',
+    chatbotReset: 'محادثة جديدة',
+    chatbotClose: 'إغلاق',
   },
 
   fr: {
@@ -792,6 +864,41 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     exDownloadFileBtn: 'Télécharger',
     exEmptyStudentWarning: 'Connecte-toi avec ton compte élève validé pour envoyer votre exercice.',
     exSuccessMsg: '✅ Exercice envoyé avec succès à ton professeur !',
+
+    landingBrandTop: 'Informatique',
+    landingBrandHighlight: 'Collège',
+    landingNavSoftware: 'Logiciel en ligne',
+    landingNavMenuLabel: 'Menu',
+    landingHeroPrefix: 'Bienvenue sur',
+    landingHeroTitleFirst: 'Informatique',
+    landingHeroTitleHighlight: 'Collège',
+    landingHeroSubtitle: 'Apprendre, pratiquer et progresser à son rythme',
+    landingHeroCta: 'Découvrir les formations',
+    landingStudentTitle: 'Espace Élève',
+    landingStudentDesc: 'Accédez à vos cours, exercices, évaluations et suivez votre progression.',
+    landingStudentCta: 'Accéder à mon espace',
+    landingParentTitle: 'Espace Parent',
+    landingParentDesc: 'Suivez les résultats, les activités et la progression scolaire de votre enfant.',
+    landingParentCta: "Accéder à l'espace parent",
+    landingProfTitle: 'Espace Professeur',
+    landingProfDesc: 'Gérez vos cours, vos exercices, vos élèves et leurs résultats.',
+    landingProfCta: 'Connexion professeur',
+    landingAiTitle: 'Assistant IA éducatif',
+    landingAiDesc: 'Posez vos questions et obtenez une aide intelligente pour comprendre vos leçons et résoudre vos difficultés.',
+    landingAiCta: "Discuter avec l'assistant",
+    landingFooterSchoolFallback: 'École Jall Al Amal',
+    landingFooterProf: 'Prof: MAHFOUD Mustapha',
+    landingFooterYear: '© 2026',
+
+    chatbotTitle: 'Assistant IA éducatif',
+    chatbotSubtitle: 'Posez vos questions en informatique, Word, Excel, HTML ou Python',
+    chatbotWelcome: "Bonjour ! Je suis ton assistant IA éducatif. Pose-moi une question sur ta leçon ou un exercice et je t'aide étape par étape.",
+    chatbotSuggestionsLabel: 'Idées de questions :',
+    chatbotPlaceholder: 'Pose ta question ici…',
+    chatbotSend: 'Envoyer',
+    chatbotThinking: 'Réflexion en cours…',
+    chatbotReset: 'Nouvelle discussion',
+    chatbotClose: 'Fermer',
   },
 
   en: {
@@ -1043,6 +1150,41 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     exDownloadFileBtn: 'Download',
     exEmptyStudentWarning: 'Sign in with your approved student account to send your exercise.',
     exSuccessMsg: '✅ Your exercise was sent to your teacher!',
+
+    landingBrandTop: 'Middle School',
+    landingBrandHighlight: 'Computing',
+    landingNavSoftware: 'Online Software',
+    landingNavMenuLabel: 'Menu',
+    landingHeroPrefix: 'Welcome to',
+    landingHeroTitleFirst: 'Middle School',
+    landingHeroTitleHighlight: 'Computing',
+    landingHeroSubtitle: 'Learn, practice and progress at your own pace',
+    landingHeroCta: 'Explore courses',
+    landingStudentTitle: 'Student Space',
+    landingStudentDesc: 'Access your lessons, exercises, quizzes and track your progress.',
+    landingStudentCta: 'Access my space',
+    landingParentTitle: 'Parent Space',
+    landingParentDesc: 'Track your child’s results, activities and school progress.',
+    landingParentCta: 'Access parent space',
+    landingProfTitle: 'Teacher Space',
+    landingProfDesc: 'Manage your lessons, exercises, students and their results.',
+    landingProfCta: 'Teacher sign in',
+    landingAiTitle: 'Educational AI Assistant',
+    landingAiDesc: 'Ask your questions and get smart help to understand your lessons and solve difficulties.',
+    landingAiCta: 'Chat with assistant',
+    landingFooterSchoolFallback: 'Jall Al Amal School',
+    landingFooterProf: 'Prof: MAHFOUD Mustapha',
+    landingFooterYear: '© 2026',
+
+    chatbotTitle: 'Educational AI Assistant',
+    chatbotSubtitle: 'Ask questions about computing, Word, Excel, HTML, or Python',
+    chatbotWelcome: 'Hello! I am your educational AI assistant. Ask me anything about your lessons or exercises and I will explain step by step.',
+    chatbotSuggestionsLabel: 'Suggested questions:',
+    chatbotPlaceholder: 'Type your question here…',
+    chatbotSend: 'Send',
+    chatbotThinking: 'Thinking…',
+    chatbotReset: 'New chat',
+    chatbotClose: 'Close',
   },
 };
 

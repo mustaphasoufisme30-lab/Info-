@@ -1,29 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { collection, getDocs } from 'firebase/firestore';
 import {
-  Lock,
-  CheckCircle2,
-  Clock,
-  Sparkles,
   ArrowRight,
-  RotateCcw,
-  LogIn,
-  ImagePlus,
   BookOpen,
-  Award,
-  Wrench,
-  School as SchoolIcon,
-  Monitor,
-  Users,
-  UserPlus,
-  GraduationCap,
-  FileText,
-  FileSpreadsheet,
+  Bot,
   ChevronDown,
+  ExternalLink,
+  FileSpreadsheet,
+  FileText,
   Globe,
+  GraduationCap,
+  Home,
+  LayoutGrid,
+  Menu,
+  Play,
+  Presentation,
+  School as SchoolIcon,
   Terminal,
+  User,
+  Users,
+  X,
 } from 'lucide-react';
-import { db } from '../firebase';
 import type {
   AvatarKey,
   FormationTrack,
@@ -33,21 +29,11 @@ import type {
   Student,
   StudentRequest,
 } from '../types';
-import {
-  AVATARS,
-  CLASSES,
-  GROUPES,
-  findStudentByNomPrenom,
-  isValidNiveauClasse,
-  sanitizeFrenchNameInput,
-  validateAvatarOrPhotoSelection,
-  verifySchoolCode,
-} from '../utils/robotixLogic';
-import { compressImageToBase64 } from '../utils/mediaAndPdf';
+import { ONLINE_SOFTWARE_LINKS } from '../utils/robotixLogic';
 import { useLanguage } from '../context/LanguageContext';
-import { formatLevelForLang, formatTargetGroupForLang } from '../utils/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { StudentAvatar } from './StudentAvatar';
+import { StudentIdentificationModal } from './StudentIdentificationModal';
+import { EducationalChatbotModal } from './EducationalChatbotModal';
 
 interface IdentificationViewProps {
   schools: School[];
@@ -70,10 +56,49 @@ interface IdentificationViewProps {
   onOpenProfModal: () => void;
   onOpenParentModal: () => void;
   onOpenFormation: (track: FormationTrack) => void;
+  onOpenChatbot?: () => void;
 }
 
-function stripLeadingEmoji(text: string): string {
-  return text.replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F]+\s*/u, '');
+function AcademicCapBrandMark() {
+  return (
+    <svg
+      viewBox="0 0 64 56"
+      className="w-7 h-6 sm:w-12 sm:h-10 shrink-0"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="capTopGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#2D96FF" />
+          <stop offset="100%" stopColor="#0966D2" />
+        </linearGradient>
+        <linearGradient id="capBaseGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#0D76EB" />
+          <stop offset="100%" stopColor="#074CA3" />
+        </linearGradient>
+      </defs>
+      <polygon
+        points="32,6 60,18 32,30 4,18"
+        fill="url(#capTopGrad)"
+      />
+      <path
+        d="M15 24.5 L32 31.8 L49 24.5 L49 38 C49 43 41.5 47 32 47 C22.5 47 15 43 15 38 Z"
+        fill="url(#capBaseGrad)"
+      />
+      <ellipse cx="32" cy="18" rx="3.2" ry="1.8" fill="#074CA3" opacity="0.45" />
+      <path
+        d="M32 18 L54 24.5 L54 36.5"
+        stroke="#0A5BC4"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <circle cx="54" cy="37.5" r="2.6" fill="#0B6BE0" />
+      <path
+        d="M52 40 L56 40 L57 48 L51 48 Z"
+        fill="#0B6BE0"
+      />
+    </svg>
+  );
 }
 
 export function IdentificationView({
@@ -89,25 +114,66 @@ export function IdentificationView({
   onOpenProfModal,
   onOpenParentModal,
   onOpenFormation,
+  onOpenChatbot,
 }: IdentificationViewProps) {
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
+
   const [formationHoverOpen, setFormationHoverOpen] = useState(false);
   const [formationPinnedOpen, setFormationPinnedOpen] = useState(false);
+  const [softwareHoverOpen, setSoftwareHoverOpen] = useState(false);
+  const [softwarePinnedOpen, setSoftwarePinnedOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileFormationOpen, setMobileFormationOpen] = useState(true);
+  const [mobileSoftwareOpen, setMobileSoftwareOpen] = useState(true);
+
+  const [showStudentModal, setShowStudentModal] = useState(() =>
+    Boolean(pendingRequest || wasRefused)
+  );
+  const [showChatbotModal, setShowChatbotModal] = useState(false);
+
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [studentImgFailed, setStudentImgFailed] = useState(false);
+  const [parentImgFailed, setParentImgFailed] = useState(false);
+  const [teacherImgFailed, setTeacherImgFailed] = useState(false);
+  const [robotImgFailed, setRobotImgFailed] = useState(false);
+
   const formationMenuRef = useRef<HTMLDivElement>(null);
+  const softwareMenuRef = useRef<HTMLDivElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
 
   const formationDropdownOpen = formationHoverOpen || formationPinnedOpen;
+  const softwareDropdownOpen = softwareHoverOpen || softwarePinnedOpen;
+
+  const primarySchool = schools[0] ?? null;
+
+  useEffect(() => {
+    if (pendingRequest || wasRefused) {
+      setShowStudentModal(true);
+    }
+  }, [pendingRequest, wasRefused]);
 
   useEffect(() => {
     const handleOutside = (event: MouseEvent | TouchEvent) => {
-      if (formationMenuRef.current && !formationMenuRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (formationMenuRef.current && !formationMenuRef.current.contains(target)) {
         setFormationHoverOpen(false);
         setFormationPinnedOpen(false);
+      }
+      if (softwareMenuRef.current && !softwareMenuRef.current.contains(target)) {
+        setSoftwareHoverOpen(false);
+        setSoftwarePinnedOpen(false);
+      }
+      if (mobileDrawerRef.current && !mobileDrawerRef.current.contains(target)) {
+        setMobileMenuOpen(false);
       }
     };
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setFormationHoverOpen(false);
         setFormationPinnedOpen(false);
+        setSoftwareHoverOpen(false);
+        setSoftwarePinnedOpen(false);
+        setMobileMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -119,168 +185,133 @@ export function IdentificationView({
       document.removeEventListener('keydown', handleEsc);
     };
   }, []);
-  const [codeEcole, setCodeEcole] = useState('');
-  const [nomFr, setNomFr] = useState('');
-  const [prenomFr, setPrenomFr] = useState('');
-  const [classe, setClasse] = useState<'' | NiveauClasse>('');
-  const [groupe, setGroupe] = useState<GroupeClasse>('Groupe A');
-  const [avatarMode, setAvatarMode] = useState<'avatar' | 'photo'>('avatar');
-  const [avatar, setAvatar] = useState<AvatarKey>('fille');
-  const [photoUrl, setPhotoUrl] = useState('');
-  const [photoSizeKb, setPhotoSizeKb] = useState<number | null>(null);
-  const [compressingPhoto, setCompressingPhoto] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [imgError, setImgError] = useState(false);
 
-  const [loginNom, setLoginNom] = useState('');
-  const [loginPrenom, setLoginPrenom] = useState('');
-  const [connexionError, setConnexionError] = useState<string | null>(null);
-  const [connecting, setConnecting] = useState(false);
-  const [activeAuthTab, setActiveAuthTab] = useState<'inscrire' | 'connexion'>('inscrire');
+  const closeAllNavMenus = () => {
+    setFormationHoverOpen(false);
+    setFormationPinnedOpen(false);
+    setSoftwareHoverOpen(false);
+    setSoftwarePinnedOpen(false);
+    setMobileMenuOpen(false);
+  };
 
-  const primarySchool = schools[0] ?? null;
+  const handleSelectFormationTrack = (track: FormationTrack) => {
+    closeAllNavMenus();
+    onOpenFormation(track);
+  };
 
-  const handleConnexion = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setConnexionError(null);
-
-    if (!loginNom.trim() || !loginPrenom.trim()) {
-      setConnexionError('Entre ton Nom et ton Prénom pour te connecter.');
-      return;
-    }
-
-    // 1. Vérification instantanée dans la liste temps réel déjà synchronisée
-    const localMatch = findStudentByNomPrenom(loginNom, loginPrenom, students);
-    if (localMatch) {
-      onReconnectValidatedStudent(localMatch.id);
-      return;
-    }
-
-    // 2. Vérification fraîche directe dans Firestore "students" au cas où un élève vient d'être validé
-    setConnecting(true);
-    try {
-      const snap = await getDocs(collection(db, 'students'));
-      const freshStudents: Student[] = snap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          nom: String(data.nom ?? ''),
-          prenom: String(data.prenom ?? ''),
-          classe: isValidNiveauClasse(data.classe) ? data.classe : '1APIC',
-          groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
-          avatar: (data.avatar === 'fille' ? 'fille' : 'garcon') as AvatarKey,
-          points: Number(data.points ?? 0),
-          badges: Array.isArray(data.badges) ? data.badges.map(String) : [],
-          derniereActivite: String(data.derniereActivite ?? ''),
-        };
-      });
-      const freshMatch = findStudentByNomPrenom(loginNom, loginPrenom, freshStudents);
-      if (freshMatch) {
-        onReconnectValidatedStudent(freshMatch.id);
-        return;
-      }
-      setConnexionError("Faire ta demande d'accès d'abord pour ton prof Mahfoud");
-    } catch {
-      setConnexionError("Faire ta demande d'accès d'abord pour ton prof Mahfoud");
-    } finally {
-      setConnecting(false);
+  const scrollToTopHome = () => {
+    closeAllNavMenus();
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-    const handlePhotoFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setErrorMsg(null);
-    setCompressingPhoto(true);
-    try {
-      const compressed = await compressImageToBase64(file, 400, 0.72);
-      setAvatarMode('photo');
-      setPhotoUrl(compressed.dataUrl);
-      setPhotoSizeKb(compressed.sizeKb);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Impossible de traiter la photo sélectionnée.'
-      );
-    } finally {
-      setCompressingPhoto(false);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-
-    const cleanNomFr = sanitizeFrenchNameInput(nomFr).trim();
-    const cleanPrenomFr = sanitizeFrenchNameInput(prenomFr).trim();
-
-    if (!cleanNomFr || !cleanPrenomFr) {
-      setErrorMsg(t.idFrenchNameRequiredError);
-      return;
-    }
-
-    if (!isValidNiveauClasse(classe)) {
-      setErrorMsg(t.idClassRequiredError);
-      return;
-    }
-
-    const appearance = validateAvatarOrPhotoSelection(avatarMode, avatar, photoUrl);
-    if (!appearance.ok) {
-      setErrorMsg(appearance.error);
-      return;
-    }
-
-    const matchedSchool = verifySchoolCode(codeEcole, schools);
-    if (!matchedSchool) {
-      setErrorMsg('Code incorrect, demande à ton Prof');
-      return;
-    }
-
-    // Si l'élève est déjà validé dans Firestore (même nom + prénom, même inversés), on le reconnecte directement !
-    const existingStudent = findStudentByNomPrenom(cleanNomFr, cleanPrenomFr, students);
-    if (existingStudent) {
-      onReconnectValidatedStudent(existingStudent.id);
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      await onSubmitRequest({
-        codeEcole: matchedSchool.codeEcole,
-        nom: cleanNomFr,
-        prenom: cleanPrenomFr,
-        classe,
-        groupe,
-        avatar: appearance.avatar,
-        photo_URL: appearance.photo_URL,
-      });
-    } catch {
-      setErrorMsg(
-        "Impossible d'envoyer ta demande à Firestore pour le moment. Réessaie ou demande à ton Prof."
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const formationTracks: {
+    id: FormationTrack;
+    num: string;
+    title: string;
+    subtitle: string;
+    iconBg: string;
+    hoverBg: string;
+    hoverText: string;
+    testId: string;
+    Icon: typeof FileText;
+  }[] = [
+    {
+      id: 'word',
+      num: '1.',
+      title: t.navFormationWord,
+      subtitle: t.navFormationWordSub,
+      iconBg: 'bg-[#185ABD] text-white',
+      hoverBg: 'hover:bg-blue-50/80',
+      hoverText: 'group-hover:text-blue-700',
+      testId: 'landing-formation-word',
+      Icon: FileText,
+    },
+    {
+      id: 'excel',
+      num: '2.',
+      title: t.navFormationExcel,
+      subtitle: t.navFormationExcelSub,
+      iconBg: 'bg-[#107C41] text-white',
+      hoverBg: 'hover:bg-emerald-50/80',
+      hoverText: 'group-hover:text-emerald-700',
+      testId: 'landing-formation-excel',
+      Icon: FileSpreadsheet,
+    },
+    {
+      id: 'web',
+      num: '3.',
+      title: t.navFormationWeb,
+      subtitle: t.navFormationWebSub,
+      iconBg: 'bg-[#1E3A8A] text-white',
+      hoverBg: 'hover:bg-indigo-50/80',
+      hoverText: 'group-hover:text-indigo-800',
+      testId: 'landing-formation-web',
+      Icon: Globe,
+    },
+    {
+      id: 'python',
+      num: '4.',
+      title: t.navFormationPython,
+      subtitle: t.navFormationPythonSub,
+      iconBg: 'bg-gradient-to-br from-[#306998] to-[#1E3A8A] text-[#FFD43B]',
+      hoverBg: 'hover:bg-amber-50/70',
+      hoverText: 'group-hover:text-[#306998]',
+      testId: 'landing-formation-python',
+      Icon: Terminal,
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] flex flex-col">
-      {/* Top Bar minimaliste pour Identification + sélecteur de langue + accès Espace Parent & Mode Prof */}
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 min-h-16 py-2 sm:py-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
-          <div
-            className="text-sm sm:text-xl font-extrabold tracking-tight text-blue-600 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
-            dir="ltr"
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#EFF5FF] via-[#F5F9FF] to-[#EEF5FF] text-slate-900">
+      {/* Top Navbar blanc arrondi fidèle à la maquette */}
+      <div className="w-full max-w-[1160px] mx-auto px-2.5 sm:px-6 pt-2.5 sm:pt-4 relative z-40">
+        <header
+          ref={mobileDrawerRef}
+          className="bg-white rounded-[20px] sm:rounded-[22px] border border-blue-100/80 shadow-[0_8px_28px_rgba(15,44,103,0.07)] px-2.5 sm:px-6 min-h-[60px] sm:min-h-[72px] flex items-center justify-between gap-1.5 sm:gap-4"
+        >
+          {/* Left: Academic Cap Logo + Informatique Collège */}
+          <button
+            type="button"
+            onClick={scrollToTopHome}
+            className="flex items-center gap-1.5 sm:gap-2.5 text-start rounded-xl py-1 pe-0.5 sm:pe-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 min-w-0 shrink-0 group"
           >
-            <span aria-hidden="true">🤖</span>
-            <span className="robotix-logo-brand">Informatique collège</span>
-          </div>
-          <div className="hidden lg:block text-sm text-slate-500 truncate">
-            {primarySchool ? `🏫 ${primarySchool.nomEcole}` : t.idTopSubtitle}
-          </div>
-          <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 flex-wrap">
-            {/* Rubrique Formation (hover + click dropdown -> Microsoft Word & Microsoft Excel) */}
+            <AcademicCapBrandMark />
+            <div className="leading-[1.06]">
+              <span className="block font-display text-[13px] sm:text-[18px] font-extrabold text-[#113577] tracking-tight group-hover:text-[#0B73E6] transition-colors whitespace-nowrap">
+                {t.landingBrandTop}
+              </span>
+              <span className="block font-display text-[12.5px] sm:text-[17px] font-extrabold text-[#0B73E6] tracking-tight whitespace-nowrap">
+                {t.landingBrandHighlight}
+              </span>
+            </div>
+          </button>
+
+          {/* Center: 3 Navigation Items (Accueil | Formation | Logiciel en ligne) */}
+          <nav
+            aria-label="Navigation principale"
+            className="hidden lg:flex items-center justify-center gap-1"
+          >
+            {/* 1. Accueil */}
+            <button
+              type="button"
+              onClick={scrollToTopHome}
+              aria-current="page"
+              data-testid="landing-nav-home"
+              className="relative px-4 py-2.5 text-sm font-bold text-[#0B73E6] hover:bg-blue-50/70 rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              <Home className="w-[17px] h-[17px] shrink-0" aria-hidden="true" />
+              <span>{t.navAccueil}</span>
+              <span
+                aria-hidden="true"
+                className="absolute bottom-0.5 inset-x-3 h-[3px] rounded-full bg-[#0B73E6]"
+              />
+            </button>
+
+            <span aria-hidden="true" className="h-6 w-px bg-slate-200 mx-1" />
+
+            {/* 2. Formation + Sous-menu */}
             <div
               ref={formationMenuRef}
               className="relative"
@@ -293,6 +324,8 @@ export function IdentificationView({
                 aria-expanded={formationDropdownOpen}
                 aria-haspopup="menu"
                 onClick={() => {
+                  setSoftwareHoverOpen(false);
+                  setSoftwarePinnedOpen(false);
                   if (formationPinnedOpen) {
                     setFormationPinnedOpen(false);
                     setFormationHoverOpen(false);
@@ -300,13 +333,13 @@ export function IdentificationView({
                     setFormationPinnedOpen(true);
                   }
                 }}
-                className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-xs font-bold border transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                className={`px-4 py-2.5 text-sm font-bold rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                   formationDropdownOpen
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                    : 'bg-blue-50 text-blue-700 hover:bg-blue-100 border-blue-200'
+                    ? 'bg-blue-50 text-[#0B73E6]'
+                    : 'text-[#112A5C] hover:text-[#0B73E6] hover:bg-blue-50/60'
                 }`}
               >
-                <GraduationCap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <BookOpen className="w-[17px] h-[17px] shrink-0" aria-hidden="true" />
                 <span>{t.navFormation}</span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
@@ -317,141 +350,294 @@ export function IdentificationView({
               </button>
 
               {formationDropdownOpen && (
-                <div className="absolute start-0 sm:start-auto sm:end-0 top-full pt-1.5 z-50">
+                <div className="absolute start-0 top-full pt-2 z-50">
                   <div
                     role="menu"
                     data-testid="landing-formation-menu"
                     aria-label={t.navFormation}
-                    className="w-72 bg-white rounded-2xl border border-blue-100 shadow-xl p-2 space-y-1 animate-card-enter"
+                    className="w-80 bg-white rounded-2xl border border-blue-100 shadow-2xl p-2 space-y-1 animate-card-enter"
                   >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-testid="landing-formation-word"
-                      onClick={() => {
-                        setFormationHoverOpen(false);
-                        setFormationPinnedOpen(false);
-                        onOpenFormation('word');
-                      }}
-                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-blue-50/80 transition-colors text-start group"
-                    >
-                      <span className="w-10 h-10 rounded-xl bg-[#185ABD] text-white flex items-center justify-center shrink-0 shadow-xs">
-                        <FileText className="w-5 h-5" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-bold text-slate-900 group-hover:text-blue-700 truncate">
-                          1. {t.navFormationWord}
-                        </span>
-                        <span className="block text-xs text-slate-500 truncate">
-                          {t.navFormationWordSub}
-                        </span>
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-testid="landing-formation-excel"
-                      onClick={() => {
-                        setFormationHoverOpen(false);
-                        setFormationPinnedOpen(false);
-                        onOpenFormation('excel');
-                      }}
-                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-emerald-50/80 transition-colors text-start group"
-                    >
-                      <span className="w-10 h-10 rounded-xl bg-[#107C41] text-white flex items-center justify-center shrink-0 shadow-xs">
-                        <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-bold text-slate-900 group-hover:text-emerald-700 truncate">
-                          2. {t.navFormationExcel}
-                        </span>
-                        <span className="block text-xs text-slate-500 truncate">
-                          {t.navFormationExcelSub}
-                        </span>
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-testid="landing-formation-web"
-                      onClick={() => {
-                        setFormationHoverOpen(false);
-                        setFormationPinnedOpen(false);
-                        onOpenFormation('web');
-                      }}
-                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-indigo-50/80 transition-colors text-start group"
-                    >
-                      <span className="w-10 h-10 rounded-xl bg-[#1E3A8A] text-white flex items-center justify-center shrink-0 shadow-xs">
-                        <Globe className="w-5 h-5" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-bold text-slate-900 group-hover:text-indigo-800 truncate">
-                          3. {t.navFormationWeb}
-                        </span>
-                        <span className="block text-xs text-slate-500 truncate">
-                          {t.navFormationWebSub}
-                        </span>
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-testid="landing-formation-python"
-                      onClick={() => {
-                        setFormationHoverOpen(false);
-                        setFormationPinnedOpen(false);
-                        onOpenFormation('python');
-                      }}
-                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-amber-50/70 transition-colors text-start group"
-                    >
-                      <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#306998] to-[#1E3A8A] text-[#FFD43B] flex items-center justify-center shrink-0 shadow-xs">
-                        <Terminal className="w-5 h-5" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-bold text-slate-900 group-hover:text-[#306998] truncate">
-                          4. {t.navFormationPython}
-                        </span>
-                        <span className="block text-xs text-slate-500 truncate">
-                          {t.navFormationPythonSub}
-                        </span>
-                      </span>
-                    </button>
+                    {formationTracks.map((track) => {
+                      const TrackIcon = track.Icon;
+                      return (
+                        <button
+                          key={track.id}
+                          type="button"
+                          role="menuitem"
+                          data-testid={track.testId}
+                          onClick={() => handleSelectFormationTrack(track.id)}
+                          className={`w-full flex items-center gap-3 p-2.5 rounded-xl transition-colors text-start group ${track.hoverBg}`}
+                        >
+                          <span
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${track.iconBg}`}
+                          >
+                            <TrackIcon className="w-5 h-5" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span
+                              className={`block text-sm font-bold text-slate-900 truncate ${track.hoverText}`}
+                            >
+                              {track.num} {track.title}
+                            </span>
+                            <span className="block text-xs text-slate-500 truncate">
+                              {track.subtitle}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
             </div>
 
-            <LanguageSwitcher compact />
+            <span aria-hidden="true" className="h-6 w-px bg-slate-200 mx-1" />
+
+            {/* 3. Logiciel en ligne + Sous-menu */}
+            <div
+              ref={softwareMenuRef}
+              className="relative"
+              onMouseEnter={() => setSoftwareHoverOpen(true)}
+              onMouseLeave={() => setSoftwareHoverOpen(false)}
+            >
+              <button
+                type="button"
+                data-testid="landing-software-btn"
+                aria-expanded={softwareDropdownOpen}
+                aria-haspopup="menu"
+                onClick={() => {
+                  setFormationHoverOpen(false);
+                  setFormationPinnedOpen(false);
+                  if (softwarePinnedOpen) {
+                    setSoftwarePinnedOpen(false);
+                    setSoftwareHoverOpen(false);
+                  } else {
+                    setSoftwarePinnedOpen(true);
+                  }
+                }}
+                className={`px-4 py-2.5 text-sm font-bold rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                  softwareDropdownOpen
+                    ? 'bg-blue-50 text-[#0B73E6]'
+                    : 'text-[#112A5C] hover:text-[#0B73E6] hover:bg-blue-50/60'
+                }`}
+              >
+                <LayoutGrid className="w-[17px] h-[17px] shrink-0" aria-hidden="true" />
+                <span>{t.landingNavSoftware}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                    softwareDropdownOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {softwareDropdownOpen && (
+                <div className="absolute end-0 top-full pt-2 z-50">
+                  <div
+                    role="menu"
+                    data-testid="landing-software-menu"
+                    aria-label={t.landingNavSoftware}
+                    className="w-72 bg-white rounded-2xl border border-blue-100 shadow-2xl p-2 space-y-1 animate-card-enter"
+                  >
+                    {ONLINE_SOFTWARE_LINKS.map((software) => {
+                      const isWord = software.id === 'word';
+                      return (
+                        <a
+                          key={software.id}
+                          role="menuitem"
+                          data-testid={`landing-software-${software.id}`}
+                          href={software.url}
+                          target={software.target}
+                          rel="noopener noreferrer"
+                          onClick={closeAllNavMenus}
+                          className={`flex items-center justify-between gap-3 p-2.5 rounded-xl transition-colors group ${
+                            isWord ? 'hover:bg-blue-50/80' : 'hover:bg-emerald-50/80'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs ${
+                                isWord ? 'bg-[#185ABD]' : 'bg-[#107C41]'
+                              }`}
+                            >
+                              {isWord ? (
+                                <FileText className="w-5 h-5" aria-hidden="true" />
+                              ) : (
+                                <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
+                              )}
+                            </span>
+                            <div className="min-w-0">
+                              <span
+                                className={`block text-sm font-bold text-slate-900 truncate ${
+                                  isWord
+                                    ? 'group-hover:text-blue-700'
+                                    : 'group-hover:text-emerald-700'
+                                }`}
+                              >
+                                {isWord ? t.navWordOnline : t.navExcelOnline}
+                              </span>
+                              <span className="block text-xs text-slate-500 truncate">
+                                {isWord ? t.navWordSubtitle : t.navExcelSubtitle}
+                              </span>
+                            </div>
+                          </div>
+                          <ExternalLink
+                            className="w-4 h-4 text-slate-400 shrink-0 group-hover:text-blue-600"
+                            aria-hidden="true"
+                          />
+                        </a>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </nav>
+
+          {/* Right: Language Switcher (FR | EN | AR) + Mobile Menu Button */}
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <LanguageSwitcher variant="mockup" />
+
             <button
               type="button"
-              onClick={onOpenParentModal}
-              aria-label={t.espaceParent}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+              data-testid="landing-mobile-menu-btn"
+              aria-label={t.landingNavMenuLabel}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="lg:hidden min-w-[44px] min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 text-[#112A5C] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             >
-              <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{t.espaceParent}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenProfModal}
-              aria-label={t.modeProf}
-              className="px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
-            >
-              <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">{t.modeProf}</span>
+              {mobileMenuOpen ? (
+                <X className="w-5 h-5" aria-hidden="true" />
+              ) : (
+                <Menu className="w-5 h-5" aria-hidden="true" />
+              )}
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 lg:py-12">
+        {/* Mobile / Tablet Navigation Drawer */}
+        {mobileMenuOpen && (
+          <div
+            data-testid="landing-mobile-drawer"
+            className="lg:hidden mt-2 bg-white rounded-[22px] border border-blue-100 shadow-2xl p-3 space-y-2 animate-card-enter"
+          >
+            <button
+              type="button"
+              onClick={scrollToTopHome}
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-blue-50 text-[#0B73E6] font-bold text-sm flex items-center gap-2.5 text-start"
+            >
+              <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t.navAccueil}</span>
+            </button>
+
+            <div className="rounded-xl border border-slate-100 overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={mobileFormationOpen}
+                onClick={() => setMobileFormationOpen((prev) => !prev)}
+                className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50/70 font-bold text-sm text-[#112A5C] flex items-center justify-between gap-2"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <BookOpen className="w-4 h-4 text-[#0B73E6]" aria-hidden="true" />
+                  <span>{t.navFormation}</span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-slate-500 transition-transform ${
+                    mobileFormationOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+              {mobileFormationOpen && (
+                <div className="p-2 space-y-1 bg-white">
+                  {formationTracks.map((track) => {
+                    const TrackIcon = track.Icon;
+                    return (
+                      <button
+                        key={track.id}
+                        type="button"
+                        onClick={() => handleSelectFormationTrack(track.id)}
+                        className="w-full min-h-[44px] flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-blue-50/70 text-start"
+                      >
+                        <span
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${track.iconBg}`}
+                        >
+                          <TrackIcon className="w-4 h-4" aria-hidden="true" />
+                        </span>
+                        <span className="text-xs font-bold text-slate-800 truncate">
+                          {track.num} {track.title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-slate-100 overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={mobileSoftwareOpen}
+                onClick={() => setMobileSoftwareOpen((prev) => !prev)}
+                className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50/70 font-bold text-sm text-[#112A5C] flex items-center justify-between gap-2"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <LayoutGrid className="w-4 h-4 text-[#0B73E6]" aria-hidden="true" />
+                  <span>{t.landingNavSoftware}</span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-slate-500 transition-transform ${
+                    mobileSoftwareOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+              {mobileSoftwareOpen && (
+                <div className="p-2 space-y-1 bg-white">
+                  {ONLINE_SOFTWARE_LINKS.map((software) => {
+                    const isWord = software.id === 'word';
+                    return (
+                      <a
+                        key={software.id}
+                        href={software.url}
+                        target={software.target}
+                        rel="noopener noreferrer"
+                        onClick={closeAllNavMenus}
+                        className="w-full min-h-[44px] flex items-center justify-between gap-3 px-2.5 py-2 rounded-xl hover:bg-blue-50/70"
+                      >
+                        <span className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-8 h-8 rounded-lg text-white flex items-center justify-center shrink-0 ${
+                              isWord ? 'bg-[#185ABD]' : 'bg-[#107C41]'
+                            }`}
+                          >
+                            {isWord ? (
+                              <FileText className="w-4 h-4" aria-hidden="true" />
+                            ) : (
+                              <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+                            )}
+                          </span>
+                          <span className="text-xs font-bold text-slate-800 truncate">
+                            {isWord ? t.navWordOnline : t.navExcelOnline}
+                          </span>
+                        </span>
+                        <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Main Content */}
+      <main className="flex-1 w-full max-w-[1160px] mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-6 space-y-4 sm:space-y-5">
         {firestoreWarning && (
           <div
             role="alert"
-            className="mb-6 rounded-2xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900"
+            className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900"
           >
             <strong>⚠️ Firestore :</strong> {firestoreWarning}
           </div>
@@ -460,592 +646,456 @@ export function IdentificationView({
         {firestoreError && (
           <div
             role="alert"
-            className="mb-6 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-semibold text-rose-800"
+            className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-semibold text-rose-800"
           >
             <strong>⚠️ Erreur Firestore :</strong> {firestoreError}
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-9 items-start">
-          {/* Colonne gauche : Bannière d'accueil moderne et personnalisée + photo réduite + rubriques cohérentes */}
-          <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col animate-card-enter">
-            {/* Bannière d'accueil personnalisée */}
-            <div className="relative overflow-hidden bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 px-6 py-6 sm:px-7 sm:py-7 text-white">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-16 -end-14 w-48 h-48 rounded-full bg-white/10 blur-2xl"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-16 -start-10 w-40 h-40 rounded-full bg-sky-300/15 blur-2xl"
-              />
+        {/* 1. Hero Banner bleu lumineux avec photo de la salle informatique */}
+        <section
+          aria-label={t.landingHeroPrefix}
+          className="relative overflow-hidden rounded-[26px] sm:rounded-[30px] bg-gradient-to-r from-[#0173EC] via-[#138DF9] to-[#2BB0FF] shadow-[0_18px_42px_rgba(11,115,230,0.25)] animate-card-enter"
+        >
+          {/* Decorative light halos */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -start-16 w-72 h-72 rounded-full bg-white/15 blur-2xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 end-1/4 w-80 h-64 rounded-full bg-sky-200/20 blur-3xl"
+          />
 
-              <div className="relative z-10 space-y-3">
-                <div className="inline-flex flex-wrap items-center gap-2 text-xs font-semibold text-blue-100">
-                  <SchoolIcon className="w-4 h-4 text-sky-200 shrink-0" aria-hidden="true" />
-                  <span>
-                    {primarySchool ? primarySchool.nomEcole : stripLeadingEmoji(t.homeDefaultSchool)}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{t.brandSlogan}</span>
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
-                </div>
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-stretch lg:min-h-[304px]">
+            {/* Hero Left Text + Yellow CTA */}
+            <div className="relative z-20 lg:col-span-6 px-6 sm:px-10 py-7 sm:py-9 lg:py-10 flex flex-col justify-center">
+              <h1 className="font-display text-[29px] sm:text-[42px] lg:text-[44px] font-extrabold text-white leading-[1.09] tracking-tight drop-shadow-[0_2px_10px_rgba(8,52,132,0.28)]">
+                <span className="block">{t.landingHeroPrefix}</span>
+                <span className="block mt-1">
+                  {t.landingHeroTitleFirst}{' '}
+                  <span className="text-[#FFE033]">{t.landingHeroTitleHighlight}</span>
+                </span>
+              </h1>
 
-                <p className="text-xs sm:text-sm font-semibold text-sky-100">
-                  {stripLeadingEmoji(t.idWelcomeBadge)}
-                </p>
+              <p className="mt-3 sm:mt-4 text-sm sm:text-[17px] font-semibold text-white/95 leading-relaxed max-w-md drop-shadow-[0_1px_6px_rgba(8,52,132,0.2)]">
+                {t.landingHeroSubtitle}
+              </p>
 
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white leading-tight">
-                  {stripLeadingEmoji(t.idHeroTitle).replace(/\s*🚀\s*$/, '')}
-                </h1>
-
-                <p className="text-blue-100/95 text-sm leading-relaxed">
-                  {t.idHeroBodyPrefix}
-                  <strong className="text-white">{t.idHeroBodyCode}</strong>
-                  {t.idHeroBodySuffix}
-                </p>
-              </div>
-            </div>
-
-            <div className="p-5 sm:p-6 flex flex-col gap-5">
-              {/* Photo légèrement réduite et encadrée */}
-              <div className="rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-xs w-full max-w-[300px] sm:max-w-[340px] lg:max-w-full mx-auto h-[160px] sm:h-[180px] lg:h-[195px] flex items-center justify-center animate-card-enter animate-delay-1">
-                {!imgError ? (
-                  <img
-                    src="/src/assets/images/identification_robot_mascot_1796152916359.jpg"
-                    alt="Informatique collège"
-                    referrerPolicy="no-referrer"
-                    onError={() => setImgError(true)}
-                    className="w-full h-full object-cover object-center transition-transform duration-500 hover:scale-[1.03]"
-                  />
-                ) : (
-                  <div className="text-center p-5 flex flex-col items-center justify-center">
-                    <Monitor className="w-10 h-10 text-blue-600 mb-2" aria-hidden="true" />
-                    <p className="robotix-logo-brand font-bold text-blue-700">
-                      Informatique collège
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Rubriques avec icônes cohérentes et animations légères */}
-              <div className="grid grid-cols-3 gap-2.5 pt-4 border-t border-slate-100">
-                <div className="rounded-2xl bg-slate-50/80 border border-slate-100 p-2.5 sm:p-3 text-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs animate-card-enter animate-delay-1">
-                  <span className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 inline-flex items-center justify-center mx-auto mb-1.5">
-                    <BookOpen className="w-4 h-4" aria-hidden="true" />
-                  </span>
-                  <p className="text-[11px] sm:text-xs font-bold text-slate-700 leading-snug">
-                    {stripLeadingEmoji(t.idFeatureLevels)}
-                  </p>
-                </div>
-
-                <div className="rounded-2xl bg-slate-50/80 border border-slate-100 p-2.5 sm:p-3 text-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs animate-card-enter animate-delay-2">
-                  <span className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 inline-flex items-center justify-center mx-auto mb-1.5">
-                    <Award className="w-4 h-4" aria-hidden="true" />
-                  </span>
-                  <p className="text-[11px] sm:text-xs font-bold text-slate-700 leading-snug">
-                    {stripLeadingEmoji(t.idFeatureBadges)}
-                  </p>
-                </div>
-
-                <div className="rounded-2xl bg-slate-50/80 border border-slate-100 p-2.5 sm:p-3 text-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs animate-card-enter animate-delay-3">
-                  <span className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 inline-flex items-center justify-center mx-auto mb-1.5">
-                    <Wrench className="w-4 h-4" aria-hidden="true" />
-                  </span>
-                  <p className="text-[11px] sm:text-xs font-bold text-slate-700 leading-snug">
-                    {stripLeadingEmoji(t.idFeatureAteliers)}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Colonne droite : Formulaire d'identification ou état d'attente */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 flex flex-col justify-start animate-card-enter animate-delay-2">
-            {pendingRequest ? (
-              <div className="text-center py-8 px-4 max-w-md mx-auto my-auto">
-                <div className="flex justify-center mb-5">
-                  <StudentAvatar
-                    avatar={pendingRequest.avatar}
-                    photoUrl={pendingRequest.photo_URL}
-                    alt={`${pendingRequest.prenom} ${pendingRequest.nom}`}
-                    sizeClass="w-20 h-20"
-                    textClass="text-5xl"
-                    roundedClass="rounded-2xl"
-                  />
-                </div>
-                <div className="inline-flex items-center gap-2 text-emerald-700 font-semibold text-sm mb-3">
-                  <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
-                  <span>{t.idPendingSent}</span>
-                </div>
-                <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3">
-                  {t.idPendingTitle}
-                </h2>
-                <p className="text-slate-600 text-sm leading-relaxed mb-6">
-                  <strong className="text-slate-900">
-                    {pendingRequest.prenom} {pendingRequest.nom}
-                  </strong>{' '}
-                  ({formatLevelForLang(pendingRequest.classe, lang)} · {pendingRequest.groupe})
-                </p>
-
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 mb-6 flex items-center justify-center gap-3 text-sm text-slate-600">
-                  <Clock className="w-4 h-4 text-blue-600 shrink-0" aria-hidden="true" />
-                  <span>{t.idPendingWait}</span>
-                </div>
-
+              <div className="mt-6">
                 <button
                   type="button"
-                  onClick={onResetPending}
-                  className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
+                  data-testid="landing-hero-cta"
+                  onClick={() => onOpenFormation('word')}
+                  className="min-h-[48px] ps-2 pe-5 sm:pe-6 py-1.5 rounded-full bg-gradient-to-b from-[#FFE54C] to-[#FFC814] hover:from-[#FFE966] hover:to-[#FFBF00] text-[#112A5C] font-extrabold text-sm sm:text-[16px] inline-flex items-center gap-3 shadow-[0_10px_24px_rgba(9,45,112,0.26)] transition-all duration-150 hover:-translate-y-0.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t.idPendingReset}</span>
+                  <span className="w-9 h-9 rounded-full bg-white text-[#0B73E6] flex items-center justify-center shadow-xs shrink-0">
+                    <Play className="w-4 h-4 fill-current ms-0.5 rtl:rotate-180" aria-hidden="true" />
+                  </span>
+                  <span>{t.landingHeroCta}</span>
+                  <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
                 </button>
               </div>
-            ) : (
-              <div>
-                <div className="mb-5">
-                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-                    {t.idFormTitle}
-                  </h2>
-                  <p className="text-sm text-slate-500 mt-1">{t.idFormSubtitle}</p>
+            </div>
+
+            {/* Decorative glowing lightbulb & stars at blend boundary (desktop) */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 180 140"
+              className="pointer-events-none hidden lg:block absolute top-3 start-[43%] z-20 w-40 h-32 drop-shadow-[0_4px_14px_rgba(255,224,51,0.35)]"
+            >
+              {/* Yellow & sky stars */}
+              <path d="M36 22 L40 31 L50 35 L40 39 L36 48 L32 39 L22 35 L32 31 Z" fill="#FFE033" />
+              <path d="M24 62 L27 69 L34 72 L27 75 L24 82 L21 75 L14 72 L21 69 Z" fill="#7DD3FC" opacity="0.9" />
+              <circle cx="58" cy="18" r="2.8" fill="#FFFFFF" opacity="0.85" />
+              {/* Lightbulb rays */}
+              <g stroke="#FFE033" strokeWidth="3.2" strokeLinecap="round" opacity="0.95">
+                <line x1="112" y1="8" x2="112" y2="17" />
+                <line x1="80" y1="20" x2="87" y2="27" />
+                <line x1="144" y1="20" x2="137" y2="27" />
+                <line x1="69" y1="50" x2="78" y2="50" />
+                <line x1="155" y1="50" x2="146" y2="50" />
+              </g>
+              {/* Lightbulb glass */}
+              <defs>
+                <radialGradient id="heroBulbGrad" cx="45%" cy="38%" r="60%">
+                  <stop offset="0%" stopColor="#FFFDE0" />
+                  <stop offset="55%" stopColor="#FFE548" />
+                  <stop offset="100%" stopColor="#F59E0B" />
+                </radialGradient>
+              </defs>
+              <path
+                d="M112 24 C95 24 83 36 83 51 C83 61 89 69 96 76 C99 79 100 84 100 88 L124 88 C124 84 125 79 128 76 C135 69 141 61 141 51 C141 36 129 24 112 24 Z"
+                fill="url(#heroBulbGrad)"
+              />
+              {/* Filament */}
+              <path
+                d="M104 62 C104 55 107 52 109 57 C111 62 113 62 115 57 C117 52 120 55 120 62"
+                fill="none"
+                stroke="#FFFBEB"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+              {/* Screw base */}
+              <rect x="100" y="88" width="24" height="5" rx="2.5" fill="#1D4ED8" />
+              <rect x="101" y="94.5" width="22" height="5" rx="2.5" fill="#1E40AF" />
+              <path d="M105 101 L119 101 L115 107 L109 107 Z" fill="#1E3A8A" />
+            </svg>
+
+            {/* Hero Right Computer Lab Photo (infra-informatique) */}
+            <div className="lg:col-span-6 lg:static relative min-h-[210px] sm:min-h-[250px] lg:min-h-0 flex items-end justify-center overflow-hidden">
+              {!heroImgFailed ? (
+                <div className="w-full h-full lg:absolute lg:inset-y-0 lg:end-0 lg:w-[57%] overflow-hidden">
+                  <img
+                    src="/assets/aistudio/infra-informatique_ed9d3827.jpg"
+                    alt="Élèves travaillant dans la salle informatique"
+                    referrerPolicy="no-referrer"
+                    onError={() => setHeroImgFailed(true)}
+                    className="w-full h-[220px] sm:h-[260px] lg:h-full object-cover object-center"
+                  />
+                  {/* Smooth mobile top gradient blend */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none lg:hidden absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#138DF9] via-[#138DF9]/65 to-transparent"
+                  />
+                  {/* Smooth desktop horizontal gradient blend matching mockup */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none hidden lg:block absolute inset-y-0 start-0 w-44 bg-gradient-to-r from-[#138DF9] via-[#138DF9]/70 to-transparent rtl:bg-gradient-to-l"
+                  />
                 </div>
-
-                <div
-                  role="tablist"
-                  aria-label={t.idFormTitle}
-                  className="grid grid-cols-2 gap-3 mb-6"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    id="tab-inscrire"
-                    aria-selected={activeAuthTab === 'inscrire'}
-                    aria-controls="panel-inscrire"
-                    onClick={() => setActiveAuthTab('inscrire')}
-                    className={`w-full py-3.5 px-4 rounded-2xl text-sm sm:text-base font-bold border transition-all whitespace-nowrap flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                      activeAuthTab === 'inscrire'
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                        : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
-                    }`}
-                  >
-                    <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{t.idTabRegister}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    id="tab-connexion"
-                    aria-selected={activeAuthTab === 'connexion'}
-                    aria-controls="panel-connexion"
-                    onClick={() => setActiveAuthTab('connexion')}
-                    className={`w-full py-3.5 px-4 rounded-2xl text-sm sm:text-base font-bold border transition-all whitespace-nowrap flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                      activeAuthTab === 'connexion'
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                        : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
-                    }`}
-                  >
-                    <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{t.idTabLogin}</span>
-                  </button>
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center p-8 text-white/95">
+                  <GraduationCap className="w-16 h-16 mb-2" aria-hidden="true" />
+                  <p className="font-display text-lg font-extrabold">
+                    {t.landingHeroTitleFirst} {t.landingHeroTitleHighlight}
+                  </p>
                 </div>
-
-                {activeAuthTab === 'inscrire' && (
-                  <div
-                    id="panel-inscrire"
-                    role="tabpanel"
-                    aria-labelledby="tab-inscrire"
-                    className="animate-card-enter"
-                  >
-
-                {schools.length === 0 && (
-                  <div className="mb-5 rounded-2xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-900">
-                    <p className="font-semibold mb-1">
-                      🏫 Aucune école n&apos;est encore configurée !
-                    </p>
-                    <p className="text-blue-800">
-                      Si tu es le <strong>Professeur</strong>, clique sur{' '}
-                      <button
-                        type="button"
-                        onClick={onOpenProfModal}
-                        className="underline font-bold hover:text-blue-950"
-                      >
-                        {t.modeProf}
-                      </button>{' '}
-                      pour te connecter avec Google, créer ton École et choisir ton Code École secret (ex : INFO-FEZ-2026).
-                    </p>
-                  </div>
-                )}
-
-                {wasRefused && (
-                  <div
-                    role="alert"
-                    className="mb-5 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-800"
-                  >
-                    ❌ Ta demande précédente n&apos;a pas été validée par le Prof. Vérifie tes
-                    informations et réessaie !
-                  </div>
-                )}
-
-                {errorMsg && (
-                  <div
-                    role="alert"
-                    className="mb-5 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-semibold text-rose-700"
-                  >
-                    ⚠️ {errorMsg}
-                  </div>
-                )}
-
-                <form onSubmit={handleSubmit} noValidate className="space-y-5">
-                  {/* Code École */}
-                  <div>
-                    <label
-                      htmlFor="id-code-ecole"
-                      className="block text-sm font-semibold text-slate-700 mb-1.5"
-                    >
-                      {t.idSchoolCodeLabel}
-                    </label>
-                    <input
-                      id="id-code-ecole"
-                      type="text"
-                      required
-                      value={codeEcole}
-                      onChange={(e) => {
-                        setCodeEcole(e.target.value);
-                        if (errorMsg) setErrorMsg(null);
-                      }}
-                      placeholder="INFO-FEZ-2026"
-                      className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none font-mono uppercase tracking-wider text-slate-900"
-                    />
-                  </div>
-
-                  {/* Nom & Prénom en français (TOUJOURS obligatoires, en rouge avec *, MAJUSCULES automatiques) */}
-                  <div className="rounded-2xl bg-red-50/45 border border-red-200 p-4 space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label
-                          htmlFor="id-nom-fr"
-                          dir="ltr"
-                          className="block text-sm font-extrabold text-red-600 mb-1.5 text-left"
-                        >
-                          {t.idLastNameFrLabel}
-                        </label>
-                        <input
-                          id="id-nom-fr"
-                          data-testid="input-nom-fr"
-                          type="text"
-                          dir="ltr"
-                          required
-                          autoCapitalize="characters"
-                          value={nomFr}
-                          onChange={(e) => {
-                            setNomFr(sanitizeFrenchNameInput(e.target.value));
-                            if (errorMsg) setErrorMsg(null);
-                          }}
-                          placeholder="BENALI"
-                          className="w-full px-4 py-3 rounded-xl border border-red-300 bg-white focus:border-red-500 focus:ring-2 focus:ring-red-200 outline-none uppercase font-bold tracking-wide text-slate-900"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="id-prenom-fr"
-                          dir="ltr"
-                          className="block text-sm font-extrabold text-red-600 mb-1.5 text-left"
-                        >
-                          {t.idFirstNameFrLabel}
-                        </label>
-                        <input
-                          id="id-prenom-fr"
-                          data-testid="input-prenom-fr"
-                          type="text"
-                          dir="ltr"
-                          required
-                          autoCapitalize="characters"
-                          value={prenomFr}
-                          onChange={(e) => {
-                            setPrenomFr(sanitizeFrenchNameInput(e.target.value));
-                            if (errorMsg) setErrorMsg(null);
-                          }}
-                          placeholder="AYA"
-                          className="w-full px-4 py-3 rounded-xl border border-red-300 bg-white focus:border-red-500 focus:ring-2 focus:ring-red-200 outline-none uppercase font-bold tracking-wide text-slate-900"
-                        />
-                      </div>
-                    </div>
-                    <p className="text-xs font-semibold text-red-700/90">{t.idFrenchNameHint}</p>
-                  </div>
-
-                  {/* Classe et Groupe */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label
-                        htmlFor="id-classe"
-                        className="block text-sm font-semibold text-slate-700 mb-1.5"
-                      >
-                        {t.idClassLabel}
-                      </label>
-                      <select
-                        id="id-classe"
-                        required
-                        value={classe}
-                        onChange={(e) => {
-                          setClasse(e.target.value as '' | NiveauClasse);
-                          if (errorMsg) setErrorMsg(null);
-                        }}
-                        className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none text-slate-900 font-medium"
-                      >
-                        <option value="">{t.idClassPlaceholder}</option>
-                        {CLASSES.map((c) => (
-                          <option key={c} value={c}>
-                            {formatLevelForLang(c, lang)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <span className="block text-sm font-semibold text-slate-700 mb-1.5">
-                        {t.idGroupLabel}
-                      </span>
-                      <div className="grid grid-cols-2 gap-2">
-                        {GROUPES.map((g) => {
-                          const active = groupe === g;
-                          return (
-                            <button
-                              key={g}
-                              type="button"
-                              onClick={() => setGroupe(g)}
-                              className={`py-3 px-3 rounded-xl text-sm font-semibold border transition-all whitespace-nowrap ${
-                                active
-                                  ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                              }`}
-                            >
-                              {formatTargetGroupForLang(g === 'Groupe A' ? 'A' : 'B', lang)}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Choix OBLIGATOIRE : Option 1 (Avatar parmi 2) OU Option 2 (Photo Caméra / Galerie compressée) */}
-                  <div
-                    data-testid="avatar-or-photo-picker"
-                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3"
-                  >
-                    <span className="block text-sm font-bold text-slate-800">
-                      🎭 Choisis ton image de profil (1 option obligatoire)
-                    </span>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        aria-pressed={avatarMode === 'avatar'}
-                        onClick={() => {
-                          setAvatarMode('avatar');
-                          setErrorMsg(null);
-                        }}
-                        className={`px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-bold transition-all text-start ${
-                          avatarMode === 'avatar'
-                            ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-xs'
-                            : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300'
-                        }`}
-                      >
-                        Option 1 : Choisir un avatar (2 choix)
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={avatarMode === 'photo'}
-                        onClick={() => {
-                          setAvatarMode('photo');
-                          setErrorMsg(null);
-                        }}
-                        className={`px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-bold transition-all text-start ${
-                          avatarMode === 'photo'
-                            ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-xs'
-                            : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300'
-                        }`}
-                      >
-                        Option 2 : Photo (Galerie)
-                      </button>
-                    </div>
-
-                    {avatarMode === 'avatar' ? (
-                      <div className="grid grid-cols-2 gap-3 pt-1">
-                        {AVATARS.map((item) => {
-                          const selected = avatar === item.key;
-                          const avatarLabel = item.key === 'fille' ? t.idGirl : t.idBoy;
-                          return (
-                            <button
-                              key={item.key}
-                              type="button"
-                              onClick={() => {
-                                setAvatarMode('avatar');
-                                setAvatar(item.key);
-                              }}
-                              aria-label={avatarLabel}
-                              aria-pressed={selected}
-                              className={`flex items-center justify-center gap-3 py-3.5 px-4 rounded-2xl border-2 transition-all ${
-                                selected
-                                  ? 'border-blue-600 bg-white shadow-sm'
-                                  : 'border-slate-200 bg-white/80 hover:border-slate-300'
-                              }`}
-                            >
-                              <span className="text-4xl" aria-hidden="true">
-                                {item.emoji}
-                              </span>
-                              <span className="text-sm font-bold text-slate-800">
-                                {avatarLabel}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <label className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors">
-                            <ImagePlus className="w-4 h-4 text-blue-600" aria-hidden="true" />
-                            <span>Choisir dans la galerie</span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              disabled={compressingPhoto || submitting}
-                              onChange={handlePhotoFileSelected}
-                              className="sr-only"
-                            />
-                          </label>
-                        </div>
-
-                        {compressingPhoto && (
-                          <p className="text-xs font-semibold text-blue-700">
-                            Compression de la photo en cours…
-                          </p>
-                        )}
-
-                        {photoUrl ? (
-                          <div className="flex items-center gap-3 pt-1">
-                            <img
-                              src={photoUrl}
-                              alt="Aperçu photo élève"
-                              className="w-16 h-16 rounded-2xl object-cover border-2 border-blue-200"
-                            />
-                            <div className="text-xs text-slate-600">
-                              <p className="font-bold text-emerald-700">✅ Photo prête et compressée</p>
-                              {photoSizeKb !== null && (
-                                <p className="font-mono text-[11px] text-slate-500">
-                                  Taille : {photoSizeKb} Ko
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        ) : (
-                          <p className="text-xs text-slate-500">
-                            Choisis une image dans ta galerie.
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submitting || compressingPhoto}
-                    className="w-full py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-base transition-colors flex items-center justify-center gap-2 shadow-sm"
-                  >
-                    <Sparkles className="w-5 h-5" aria-hidden="true" />
-                    <span>{submitting ? t.idSubmittingBtn : t.idSubmitBtn}</span>
-                    <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
-                  </button>
-                </form>
-                  </div>
-                )}
-
-                {activeAuthTab === 'connexion' && (
-                  <div
-                    id="panel-connexion"
-                    role="tabpanel"
-                    aria-labelledby="tab-connexion"
-                    className="animate-card-enter"
-                  >
-                    <div className="rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50/60 to-white border border-emerald-200 p-5">
-                      <div className="mb-4">
-                        <h3 className="font-display text-xl font-extrabold flex items-center gap-2">
-                          <span aria-hidden="true">🔓</span>
-                          <span className="bg-gradient-to-r from-emerald-600 via-teal-600 to-blue-600 bg-clip-text text-transparent">
-                            {t.idQuickLoginTitle}
-                          </span>
-                        </h3>
-                        <p className="text-xs text-slate-600 mt-1">{t.idQuickLoginSubtitle}</p>
-                      </div>
-
-                      {connexionError && (
-                        <div
-                          role="alert"
-                          className="mb-4 rounded-xl bg-red-50 border border-red-300 px-4 py-3 text-sm font-bold text-red-600"
-                        >
-                          ⚠️ {connexionError}
-                        </div>
-                      )}
-
-                      <form onSubmit={handleConnexion} className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                          <div>
-                            <label
-                              htmlFor="connexion-nom"
-                              className="block text-sm font-semibold text-slate-700 mb-1.5"
-                            >
-                              {t.idQuickLoginLastName}
-                            </label>
-                            <input
-                              id="connexion-nom"
-                              type="text"
-                              value={loginNom}
-                              onChange={(e) => {
-                                setLoginNom(e.target.value);
-                                if (connexionError) setConnexionError(null);
-                              }}
-                              placeholder="El Amrani"
-                              className="w-full px-4 py-2.5 rounded-xl border border-emerald-200 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-slate-900"
-                            />
-                          </div>
-                          <div>
-                            <label
-                              htmlFor="connexion-prenom"
-                              className="block text-sm font-semibold text-slate-700 mb-1.5"
-                            >
-                              {t.idFirstNameLabel}
-                            </label>
-                            <input
-                              id="connexion-prenom"
-                              type="text"
-                              value={loginPrenom}
-                              onChange={(e) => {
-                                setLoginPrenom(e.target.value);
-                                if (connexionError) setConnexionError(null);
-                              }}
-                              placeholder="Youssef"
-                              className="w-full px-4 py-2.5 rounded-xl border border-emerald-200 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-slate-900"
-                            />
-                          </div>
-                        </div>
-
-                        <button
-                          type="submit"
-                          disabled={connecting}
-                          className="w-full py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-base transition-colors flex items-center justify-center gap-2 shadow-sm"
-                        >
-                          <LogIn className="w-5 h-5" aria-hidden="true" />
-                          <span>{connecting ? t.idQuickLoginChecking : t.idQuickLoginBtn}</span>
-                        </button>
-                      </form>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
+        </section>
+
+        {/* 2. Grille 2x2 des 4 Espaces Principaux */}
+        <section
+          aria-label="Espaces de la plateforme"
+          className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"
+        >
+          {/* CARTE 1 (Ligne 1 Gauche — Bleue) : Espace Élève */}
+          <article
+            data-testid="landing-card-student"
+            className="relative overflow-hidden bg-white rounded-[24px] border border-blue-100/80 shadow-[0_10px_30px_rgba(15,44,103,0.07)] hover:shadow-[0_16px_36px_rgba(11,115,230,0.13)] hover:-translate-y-0.5 transition-all duration-200 p-5 sm:p-6 min-h-[248px] flex flex-col justify-between animate-card-enter animate-delay-1"
+          >
+            {/* Soft blue right decorative shape + book watermark */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-6 -end-6 w-[56%] h-[82%] rounded-bl-[110px] rounded-tl-[80px] bg-gradient-to-br from-[#EFF6FF] via-[#DCEEFF] to-[#CFE5FF]"
+            />
+            <BookOpen
+              aria-hidden="true"
+              className="pointer-events-none absolute top-6 end-[28%] w-16 h-16 text-[#8FC5FF]/45 -rotate-12"
+            />
+
+            {/* Right character illustration */}
+            <div className="pointer-events-none absolute bottom-[62px] end-1 sm:end-2 w-[43%] sm:w-[44%] h-[174px] sm:h-[190px] flex items-end justify-end overflow-hidden [mask-image:radial-gradient(ellipse_82%_88%_at_56%_56%,black_52%,transparent_94%)]">
+              {!studentImgFailed ? (
+                <img
+                  src="/assets/images/student-boy.webp"
+                  alt="Élève souriant avec cahiers et sac à dos"
+                  referrerPolicy="no-referrer"
+                  onError={() => setStudentImgFailed(true)}
+                  className="w-full h-full object-cover object-top mix-blend-multiply"
+                />
+              ) : (
+                <div className="w-28 h-28 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+                  <GraduationCap className="w-12 h-12" aria-hidden="true" />
+                </div>
+              )}
+            </div>
+
+            {/* Top left content */}
+            <div className="relative z-10 w-[61%] sm:w-[58%]">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-b from-[#138DF9] to-[#005DD6] text-white flex items-center justify-center shadow-[0_8px_18px_rgba(11,115,230,0.3)] mb-3.5">
+                <GraduationCap className="w-7 h-7 sm:w-8 sm:h-8" aria-hidden="true" />
+              </div>
+              <h2 className="font-display text-xl sm:text-[23px] font-extrabold text-[#112A5C] leading-tight">
+                {t.landingStudentTitle}
+              </h2>
+              <p className="mt-2 text-xs sm:text-[13.5px] text-slate-600 leading-relaxed font-medium">
+                {t.landingStudentDesc}
+              </p>
+            </div>
+
+            {/* Bottom full-width CTA pill */}
+            <button
+              type="button"
+              data-testid="landing-btn-student"
+              onClick={() => setShowStudentModal(true)}
+              className="relative z-10 mt-5 w-full min-h-[44px] py-2.5 px-5 rounded-full bg-gradient-to-r from-[#0A84FA] to-[#005DD6] hover:from-[#0674E3] hover:to-[#004EB8] text-white font-bold text-sm sm:text-[15px] flex items-center justify-center gap-2 shadow-[0_8px_18px_rgba(0,93,214,0.28)] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              <span>{t.landingStudentCta}</span>
+              <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+            </button>
+          </article>
+
+          {/* CARTE 2 (Ligne 1 Droite — Verte) : Espace Parent */}
+          <article
+            data-testid="landing-card-parent"
+            className="relative overflow-hidden bg-white rounded-[24px] border border-emerald-100/80 shadow-[0_10px_30px_rgba(15,44,103,0.07)] hover:shadow-[0_16px_36px_rgba(5,150,105,0.13)] hover:-translate-y-0.5 transition-all duration-200 p-5 sm:p-6 min-h-[248px] flex flex-col justify-between animate-card-enter animate-delay-2"
+          >
+            {/* Soft green right decorative shape + home watermark */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-6 -end-6 w-[56%] h-[82%] rounded-bl-[110px] rounded-tl-[80px] bg-gradient-to-br from-[#ECFDF5] via-[#D8FAEA] to-[#C3F3DD]"
+            />
+            <Home
+              aria-hidden="true"
+              className="pointer-events-none absolute top-6 end-[28%] w-16 h-16 text-[#6EE7B7]/45"
+            />
+
+            {/* Right character illustration */}
+            <div className="pointer-events-none absolute bottom-[62px] end-1 sm:end-2 w-[43%] sm:w-[44%] h-[174px] sm:h-[190px] flex items-end justify-end overflow-hidden [mask-image:radial-gradient(ellipse_82%_88%_at_56%_56%,black_52%,transparent_94%)]">
+              {!parentImgFailed ? (
+                <img
+                  src="/assets/images/parent-family.webp"
+                  alt="Famille et enfant utilisant une tablette éducative"
+                  referrerPolicy="no-referrer"
+                  onError={() => setParentImgFailed(true)}
+                  className="w-full h-full object-cover object-top mix-blend-multiply"
+                />
+              ) : (
+                <div className="w-28 h-28 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
+                  <Users className="w-12 h-12" aria-hidden="true" />
+                </div>
+              )}
+            </div>
+
+            {/* Top left content */}
+            <div className="relative z-10 w-[61%] sm:w-[58%]">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-b from-[#17C47E] to-[#04905B] text-white flex items-center justify-center shadow-[0_8px_18px_rgba(4,144,91,0.3)] mb-3.5">
+                <Users className="w-7 h-7 sm:w-8 sm:h-8" aria-hidden="true" />
+              </div>
+              <h2 className="font-display text-xl sm:text-[23px] font-extrabold text-[#112A5C] leading-tight">
+                {t.landingParentTitle}
+              </h2>
+              <p className="mt-2 text-xs sm:text-[13.5px] text-slate-600 leading-relaxed font-medium">
+                {t.landingParentDesc}
+              </p>
+            </div>
+
+            {/* Bottom full-width CTA pill */}
+            <button
+              type="button"
+              data-testid="landing-btn-parent"
+              onClick={onOpenParentModal}
+              className="relative z-10 mt-5 w-full min-h-[44px] py-2.5 px-5 rounded-full bg-gradient-to-r from-[#12B374] to-[#048653] hover:from-[#0FA369] hover:to-[#037548] text-white font-bold text-sm sm:text-[15px] flex items-center justify-center gap-2 shadow-[0_8px_18px_rgba(4,134,83,0.28)] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            >
+              <span>{t.landingParentCta}</span>
+              <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+            </button>
+          </article>
+
+          {/* CARTE 3 (Ligne 2 Gauche — Bleu Marine) : Espace Professeur */}
+          <article
+            data-testid="landing-card-prof"
+            className="relative overflow-hidden bg-white rounded-[24px] border border-blue-100/80 shadow-[0_10px_30px_rgba(15,44,103,0.07)] hover:shadow-[0_16px_36px_rgba(13,52,118,0.15)] hover:-translate-y-0.5 transition-all duration-200 p-5 sm:p-6 min-h-[248px] flex flex-col justify-between animate-card-enter animate-delay-3"
+          >
+            {/* Soft navy-sky right decorative shape */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-6 -end-6 w-[56%] h-[82%] rounded-bl-[110px] rounded-tl-[80px] bg-gradient-to-br from-[#EEF4FF] via-[#DCE7FA] to-[#CBDDFB]"
+            />
+
+            {/* Right character illustration */}
+            <div className="pointer-events-none absolute bottom-[62px] end-1 sm:end-2 w-[43%] sm:w-[44%] h-[174px] sm:h-[190px] flex items-end justify-end overflow-hidden [mask-image:radial-gradient(ellipse_82%_88%_at_56%_56%,black_52%,transparent_94%)]">
+              {!teacherImgFailed ? (
+                <img
+                  src="/assets/images/teacher.webp"
+                  alt="Professeur d'informatique devant son tableau"
+                  referrerPolicy="no-referrer"
+                  onError={() => setTeacherImgFailed(true)}
+                  className="w-full h-full object-cover object-top mix-blend-multiply"
+                />
+              ) : (
+                <div className="w-28 h-28 rounded-full bg-blue-100 flex items-center justify-center text-[#0D3476]">
+                  <Presentation className="w-12 h-12" aria-hidden="true" />
+                </div>
+              )}
+            </div>
+
+            {/* Top left content */}
+            <div className="relative z-10 w-[61%] sm:w-[58%]">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-b from-[#134696] to-[#08265C] text-white flex items-center justify-center shadow-[0_8px_18px_rgba(8,38,92,0.3)] mb-3.5">
+                <Presentation className="w-7 h-7 sm:w-8 sm:h-8" aria-hidden="true" />
+              </div>
+              <h2 className="font-display text-xl sm:text-[23px] font-extrabold text-[#112A5C] leading-tight">
+                {t.landingProfTitle}
+              </h2>
+              <p className="mt-2 text-xs sm:text-[13.5px] text-slate-600 leading-relaxed font-medium">
+                {t.landingProfDesc}
+              </p>
+            </div>
+
+            {/* Bottom full-width CTA pill */}
+            <button
+              type="button"
+              data-testid="landing-btn-prof"
+              onClick={onOpenProfModal}
+              className="relative z-10 mt-5 w-full min-h-[44px] py-2.5 px-5 rounded-full bg-gradient-to-r from-[#0E3A85] to-[#062154] hover:from-[#0B3070] hover:to-[#04183E] text-white font-bold text-sm sm:text-[15px] flex items-center justify-center gap-2 shadow-[0_8px_18px_rgba(6,33,84,0.3)] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+            >
+              <span>{t.landingProfCta}</span>
+              <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+            </button>
+          </article>
+
+          {/* CARTE 4 (Ligne 2 Droite — Violette) : Assistant IA éducatif */}
+          <article
+            data-testid="landing-card-ai"
+            className="relative overflow-hidden bg-white rounded-[24px] border border-violet-100/80 shadow-[0_10px_30px_rgba(15,44,103,0.07)] hover:shadow-[0_16px_36px_rgba(124,58,237,0.14)] hover:-translate-y-0.5 transition-all duration-200 p-5 sm:p-6 min-h-[248px] flex flex-col justify-between animate-card-enter animate-delay-4"
+          >
+            {/* Soft violet right decorative shape */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-6 -end-6 w-[56%] h-[82%] rounded-bl-[110px] rounded-tl-[80px] bg-gradient-to-br from-[#F6F1FF] via-[#EBDCFF] to-[#DFC8FF]"
+            />
+
+            {/* Floating blue speech bubble over robot (mockup detail) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-4 end-[24%] sm:end-[26%] z-10"
+            >
+              <div className="relative bg-gradient-to-b from-[#259BFF] to-[#0B73E6] rounded-2xl px-3.5 py-2 shadow-[0_6px_14px_rgba(11,115,230,0.3)] flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-white/95" />
+                <span className="w-2 h-2 rounded-full bg-white/95" />
+                <span className="w-2 h-2 rounded-full bg-white/95" />
+                <span className="absolute -bottom-1.5 end-3 w-3 h-3 bg-[#0B73E6] rotate-45 rounded-xs" />
+              </div>
+            </div>
+
+            {/* Right character illustration */}
+            <div className="pointer-events-none absolute bottom-[62px] end-0 sm:end-1 w-[44%] sm:w-[45%] h-[174px] sm:h-[190px] flex items-end justify-end overflow-hidden [mask-image:radial-gradient(ellipse_74%_86%_at_44%_56%,black_50%,transparent_90%)]">
+              {!robotImgFailed ? (
+                <img
+                  src="/assets/images/ai-robot.webp"
+                  alt="Robot éducatif avec casque et ordinateur portable"
+                  referrerPolicy="no-referrer"
+                  onError={() => setRobotImgFailed(true)}
+                  className="w-full h-full object-cover object-top scale-[1.06] mix-blend-multiply"
+                />
+              ) : (
+                <div className="w-28 h-28 rounded-full bg-violet-100 flex items-center justify-center text-violet-600">
+                  <Bot className="w-12 h-12" aria-hidden="true" />
+                </div>
+              )}
+            </div>
+
+            {/* Top left content */}
+            <div className="relative z-10 w-[61%] sm:w-[58%]">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-b from-[#9842FF] to-[#6B12EC] text-white flex items-center justify-center shadow-[0_8px_18px_rgba(107,18,236,0.3)] mb-3.5">
+                <Bot className="w-7 h-7 sm:w-8 sm:h-8" aria-hidden="true" />
+              </div>
+              <h2 className="font-display text-xl sm:text-[23px] font-extrabold text-[#112A5C] leading-tight">
+                {t.landingAiTitle}
+              </h2>
+              <p className="mt-2 text-xs sm:text-[13.5px] text-slate-600 leading-relaxed font-medium">
+                {t.landingAiDesc}
+              </p>
+            </div>
+
+            {/* Bottom full-width CTA pill */}
+            <button
+              type="button"
+              data-testid="landing-btn-ai"
+              onClick={() => {
+                if (onOpenChatbot) {
+                  onOpenChatbot();
+                } else {
+                  setShowChatbotModal(true);
+                }
+              }}
+              className="relative z-10 mt-5 w-full min-h-[44px] py-2.5 px-5 rounded-full bg-gradient-to-r from-[#8729FF] to-[#5B0FD6] hover:from-[#751BE8] hover:to-[#4B0BB5] text-white font-bold text-sm sm:text-[15px] flex items-center justify-center gap-2 shadow-[0_8px_18px_rgba(91,15,214,0.28)] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+            >
+              <span>{t.landingAiCta}</span>
+              <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+            </button>
+          </article>
+        </section>
       </main>
+
+      {/* Footer blanc avec séparateurs verticaux + vagues bleues en bas */}
+      <footer className="mt-auto w-full relative bg-white/95 border-t border-blue-100/80 shadow-[0_-4px_20px_rgba(15,44,103,0.04)] overflow-hidden">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-4 pb-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-sm font-bold text-[#112A5C]">
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <BookOpen className="w-4 h-4 text-[#0B73E6] shrink-0" aria-hidden="true" />
+            <span>
+              {t.landingBrandTop} {t.landingBrandHighlight}
+            </span>
+          </span>
+
+          <span aria-hidden="true" className="hidden sm:inline-block h-4 w-px bg-slate-300" />
+
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <SchoolIcon className="w-4 h-4 text-[#113577] shrink-0" aria-hidden="true" />
+            <span>{primarySchool?.nomEcole || t.landingFooterSchoolFallback}</span>
+          </span>
+
+          <span aria-hidden="true" className="hidden sm:inline-block h-4 w-px bg-slate-300" />
+
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <User className="w-4 h-4 text-[#113577] shrink-0" aria-hidden="true" />
+            <span>{t.landingFooterProf}</span>
+          </span>
+
+          <span aria-hidden="true" className="hidden sm:inline-block h-4 w-px bg-slate-300" />
+
+          <span className="whitespace-nowrap tabular-nums">{t.landingFooterYear}</span>
+        </div>
+
+        {/* Bottom decorative blue waves */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1440 72"
+          preserveAspectRatio="none"
+          className="block w-full h-7 sm:h-10"
+        >
+          <path
+            d="M0,36 C240,8 480,62 720,34 C960,6 1200,56 1440,26 L1440,72 L0,72 Z"
+            fill="#60B3FF"
+            opacity="0.55"
+          />
+          <path
+            d="M0,46 C300,18 620,66 960,36 C1160,18 1320,46 1440,38 L1440,72 L0,72 Z"
+            fill="#0A76EB"
+          />
+          <path
+            d="M0,58 C380,40 780,74 1140,48 C1280,38 1380,50 1440,54 L1440,72 L0,72 Z"
+            fill="#0455BF"
+          />
+        </svg>
+      </footer>
+
+      {/* Modal Identification Élève (Inscrire + Connexion + Pending en temps réel) */}
+      {showStudentModal && (
+        <StudentIdentificationModal
+          schools={schools}
+          students={students}
+          pendingRequest={pendingRequest}
+          wasRefused={wasRefused}
+          onSubmitRequest={onSubmitRequest}
+          onReconnectValidatedStudent={onReconnectValidatedStudent}
+          onResetPending={onResetPending}
+          onOpenProfModal={() => {
+            setShowStudentModal(false);
+            onOpenProfModal();
+          }}
+          onClose={() => setShowStudentModal(false)}
+        />
+      )}
+
+      {/* Modal Assistant IA éducatif (Gemini via /api/assistant-chat) */}
+      {showChatbotModal && (
+        <EducationalChatbotModal onClose={() => setShowChatbotModal(false)} />
+      )}
     </div>
   );
 }

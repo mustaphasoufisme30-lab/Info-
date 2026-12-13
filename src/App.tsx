@@ -41,6 +41,7 @@ import { ProfAuthModal } from './components/ProfAuthModal';
 import { ParentAuthModal } from './components/ParentAuthModal';
 import { ParentDashboardView } from './components/ParentDashboardView';
 import { FormationView } from './components/FormationView';
+import { EducationalChatbotModal } from './components/EducationalChatbotModal';
 import { useLanguage } from './context/LanguageContext';
 
 export default function App() {
@@ -58,6 +59,7 @@ export default function App() {
   const [showProfAuthModal, setShowProfAuthModal] = useState(false);
   const [profAuthError, setProfAuthError] = useState<string | null>(null);
   const [showParentModal, setShowParentModal] = useState(false);
+  const [showChatbotModal, setShowChatbotModal] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     if (typeof window === 'undefined') return 'accueil';
     const track = parseFormationRoute(window.location.pathname);
@@ -432,6 +434,7 @@ export default function App() {
           onOpenProfModal={handleOpenModeProf}
           onOpenParentModal={() => setShowParentModal(true)}
           onOpenFormation={handleOpenFormation}
+          onOpenChatbot={() => setShowChatbotModal(true)}
         />
         {showProfAuthModal && (
           <ProfAuthModal
@@ -458,6 +461,9 @@ export default function App() {
             }}
             onClose={() => setShowParentModal(false)}
           />
+        )}
+        {showChatbotModal && (
+          <EducationalChatbotModal onClose={() => setShowChatbotModal(false)} />
         )}
       </>
     );
@@ -525,6 +531,7 @@ export default function App() {
             isProfMode={isProfMode}
             onNavigate={handleSelectMainTab}
             onOpenLessonFromHome={handleOpenLessonFromHome}
+            onOpenChatbot={() => setShowChatbotModal(true)}
           />
         )}
 
@@ -664,6 +671,10 @@ export default function App() {
             setShowProfAuthModal(false);
           }}
         />
+      )}
+
+      {showChatbotModal && (
+        <EducationalChatbotModal onClose={() => setShowChatbotModal(false)} />
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GoogleAuthProvider, signInWithPopup, signInWithRedirect } from 'firebase/auth';
 import { Lock, X } from 'lucide-react';
 import { auth } from '../firebase';
@@ -36,6 +36,14 @@ export function ProfAuthModal({ externalError = null, onClose }: ProfAuthModalPr
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !signingIn) onClose();
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [onClose, signingIn]);
+
   const displayError = error || externalError;
 
   const handleGoogleSignIn = async () => {
@@ -72,6 +80,9 @@ export function ProfAuthModal({ externalError = null, onClose }: ProfAuthModalPr
       role="dialog"
       aria-modal="true"
       aria-labelledby="prof-auth-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !signingIn) onClose();
+      }}
       className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
     >
       <div

@@ -101,6 +101,17 @@ test('TRANSLATIONS has complete non-empty UI strings for AR, FR, and EN and keep
       }
     }
   }
+  assert.equal(
+    `${TRANSLATIONS.fr.landingHeroPrefix} ${TRANSLATIONS.fr.landingHeroTitleFirst} ${TRANSLATIONS.fr.landingHeroTitleHighlight}`,
+    'Bienvenue sur Informatique Collège'
+  );
+  assert.equal(TRANSLATIONS.fr.landingFooterProf, 'Prof: MAHFOUD Mustapha');
+  assert.equal(TRANSLATIONS.en.landingFooterProf, 'Prof: MAHFOUD Mustapha');
+  assert.equal(TRANSLATIONS.ar.landingFooterProf, 'Prof: MAHFOUD Mustapha');
+  assert.equal(TRANSLATIONS.fr.landingStudentTitle, 'Espace Élève');
+  assert.equal(TRANSLATIONS.fr.landingParentTitle, 'Espace Parent');
+  assert.equal(TRANSLATIONS.fr.landingProfTitle, 'Espace Professeur');
+  assert.equal(TRANSLATIONS.fr.landingAiTitle, 'Assistant IA éducatif');
 });
 
 test('lesson titles and summaries stay untranslated in AR and FR, while EN translates La souris', () => {

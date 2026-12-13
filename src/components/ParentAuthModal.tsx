@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import { KeyRound, LogIn, UserCheck, X } from 'lucide-react';
 import { db } from '../firebase';
@@ -39,6 +39,14 @@ export function ParentAuthModal({
   const [codeEleve, setCodeEleve] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [onClose]);
 
   const findMatchingChild = async (): Promise<{
     ok: boolean;
@@ -147,6 +155,9 @@ export function ParentAuthModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="parent-auth-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
     >
       <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 sm:p-7 shadow-xl my-8">
