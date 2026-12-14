@@ -10,7 +10,6 @@ import {
   LogOut,
   Pencil,
   Save,
-  Send,
   Terminal,
   X,
 } from 'lucide-react';
@@ -59,13 +58,6 @@ interface ProfileViewProps {
   formationProgress?: FormationProgressMap;
   onOpenFormation?: (track: FormationTrack) => void;
   onUpdateAppearance?: (studentId: string, avatar: AvatarKey, photoUrl: string) => Promise<void>;
-  onSubmitScratchProject?: (payload: {
-    student: Student;
-    codeEcole?: string;
-    titre: string;
-    description: string;
-    lienScratch?: string;
-  }) => Promise<void>;
   onSwitchStudent: () => void;
 }
 
@@ -110,7 +102,6 @@ export function ProfileView({
   formationProgress,
   onOpenFormation,
   onUpdateAppearance,
-  onSubmitScratchProject,
   onSwitchStudent,
 }: ProfileViewProps) {
   const { lang, t } = useLanguage();
@@ -125,13 +116,6 @@ export function ProfileView({
   const [savingAppearance, setSavingAppearance] = useState(false);
   const [appearanceMsg, setAppearanceMsg] = useState<string | null>(null);
   const [appearanceError, setAppearanceError] = useState<string | null>(null);
-
-  const [scratchTitre, setScratchTitre] = useState('');
-  const [scratchDesc, setScratchDesc] = useState('');
-  const [scratchLink, setScratchLink] = useState('');
-  const [submittingScratch, setSubmittingScratch] = useState(false);
-  const [scratchMsg, setScratchMsg] = useState<string | null>(null);
-  const [scratchError, setScratchError] = useState<string | null>(null);
 
   if (!student) {
     return (
@@ -162,44 +146,12 @@ export function ProfileView({
   const realAverage = evaluation.average;
   const levelInfo = getRobotixLevel(realPoints);
   const myResults = results.filter((r) => r.studentId === student.id);
-  const myScratchProjects = scratchProjects.filter((p) => p.studentId === student.id);
 
   const handleCopyStudentCode = async () => {
     if (!student.codeEleve) return;
     await copyTextSafely(student.codeEleve);
     setCopiedCode(true);
     window.setTimeout(() => setCopiedCode(false), 2500);
-  };
-
-  const handleScratchSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!onSubmitScratchProject) return;
-    setScratchError(null);
-    setScratchMsg(null);
-    if (!scratchTitre.trim()) {
-      setScratchError('Indique le titre de ton projet Scratch.');
-      return;
-    }
-    setSubmittingScratch(true);
-    try {
-      await onSubmitScratchProject({
-        student,
-        codeEcole: student.codeEcole,
-        titre: scratchTitre.trim(),
-        description: scratchDesc.trim(),
-        lienScratch: scratchLink.trim(),
-      });
-      setScratchTitre('');
-      setScratchDesc('');
-      setScratchLink('');
-      setScratchMsg(
-        '✅ Projet Scratch envoyé ! Le badge « Projet Scratch » se débloquera dès la validation du professeur.'
-      );
-    } catch (err) {
-      setScratchError(err instanceof Error ? err.message : "Impossible d'envoyer le projet Scratch.");
-    } finally {
-      setSubmittingScratch(false);
-    }
   };
 
   return (
@@ -790,118 +742,6 @@ export function ProfileView({
           )}
         </div>
       </section>
-
-      {/* Mon Projet Scratch (débloque le badge Projet Scratch après validation du prof) */}
-      {onSubmitScratchProject && (
-        <section className="bg-white rounded-3xl border border-purple-200 p-6 sm:p-8 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2">
-                <span aria-hidden="true">🐱</span>
-                <span>Mon Projet Scratch</span>
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Dépose ton projet Scratch ici. Le badge <strong>Projet Scratch</strong> reste verrouillé jusqu&apos;à la validation du professeur.
-              </p>
-            </div>
-          </div>
-
-          {scratchMsg && (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs font-bold text-emerald-800">
-              {scratchMsg}
-            </div>
-          )}
-          {scratchError && (
-            <div role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-bold text-rose-700">
-              ⚠️ {scratchError}
-            </div>
-          )}
-
-          <form onSubmit={handleScratchSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-            <div>
-              <label htmlFor="scratch-title" className="block text-xs font-bold text-slate-700 mb-1">
-                Titre du projet Scratch *
-              </label>
-              <input
-                id="scratch-title"
-                type="text"
-                required
-                value={scratchTitre}
-                onChange={(e) => setScratchTitre(e.target.value)}
-                placeholder="Ex : Jeu du labyrinthe Scratch"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-purple-500 outline-none text-sm font-semibold"
-              />
-            </div>
-            <div>
-              <label htmlFor="scratch-desc" className="block text-xs font-bold text-slate-700 mb-1">
-                Description
-              </label>
-              <input
-                id="scratch-desc"
-                type="text"
-                value={scratchDesc}
-                onChange={(e) => setScratchDesc(e.target.value)}
-                placeholder="Ex : Animation avec lutin et boucles"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-purple-500 outline-none text-sm"
-              />
-            </div>
-            <div className="flex gap-2">
-              <div className="flex-1 min-w-0">
-                <label htmlFor="scratch-link" className="block text-xs font-bold text-slate-700 mb-1">
-                  Lien Scratch (optionnel)
-                </label>
-                <input
-                  id="scratch-link"
-                  type="url"
-                  value={scratchLink}
-                  onChange={(e) => setScratchLink(e.target.value)}
-                  placeholder="https://scratch.mit.edu/projects/..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-purple-500 outline-none text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={submittingScratch}
-                className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-end"
-              >
-                <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{submittingScratch ? 'Envoi…' : 'Envoyer'}</span>
-              </button>
-            </div>
-          </form>
-
-          {myScratchProjects.length > 0 && (
-            <div className="space-y-2 pt-2">
-              {myScratchProjects.map((proj) => (
-                <div
-                  key={proj.id}
-                  className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-                >
-                  <div>
-                    <p className="font-bold text-slate-900">{proj.titre}</p>
-                    {proj.description && <p className="text-slate-600 mt-0.5">{proj.description}</p>}
-                  </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-lg font-extrabold border ${
-                      proj.statut === 'valide'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : proj.statut === 'refuse'
-                          ? 'bg-rose-50 text-rose-700 border-rose-200'
-                          : 'bg-amber-50 text-amber-800 border-amber-200'
-                    }`}
-                  >
-                    {proj.statut === 'valide'
-                      ? '✅ Validé par le prof'
-                      : proj.statut === 'refuse'
-                        ? '❌ Refusé par le prof'
-                        : '⏳ En attente de validation'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
 
       {/* Historique des résultats */}
       <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-4">

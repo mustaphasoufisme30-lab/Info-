@@ -618,7 +618,6 @@ export default function App() {
             onOpenFormation={handleOpenFormation}
             onSwitchStudent={handleStudentLogout}
             onUpdateAppearance={data.updateStudentProfileAppearance}
-            onSubmitScratchProject={data.submitScratchProject}
           />
         )}
 
