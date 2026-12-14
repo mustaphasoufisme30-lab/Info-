@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   addDoc,
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   setDoc,
   updateDoc,
@@ -30,6 +31,8 @@ import type {
   RechercheWorkStatus,
   Result,
   School,
+  ScratchProject,
+  ScratchProjectStatus,
   Student,
   StudentExerciseSubmission,
   StudentRechercheWork,
@@ -39,13 +42,13 @@ import type {
 import {
   assertAuthenticatedProfUser,
   buildRechercheRecordFields,
+  buildStudentSyncedStats,
   canStudentDeleteExerciseSubmission,
   canStudentDeleteRechercheWork,
   findUnvalidatedExerciseResultsForSubmission,
   formatFirestoreWriteError,
   generateStudentCode,
   isValidNiveauClasse,
-  mergeStudentBadges,
   normalizeTargetGroup,
   validateRechercheDocxFile,
 } from '../utils/robotixLogic';
@@ -73,6 +76,7 @@ export interface RobotixDataState {
   ateliers: Atelier[];
   exerciseSubmissions: StudentExerciseSubmission[];
   recherches: StudentRechercheWork[];
+  scratchProjects: ScratchProject[];
   loading: boolean;
   firestoreWarning: string | null;
   firestoreError: string | null;
@@ -89,6 +93,7 @@ export function useRobotixData() {
   const [ateliers, setAteliers] = useState<Atelier[]>([]);
   const [exerciseSubmissions, setExerciseSubmissions] = useState<StudentExerciseSubmission[]>([]);
   const [recherches, setRecherches] = useState<StudentRechercheWork[]>([]);
+  const [scratchProjects, setScratchProjects] = useState<ScratchProject[]>([]);
   const [loadedFlags, setLoadedFlags] = useState({
     schools: false,
     students: false,
@@ -97,6 +102,15 @@ export function useRobotixData() {
   const [firestoreWarning, setFirestoreWarning] = useState<string | null>(null);
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
   const clearFirestoreError = useCallback(() => setFirestoreError(null), []);
+
+  const studentsRef = useRef<Student[]>([]);
+  const resultsRef = useRef<Result[]>([]);
+  const ateliersRef = useRef<Atelier[]>([]);
+  const scratchProjectsRef = useRef<ScratchProject[]>([]);
+  studentsRef.current = students;
+  resultsRef.current = results;
+  ateliersRef.current = ateliers;
+  scratchProjectsRef.current = scratchProjects;
 
   useEffect(() => {
     let active = true;
@@ -213,6 +227,14 @@ export function useRobotixData() {
                 : undefined,
             points: Number(data.points ?? 0),
             badges: Array.isArray(data.badges) ? data.badges.map(String) : [],
+            badgeEarnedDates:
+              data.badgeEarnedDates && typeof data.badgeEarnedDates === 'object'
+                ? Object.fromEntries(
+                    Object.entries(data.badgeEarnedDates as Record<string, unknown>)
+                      .filter(([, v]) => typeof v === 'string' && v.trim().length > 0)
+                      .map(([k, v]) => [k, String(v)])
+                  )
+                : undefined,
             derniereActivite: String(data.derniereActivite ?? ''),
             formationProgress: data.formationProgress ?? undefined,
           };
@@ -319,6 +341,7 @@ export function useRobotixData() {
             id: d.id,
             studentId: String(data.studentId ?? ''),
             lessonId: String(data.lessonId ?? ''),
+            titre: typeof data.titre === 'string' && data.titre.trim() ? data.titre.trim() : undefined,
             codeEcole: typeof data.codeEcole === 'string' ? data.codeEcole : undefined,
             classe: isValidNiveauClasse(data.classe) ? data.classe : undefined,
             groupe: (data.groupe as GroupeClasse | undefined) ?? undefined,
@@ -451,6 +474,39 @@ export function useRobotixData() {
       handleSnapError('recherches')
     );
 
+    const unsubScratchProjects = onSnapshot(
+      collection(db, 'scratch_projects'),
+      (snap) => {
+        const list: ScratchProject[] = snap.docs.map((d) => {
+          const data = d.data();
+          const statut: ScratchProjectStatus =
+            data.statut === 'valide' || data.statut === 'refuse' ? data.statut : 'en_attente';
+          return {
+            id: d.id,
+            studentId: String(data.studentId ?? ''),
+            eleveNom: String(data.eleveNom ?? ''),
+            elevePrenom: String(data.elevePrenom ?? ''),
+            classe: toValidClasse(data.classe),
+            groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
+            codeEcole: typeof data.codeEcole === 'string' ? data.codeEcole : undefined,
+            titre: String(data.titre ?? ''),
+            description: String(data.description ?? ''),
+            lienScratch: typeof data.lienScratch === 'string' ? data.lienScratch : undefined,
+            fichier_URL: typeof data.fichier_URL === 'string' ? data.fichier_URL : undefined,
+            fichier_nom: typeof data.fichier_nom === 'string' ? data.fichier_nom : undefined,
+            statut,
+            commentaireProf:
+              typeof data.commentaireProf === 'string' ? data.commentaireProf : undefined,
+            createdAt: String(data.createdAt ?? ''),
+            validatedAt: typeof data.validatedAt === 'string' ? data.validatedAt : undefined,
+          };
+        });
+        list.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+        setScratchProjects(list);
+      },
+      handleSnapError('scratch_projects')
+    );
+
     return () => {
       active = false;
       window.clearTimeout(loadingFallbackTimer);
@@ -464,10 +520,44 @@ export function useRobotixData() {
       unsubAteliers();
       unsubExerciseSubmissions();
       unsubRecherches();
+      unsubScratchProjects();
     };
   }, []);
 
   // --- MUTATIONS ---
+
+  const syncStudentComputedStats = useCallback(
+    async (
+      studentId: string,
+      overrides?: {
+        results?: Result[];
+        ateliers?: Atelier[];
+        scratchProjects?: ScratchProject[];
+      }
+    ) => {
+      if (!studentId) return;
+      const existingStudent = studentsRef.current.find((s) => s.id === studentId);
+      const effectiveResults = overrides?.results ?? resultsRef.current;
+      const effectiveAteliers = overrides?.ateliers ?? ateliersRef.current;
+      const effectiveScratch = overrides?.scratchProjects ?? scratchProjectsRef.current;
+
+      const synced = buildStudentSyncedStats({
+        studentId,
+        results: effectiveResults,
+        ateliers: effectiveAteliers,
+        scratchProjects: effectiveScratch,
+        existingEarnedDates: existingStudent?.badgeEarnedDates,
+      });
+
+      await updateDoc(doc(db, 'students', studentId), {
+        points: synced.points,
+        badges: synced.badges,
+        badgeEarnedDates: synced.badgeEarnedDates,
+        derniereActivite: new Date().toISOString(),
+      });
+    },
+    []
+  );
 
   const reportWriteError = useCallback(
     (error: unknown, operationType: OperationType, path: string, actionLabel: string): never => {
@@ -900,32 +990,39 @@ export function useRobotixData() {
     }) => {
       setFirestoreError(null);
       const now = new Date().toISOString();
+      const exactScore = Math.max(0, Math.min(20, Math.round(params.scoreSur20 * 10) / 10));
       try {
-        await addDoc(collection(db, 'results'), {
+        const ref = await addDoc(collection(db, 'results'), {
           studentId: params.student.id,
           lessonId: params.lessonId,
           codeEcole: params.student.codeEcole ?? '',
           classe: params.student.classe,
           groupe: params.student.groupe,
           type: params.type,
-          score: params.scoreSur20,
+          score: exactScore,
           date: now,
           badgeGagne: params.medalLabel ?? '',
           answers: params.answers ?? {},
         });
 
-        const newTotalPoints = (params.student.points ?? 0) + params.earnedXp;
-        const mergedBadges = mergeStudentBadges(
-          params.student.badges ?? [],
-          params.unlockedBadgeIds,
-          newTotalPoints
-        );
+        const nextResults: Result[] = [
+          ...resultsRef.current,
+          {
+            id: ref.id,
+            studentId: params.student.id,
+            lessonId: params.lessonId,
+            codeEcole: params.student.codeEcole ?? '',
+            classe: params.student.classe,
+            groupe: params.student.groupe,
+            type: params.type,
+            score: exactScore,
+            date: now,
+            badgeGagne: params.medalLabel ?? '',
+            answers: params.answers ?? {},
+          },
+        ];
 
-        await updateDoc(doc(db, 'students', params.student.id), {
-          points: newTotalPoints,
-          badges: mergedBadges,
-          derniereActivite: now,
-        });
+        await syncStudentComputedStats(params.student.id, { results: nextResults });
       } catch (error) {
         reportWriteError(
           error,
@@ -935,7 +1032,7 @@ export function useRobotixData() {
         );
       }
     },
-    [reportWriteError]
+    [reportWriteError, syncStudentComputedStats]
   );
 
   const createAtelier = useCallback(
@@ -976,20 +1073,16 @@ export function useRobotixData() {
   );
 
   const publishAtelier = useCallback(
-    async (atelier: Atelier, studentList: Student[]) => {
+    async (atelier: Atelier, _studentList: Student[]) => {
       requireProfAuthForWrite('publier un projet atelier');
       setFirestoreError(null);
       try {
         await updateDoc(doc(db, 'ateliers', atelier.id), { statut: 'publie' });
-        const owner = studentList.find((s) => s.id === atelier.studentId);
-        if (owner) {
-          const nextPts = (owner.points ?? 0) + 15;
-          const nextBadges = mergeStudentBadges(owner.badges ?? [], ['constructeur'], nextPts);
-          await updateDoc(doc(db, 'students', owner.id), {
-            points: nextPts,
-            badges: nextBadges,
-            derniereActivite: new Date().toISOString(),
-          });
+        const nextAteliers = ateliersRef.current.map((a) =>
+          a.id === atelier.id ? { ...a, statut: 'publie' as const } : a
+        );
+        if (atelier.studentId) {
+          await syncStudentComputedStats(atelier.studentId, { ateliers: nextAteliers });
         }
       } catch (error) {
         reportWriteError(
@@ -1000,7 +1093,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError]
+    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
   );
 
   const deleteAtelier = useCallback(
@@ -1008,7 +1101,18 @@ export function useRobotixData() {
       requireProfAuthForWrite('supprimer un projet atelier');
       setFirestoreError(null);
       try {
+        let ownerId = ateliersRef.current.find((a) => a.id === atelierId)?.studentId ?? '';
+        if (!ownerId) {
+          const snap = await getDoc(doc(db, 'ateliers', atelierId));
+          if (snap.exists()) {
+            ownerId = String(snap.data().studentId ?? '');
+          }
+        }
         await deleteDoc(doc(db, 'ateliers', atelierId));
+        if (ownerId) {
+          const remainingAteliers = ateliersRef.current.filter((a) => a.id !== atelierId);
+          await syncStudentComputedStats(ownerId, { ateliers: remainingAteliers });
+        }
       } catch (error) {
         reportWriteError(
           error,
@@ -1018,7 +1122,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError]
+    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
   );
 
   const toggleAtelierLike = useCallback(
@@ -1048,7 +1152,7 @@ export function useRobotixData() {
   );
 
   const toggleProjetSemaine = useCallback(
-    async (atelier: Atelier, studentList: Student[]) => {
+    async (atelier: Atelier, _studentList: Student[]) => {
       requireProfAuthForWrite('élire le Projet de la semaine');
       setFirestoreError(null);
       try {
@@ -1056,21 +1160,11 @@ export function useRobotixData() {
         await updateDoc(doc(db, 'ateliers', atelier.id), {
           projetSemaine: nextValue,
         });
-        if (nextValue) {
-          const owner = studentList.find((s) => s.id === atelier.studentId);
-          if (owner) {
-            const nextPts = (owner.points ?? 0) + 25;
-            const nextBadges = mergeStudentBadges(
-              owner.badges ?? [],
-              ['etoile_semaine'],
-              nextPts
-            );
-            await updateDoc(doc(db, 'students', owner.id), {
-              points: nextPts,
-              badges: nextBadges,
-              derniereActivite: new Date().toISOString(),
-            });
-          }
+        if (atelier.studentId) {
+          const nextAteliers = ateliersRef.current.map((a) =>
+            a.id === atelier.id ? { ...a, projetSemaine: nextValue } : a
+          );
+          await syncStudentComputedStats(atelier.studentId, { ateliers: nextAteliers });
         }
       } catch (error) {
         reportWriteError(
@@ -1081,7 +1175,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError]
+    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
   );
 
   const submitStudentExerciseFile = useCallback(
@@ -1191,6 +1285,9 @@ export function useRobotixData() {
               deleteDoc(doc(db, 'results', res.id)).catch(() => {})
             )
           );
+          const deletedIds = new Set(matchingResults.map((r) => r.id));
+          const remainingResults = resultsRef.current.filter((r) => !deletedIds.has(r.id));
+          await syncStudentComputedStats(currentStudentId, { results: remainingResults });
         }
       } catch (error) {
         reportWriteError(
@@ -1201,7 +1298,97 @@ export function useRobotixData() {
         );
       }
     },
-    [reportWriteError]
+    [reportWriteError, syncStudentComputedStats]
+  );
+
+  const addResultByProf = useCallback(
+    async (params: {
+      student: Student;
+      lessonId?: string;
+      titre: string;
+      type: 'exercice' | 'evaluation';
+      scoreSur20: number;
+      date?: string;
+    }) => {
+      requireProfAuthForWrite('ajouter une note');
+      setFirestoreError(null);
+      const exactScore = Math.max(0, Math.min(20, Math.round(params.scoreSur20 * 10) / 10));
+      const cleanTitle = params.titre.trim() || 'Évaluation';
+      const now = params.date?.trim() || new Date().toISOString();
+      try {
+        const ref = await addDoc(collection(db, 'results'), {
+          studentId: params.student.id,
+          lessonId: params.lessonId?.trim() || '',
+          titre: cleanTitle,
+          codeEcole: params.student.codeEcole ?? '',
+          classe: params.student.classe,
+          groupe: params.student.groupe,
+          type: params.type,
+          score: exactScore,
+          date: now,
+          badgeGagne: '',
+        });
+        const nextResults: Result[] = [
+          ...resultsRef.current,
+          {
+            id: ref.id,
+            studentId: params.student.id,
+            lessonId: params.lessonId?.trim() || '',
+            titre: cleanTitle,
+            codeEcole: params.student.codeEcole ?? '',
+            classe: params.student.classe,
+            groupe: params.student.groupe,
+            type: params.type,
+            score: exactScore,
+            date: now,
+            badgeGagne: '',
+          },
+        ];
+        await syncStudentComputedStats(params.student.id, { results: nextResults });
+      } catch (error) {
+        reportWriteError(error, OperationType.CREATE, 'results', 'ajouter une note');
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
+  );
+
+  const updateResultByProf = useCallback(
+    async (params: {
+      resultId: string;
+      studentId: string;
+      scoreSur20: number;
+      type?: 'exercice' | 'evaluation';
+      titre?: string;
+    }) => {
+      requireProfAuthForWrite('modifier une note');
+      setFirestoreError(null);
+      const exactScore = Math.max(0, Math.min(20, Math.round(params.scoreSur20 * 10) / 10));
+      const patch: Record<string, unknown> = { score: exactScore };
+      if (params.type) patch.type = params.type;
+      if (params.titre !== undefined) patch.titre = params.titre.trim();
+      try {
+        await updateDoc(doc(db, 'results', params.resultId), patch);
+        const nextResults = resultsRef.current.map((r) =>
+          r.id === params.resultId
+            ? {
+                ...r,
+                score: exactScore,
+                ...(params.type ? { type: params.type } : {}),
+                ...(params.titre !== undefined ? { titre: params.titre.trim() } : {}),
+              }
+            : r
+        );
+        await syncStudentComputedStats(params.studentId, { results: nextResults });
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `results/${params.resultId}`,
+          'modifier la note'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
   );
 
   const deleteResult = useCallback(
@@ -1209,7 +1396,18 @@ export function useRobotixData() {
       requireProfAuthForWrite('supprimer un résultat');
       setFirestoreError(null);
       try {
+        let studentId = resultsRef.current.find((r) => r.id === resultId)?.studentId ?? '';
+        if (!studentId) {
+          const snap = await getDoc(doc(db, 'results', resultId));
+          if (snap.exists()) {
+            studentId = String(snap.data().studentId ?? '');
+          }
+        }
         await deleteDoc(doc(db, 'results', resultId));
+        if (studentId) {
+          const remainingResults = resultsRef.current.filter((r) => r.id !== resultId);
+          await syncStudentComputedStats(studentId, { results: remainingResults });
+        }
       } catch (error) {
         reportWriteError(
           error,
@@ -1219,7 +1417,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError]
+    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
   );
 
   const updateStudentProfileAppearance = useCallback(
@@ -1404,6 +1602,127 @@ export function useRobotixData() {
     []
   );
 
+  const submitScratchProject = useCallback(
+    async (payload: {
+      student: Student;
+      codeEcole?: string;
+      titre: string;
+      description: string;
+      lienScratch?: string;
+      fichier_URL?: string;
+      fichier_nom?: string;
+    }) => {
+      setFirestoreError(null);
+      const cleanTitre = payload.titre.trim();
+      const cleanDescription = payload.description.trim();
+      if (!cleanTitre) {
+        const msg = 'Indique un titre pour ton projet Scratch.';
+        setFirestoreError(msg);
+        throw new Error(msg);
+      }
+      try {
+        await addDoc(collection(db, 'scratch_projects'), {
+          studentId: payload.student.id,
+          eleveNom: payload.student.nom,
+          elevePrenom: payload.student.prenom,
+          classe: payload.student.classe,
+          groupe: payload.student.groupe,
+          codeEcole: (payload.student.codeEcole || payload.codeEcole || '').trim().toUpperCase(),
+          titre: cleanTitre,
+          description: cleanDescription,
+          lienScratch: payload.lienScratch?.trim() || '',
+          fichier_URL: payload.fichier_URL || '',
+          fichier_nom: payload.fichier_nom || '',
+          statut: 'en_attente',
+          commentaireProf: '',
+          createdAt: new Date().toISOString(),
+        });
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.CREATE,
+          'scratch_projects',
+          'envoyer le projet Scratch'
+        );
+      }
+    },
+    [reportWriteError]
+  );
+
+  const validateScratchProject = useCallback(
+    async (projectId: string, statut: 'valide' | 'refuse', commentaireProf?: string) => {
+      requireProfAuthForWrite(
+        statut === 'valide' ? 'valider le projet Scratch' : 'refuser le projet Scratch'
+      );
+      setFirestoreError(null);
+      try {
+        let ownerId = scratchProjectsRef.current.find((p) => p.id === projectId)?.studentId ?? '';
+        if (!ownerId) {
+          const snap = await getDoc(doc(db, 'scratch_projects', projectId));
+          if (snap.exists()) {
+            ownerId = String(snap.data().studentId ?? '');
+          }
+        }
+        const validatedAt = new Date().toISOString();
+        await updateDoc(doc(db, 'scratch_projects', projectId), {
+          statut,
+          commentaireProf: commentaireProf?.trim() || '',
+          validatedAt,
+        });
+        if (ownerId) {
+          const nextProjects = scratchProjectsRef.current.map((p) =>
+            p.id === projectId
+              ? {
+                  ...p,
+                  statut,
+                  commentaireProf: commentaireProf?.trim() || '',
+                  validatedAt,
+                }
+              : p
+          );
+          await syncStudentComputedStats(ownerId, { scratchProjects: nextProjects });
+        }
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `scratch_projects/${projectId}`,
+          statut === 'valide' ? 'valider le projet Scratch' : 'refuser le projet Scratch'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
+  );
+
+  const deleteScratchProject = useCallback(
+    async (projectId: string) => {
+      requireProfAuthForWrite('supprimer un projet Scratch');
+      setFirestoreError(null);
+      try {
+        let ownerId = scratchProjectsRef.current.find((p) => p.id === projectId)?.studentId ?? '';
+        if (!ownerId) {
+          const snap = await getDoc(doc(db, 'scratch_projects', projectId));
+          if (snap.exists()) {
+            ownerId = String(snap.data().studentId ?? '');
+          }
+        }
+        await deleteDoc(doc(db, 'scratch_projects', projectId));
+        if (ownerId) {
+          const remaining = scratchProjectsRef.current.filter((p) => p.id !== projectId);
+          await syncStudentComputedStats(ownerId, { scratchProjects: remaining });
+        }
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `scratch_projects/${projectId}`,
+          'supprimer le projet Scratch'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
+  );
+
   const loading = !(loadedFlags.schools && loadedFlags.students && loadedFlags.requests);
 
   return {
@@ -1417,6 +1736,7 @@ export function useRobotixData() {
     ateliers,
     exerciseSubmissions,
     recherches,
+    scratchProjects,
     loading,
     firestoreWarning,
     firestoreError,
@@ -1444,6 +1764,8 @@ export function useRobotixData() {
     deleteExerciseSubmission,
     validateExerciseSubmission,
     deleteOwnExerciseSubmission,
+    addResultByProf,
+    updateResultByProf,
     deleteResult,
     updateStudentProfileAppearance,
     saveStudentRechercheText,
@@ -1452,5 +1774,8 @@ export function useRobotixData() {
     validateRechercheWork,
     deleteRechercheWork,
     saveStudentFormationProgress,
+    submitScratchProject,
+    validateScratchProject,
+    deleteScratchProject,
   };
 }

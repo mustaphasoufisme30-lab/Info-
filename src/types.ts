@@ -54,6 +54,7 @@ export interface Student {
   photo_URL?: string;
   points: number;
   badges: string[];
+  badgeEarnedDates?: Record<string, string>;
   derniereActivite: string;
   formationProgress?: unknown;
 }
@@ -140,6 +141,7 @@ export interface Result {
   id: string;
   studentId: string;
   lessonId: string;
+  titre?: string;
   codeEcole?: string;
   classe?: NiveauClasse;
   groupe?: GroupeClasse;
@@ -191,5 +193,26 @@ export interface StudentRechercheWork {
   codeEcole?: string;
   date: string;
   statut: RechercheWorkStatus;
+}
+
+export type ScratchProjectStatus = 'en_attente' | 'valide' | 'refuse';
+
+export interface ScratchProject {
+  id: string;
+  studentId: string;
+  eleveNom: string;
+  elevePrenom: string;
+  classe: NiveauClasse;
+  groupe: GroupeClasse;
+  codeEcole?: string;
+  titre: string;
+  description: string;
+  lienScratch?: string;
+  fichier_URL?: string;
+  fichier_nom?: string;
+  statut: ScratchProjectStatus;
+  commentaireProf?: string;
+  createdAt: string;
+  validatedAt?: string;
 }
 

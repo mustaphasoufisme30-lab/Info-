@@ -66,6 +66,11 @@ import {
   computeLessonProgress,
   computeLessonsSummaryStats,
   filterLessonsAdvanced,
+  computeStudentRealPoints,
+  computeStudentAverage,
+  getScratchBadgeLockedReason,
+  evaluateStudentBadges,
+  buildStudentSyncedStats,
 } from './robotixLogic';
 import { GEMINI_MODEL, buildGoogleGeminiUrl } from './geminiClient';
 import type {
@@ -75,6 +80,7 @@ import type {
   Lesson,
   Result,
   School,
+  ScratchProject,
   Student,
   StudentExerciseSubmission,
   StudentRechercheWork,
@@ -1714,4 +1720,243 @@ test('buildAppNotifications builds real student and prof notifications from Fire
   assert.equal(profNotifs.length, 2);
   assert.equal(profNotifs[0].targetTab, 'prof');
 });
+
+test('evaluateQuiz awards exact scoreSur20 as earnedXp without artificial 1.5x bonus', () => {
+  const questions: ExerciseQuestion[] = [
+    {
+      id: 'q1',
+      question: 'Q1',
+      type: 'QCM',
+      choix: ['A', 'B'],
+      bonneReponse: 'A',
+      explication: 'ok',
+      points: 16,
+    },
+    {
+      id: 'q2',
+      question: 'Q2',
+      type: 'QCM',
+      choix: ['A', 'B'],
+      bonneReponse: 'A',
+      explication: 'ok',
+      points: 4,
+    },
+  ];
+
+  const perfect = evaluateQuiz(questions, { q1: 'A', q2: 'A' });
+  assert.equal(perfect.scoreSur20, 20);
+  assert.equal(perfect.earnedXp, 20);
+
+  const partial = evaluateQuiz(questions, { q1: 'B', q2: 'A' });
+  assert.equal(partial.scoreSur20, 4);
+  assert.equal(partial.earnedXp, 4);
+
+  const zero = evaluateQuiz(questions, { q1: 'B', q2: 'B' });
+  assert.equal(zero.scoreSur20, 0);
+  assert.equal(zero.earnedXp, 0);
+});
+
+test('computeStudentRealPoints & computeStudentAverage compute exact sum 44 and 14.7/20 for 20+20+4', () => {
+  const results: Result[] = [
+    {
+      id: 'r1',
+      studentId: 'mohammed',
+      lessonId: 'l1',
+      titre: 'Introduction de Scratch',
+      type: 'exercice',
+      score: 20,
+      date: '2026-12-14T10:00:00Z',
+    },
+    {
+      id: 'r2',
+      studentId: 'mohammed',
+      lessonId: 'l2',
+      titre: 'Interface Scratch',
+      type: 'evaluation',
+      score: 20,
+      date: '2026-12-14T11:00:00Z',
+    },
+    {
+      id: 'r3',
+      studentId: 'mohammed',
+      lessonId: 'l3',
+      titre: 'Les blocs de Scratch',
+      type: 'exercice',
+      score: 4,
+      date: '2026-12-14T12:00:00Z',
+    },
+    // Autre élève ne doit jamais interférer
+    {
+      id: 'r4',
+      studentId: 'autre',
+      lessonId: 'l1',
+      type: 'exercice',
+      score: 18,
+      date: '2026-12-14T12:00:00Z',
+    },
+  ];
+
+  assert.equal(computeStudentRealPoints('mohammed', results), 44);
+  assert.equal(computeStudentAverage('mohammed', results), 14.7);
+
+  // Après modification d'une note (4 -> 11) => 20 + 20 + 11 = 51 pts, moyenne 17/20
+  const edited = results.map((r) => (r.id === 'r3' ? { ...r, score: 11 } : r));
+  assert.equal(computeStudentRealPoints('mohammed', edited), 51);
+  assert.equal(computeStudentAverage('mohammed', edited), 17);
+
+  // Après suppression d'une note (r3 supprimé) => 20 + 20 = 40 pts, moyenne 20/20
+  const afterDelete = results.filter((r) => r.id !== 'r3');
+  assert.equal(computeStudentRealPoints('mohammed', afterDelete), 40);
+  assert.equal(computeStudentAverage('mohammed', afterDelete), 20);
+  assert.equal(computeStudentRealPoints('inconnu', results), 0);
+  assert.equal(computeStudentAverage('inconnu', results), 0);
+});
+
+test('atelier deletion removes Constructeur d Atelier and Projet de la Semaine badges cleanly', () => {
+  const results: Result[] = [
+    { id: 'r1', studentId: 'st-1', lessonId: 'l1', type: 'exercice', score: 20, date: '2026-12-10T10:00:00Z' },
+  ];
+  const ateliers: Atelier[] = [
+    {
+      id: 'at-1',
+      photo_URL: 'data:image/jpeg;base64,abc',
+      titre: 'Robot suiveur',
+      description: 'Demo',
+      nom: 'JADRANE',
+      prenom: 'MOHAMMED',
+      classe: '1APIC',
+      groupe: 'Groupe A',
+      studentId: 'st-1',
+      statut: 'publie',
+      likes: 2,
+      projetSemaine: true,
+      createdAt: '2026-12-11T10:00:00Z',
+    },
+  ];
+
+  const withAtelier = evaluateStudentBadges({
+    studentId: 'st-1',
+    results,
+    ateliers,
+    scratchProjects: [],
+  });
+  assert.equal(withAtelier.realPoints, 20);
+  assert.ok(withAtelier.unlockedIds.includes('constructeur'));
+  assert.ok(withAtelier.unlockedIds.includes('etoile_semaine'));
+
+  // Suppression de l'atelier par le prof -> badges constructeur & etoile_semaine supprimés immédiatement
+  const afterAtelierDeleted = evaluateStudentBadges({
+    studentId: 'st-1',
+    results,
+    ateliers: [],
+    scratchProjects: [],
+    existingEarnedDates: withAtelier.earnedDates,
+  });
+  assert.equal(afterAtelierDeleted.unlockedIds.includes('constructeur'), false);
+  assert.equal(afterAtelierDeleted.unlockedIds.includes('etoile_semaine'), false);
+  assert.equal(afterAtelierDeleted.earnedDates.constructeur, undefined);
+  assert.equal(afterAtelierDeleted.earnedDates.etoile_semaine, undefined);
+
+  // Si l'élève possède encore un autre atelier publié (non élu semaine), constructeur reste actif mais pas etoile_semaine
+  const secondAtelier: Atelier = {
+    ...ateliers[0],
+    id: 'at-2',
+    projetSemaine: false,
+    createdAt: '2026-12-12T10:00:00Z',
+  };
+  const withSecondOnly = evaluateStudentBadges({
+    studentId: 'st-1',
+    results,
+    ateliers: [secondAtelier],
+    scratchProjects: [],
+  });
+  assert.equal(withSecondOnly.unlockedIds.includes('constructeur'), true);
+  assert.equal(withSecondOnly.unlockedIds.includes('etoile_semaine'), false);
+});
+
+test('projet_scratch badge stays locked until prof validates and displays Projet non réalisé when missing', () => {
+  const baseParams = {
+    studentId: 'st-1',
+    results: [
+      { id: 'r1', studentId: 'st-1', lessonId: 'l1', type: 'exercice' as const, score: 20, date: '2026-12-14T10:00:00Z' },
+    ],
+    ateliers: [],
+  };
+
+  // 1. Aucun projet Scratch -> verrouillé avec mention "Projet non réalisé"
+  assert.equal(getScratchBadgeLockedReason('st-1', []), 'Projet non réalisé');
+  const noProjectEval = evaluateStudentBadges({ ...baseParams, scratchProjects: [] });
+  const lockedScratch = noProjectEval.lockedBadges.find((b) => b.id === 'projet_scratch');
+  assert.ok(lockedScratch);
+  assert.equal(lockedScratch.status, 'verrouille');
+  assert.equal(lockedScratch.unlocked, false);
+  assert.equal(lockedScratch.earnedAt, null);
+  assert.equal(lockedScratch.lockedReason, 'Projet non réalisé');
+  assert.equal(noProjectEval.unlockedIds.includes('projet_scratch'), false);
+
+  // 2. Projet déposé mais en attente -> toujours verrouillé
+  const pendingProj: ScratchProject = {
+    id: 'sp-1',
+    studentId: 'st-1',
+    eleveNom: 'JADRANE',
+    elevePrenom: 'MOHAMMED',
+    classe: '1APIC',
+    groupe: 'Groupe A',
+    titre: 'Labyrinthe Scratch',
+    description: 'Mon jeu',
+    statut: 'en_attente',
+    createdAt: '2026-12-14T14:00:00Z',
+  };
+  const pendingEval = evaluateStudentBadges({ ...baseParams, scratchProjects: [pendingProj] });
+  const pendingBadge = pendingEval.lockedBadges.find((b) => b.id === 'projet_scratch');
+  assert.equal(pendingBadge?.lockedReason, 'En attente de validation du professeur');
+  assert.equal(pendingEval.unlockedIds.includes('projet_scratch'), false);
+
+  // 3. Projet refusé par le prof -> toujours verrouillé
+  const refusedProj: ScratchProject = { ...pendingProj, statut: 'refuse' };
+  const refusedEval = evaluateStudentBadges({ ...baseParams, scratchProjects: [refusedProj] });
+  assert.equal(refusedEval.unlockedIds.includes('projet_scratch'), false);
+
+  // 4. Projet validé par le prof -> badge débloqué avec date de validation
+  const validatedProj: ScratchProject = {
+    ...pendingProj,
+    statut: 'valide',
+    validatedAt: '2026-12-14T15:30:00Z',
+  };
+  const validatedEval = evaluateStudentBadges({ ...baseParams, scratchProjects: [validatedProj] });
+  const unlockedBadge = validatedEval.unlockedBadges.find((b) => b.id === 'projet_scratch');
+  assert.ok(unlockedBadge);
+  assert.equal(unlockedBadge.status, 'obtenu');
+  assert.equal(unlockedBadge.earnedAt, '2026-12-14T15:30:00Z');
+});
+
+test('evaluateStudentBadges deduplicates badges, preserves earnedAt dates, and syncs rank badges on point changes', () => {
+  const results: Result[] = [
+    { id: 'r1', studentId: 'st-1', lessonId: 'l1', type: 'exercice', score: 20, date: '2026-12-01T10:00:00Z' },
+    { id: 'r2', studentId: 'st-1', lessonId: 'l2', type: 'evaluation', score: 20, date: '2026-12-02T10:00:00Z' },
+    { id: 'r3', studentId: 'st-1', lessonId: 'l3', type: 'exercice', score: 12, date: '2026-12-03T10:00:00Z' },
+  ];
+
+  // 20 + 20 + 12 = 52 >= 51 -> Rang Explorateur débloqué; pas de doublons sur score_parfait/badge_or
+  const synced = buildStudentSyncedStats({
+    studentId: 'st-1',
+    results,
+    ateliers: [],
+    scratchProjects: [],
+    existingEarnedDates: {
+      premier_pas: '2026-11-28T09:00:00Z',
+    },
+  });
+
+  assert.equal(synced.points, 52);
+  assert.equal(new Set(synced.badges).size, synced.badges.length);
+  assert.ok(synced.badges.includes('premier_pas'));
+  assert.ok(synced.badges.includes('score_parfait'));
+  assert.ok(synced.badges.includes('badge_or'));
+  assert.ok(synced.badges.includes('badge_argent'));
+  assert.ok(synced.badges.includes('niveau_roboticien'));
+  // Date d'obtention existante conservée
+  assert.equal(synced.badgeEarnedDates.premier_pas, '2026-11-28T09:00:00Z');
+});
+
 

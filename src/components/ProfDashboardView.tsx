@@ -20,6 +20,9 @@ import {
   MessageSquare,
   Search,
   Printer,
+  Plus,
+  Pencil,
+  Lock,
 } from 'lucide-react';
 import type {
   Atelier,
@@ -30,17 +33,19 @@ import type {
   RechercheWorkStatus,
   Result,
   School,
+  ScratchProject,
   Student,
   StudentExerciseSubmission,
   StudentRechercheWork,
   StudentRequest,
 } from '../types';
 import {
-  BADGE_CATALOG,
   CLASSES,
   GROUPES,
   buildParentShareMessage,
   computeDashboardStats,
+  computeStudentRealPoints,
+  evaluateStudentBadges,
   filterExerciseSubmissionsForProf,
   filterRecherchesForProf,
   filterResultsForProf,
@@ -94,6 +99,7 @@ interface ProfDashboardViewProps {
   ateliers: Atelier[];
   exerciseSubmissions: StudentExerciseSubmission[];
   recherches: StudentRechercheWork[];
+  scratchProjects?: ScratchProject[];
   onSaveSchool: (nomEcole: string, codeEcole: string, existingId?: string) => Promise<void>;
   onAcceptRequest: (req: StudentRequest) => Promise<void>;
   onRefuseRequest: (reqId: string) => Promise<void>;
@@ -109,7 +115,28 @@ interface ProfDashboardViewProps {
   ) => Promise<void>;
   onValidateRechercheWork: (workId: string, statut: RechercheWorkStatus) => Promise<void>;
   onDeleteRechercheWork: (workId: string) => Promise<void>;
+  onAddResult?: (params: {
+    student: Student;
+    lessonId?: string;
+    titre: string;
+    type: 'exercice' | 'evaluation';
+    scoreSur20: number;
+    date?: string;
+  }) => Promise<void>;
+  onUpdateResult?: (params: {
+    resultId: string;
+    studentId: string;
+    scoreSur20: number;
+    type?: 'exercice' | 'evaluation';
+    titre?: string;
+  }) => Promise<void>;
   onDeleteResult: (resultId: string) => Promise<void>;
+  onValidateScratchProject?: (
+    projectId: string,
+    statut: 'valide' | 'refuse',
+    commentaireProf?: string
+  ) => Promise<void>;
+  onDeleteScratchProject?: (projectId: string) => Promise<void>;
   profEmail: string | null;
   onLogoutProf: () => Promise<void> | void;
 }
@@ -133,6 +160,7 @@ export function ProfDashboardView({
   ateliers,
   exerciseSubmissions,
   recherches,
+  scratchProjects = [],
   onSaveSchool,
   onAcceptRequest,
   onRefuseRequest,
@@ -145,7 +173,11 @@ export function ProfDashboardView({
   onValidateExerciseSubmission,
   onValidateRechercheWork,
   onDeleteRechercheWork,
+  onAddResult,
+  onUpdateResult,
   onDeleteResult,
+  onValidateScratchProject,
+  onDeleteScratchProject,
   profEmail,
   onLogoutProf,
 }: ProfDashboardViewProps) {
@@ -164,6 +196,18 @@ export function ProfDashboardView({
   const [deletingStudent, setDeletingStudent] = useState(false);
   const [resultToDelete, setResultToDelete] = useState<Result | null>(null);
   const [deletingResult, setDeletingResult] = useState(false);
+  const [showAddResultForm, setShowAddResultForm] = useState(false);
+  const [newResultStudentId, setNewResultStudentId] = useState('');
+  const [newResultTitle, setNewResultTitle] = useState('');
+  const [newResultType, setNewResultType] = useState<'exercice' | 'evaluation'>('exercice');
+  const [newResultScore, setNewResultScore] = useState('20');
+  const [savingNewResult, setSavingNewResult] = useState(false);
+  const [editingResult, setEditingResult] = useState<Result | null>(null);
+  const [editResultTitle, setEditResultTitle] = useState('');
+  const [editResultType, setEditResultType] = useState<'exercice' | 'evaluation'>('exercice');
+  const [editResultScore, setEditResultScore] = useState('20');
+  const [savingEditResult, setSavingEditResult] = useState(false);
+  const [validatingScratchId, setValidatingScratchId] = useState<string | null>(null);
   const [rechercheToDelete, setRechercheToDelete] = useState<StudentRechercheWork | null>(null);
   const [deletingRecherche, setDeletingRecherche] = useState(false);
   const [validatingSubId, setValidatingSubId] = useState<string | null>(null);
@@ -241,6 +285,7 @@ export function ProfDashboardView({
   const stats = computeDashboardStats(students, ateliers, results);
   const pendingAteliers = ateliers.filter((a) => a.statut === 'en_attente');
   const publishedAteliers = ateliers.filter((a) => a.statut === 'publie');
+  const pendingScratchProjects = scratchProjects.filter((p) => p.statut === 'en_attente');
 
   const filteredStudents = filterValidatedStudentsForProf(students, {
     searchQuery: studentSearch,
@@ -517,7 +562,10 @@ export function ProfDashboardView({
         <div className="bg-white rounded-2xl border border-slate-200 p-5">
           <p className="text-xs font-semibold text-slate-500">Validations en attente</p>
           <p className="font-display text-3xl font-extrabold text-amber-600 tabular-nums mt-1">
-            {requests.length + pendingAteliers.length + pendingExerciseSubmissions.length}
+            {requests.length +
+              pendingAteliers.length +
+              pendingExerciseSubmissions.length +
+              pendingScratchProjects.length}
           </p>
         </div>
       </div>
@@ -597,7 +645,9 @@ export function ProfDashboardView({
           }`}
         >
           <Wrench className="w-4 h-4" aria-hidden="true" />
-          <span>Ateliers à valider ({pendingAteliers.length})</span>
+          <span>
+            Ateliers &amp; Scratch ({pendingAteliers.length + pendingScratchProjects.length})
+          </span>
         </button>
         <button
           type="button"
@@ -796,7 +846,8 @@ export function ProfDashboardView({
                             )}
                           </div>
                           <div className="text-xs text-slate-500">
-                            {formatLevelForLang(st.classe, lang)} · {st.points} pts
+                            {formatLevelForLang(st.classe, lang)} ·{' '}
+                            {computeStudentRealPoints(st.id, results)} pts
                             {st.derniereActivite ? ` · ${formatShortDate(st.derniereActivite)}` : ''}
                           </div>
                         </td>
@@ -944,6 +995,22 @@ export function ProfDashboardView({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
+              {onAddResult && students.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="prof-add-result-toggle"
+                  onClick={() => {
+                    if (!newResultStudentId && students[0]) {
+                      setNewResultStudentId(students[0].id);
+                    }
+                    setShowAddResultForm((prev) => !prev);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Ajouter une note</span>
+                </button>
+              )}
               <div
                 role="group"
                 aria-label="Filtrer les résultats par classe"
@@ -1005,6 +1072,116 @@ export function ProfDashboardView({
             </div>
           </div>
 
+          {showAddResultForm && onAddResult && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const targetStudent = students.find((s) => s.id === newResultStudentId);
+                const parsedScore = Number(newResultScore);
+                if (!targetStudent || !Number.isFinite(parsedScore)) return;
+                setSavingNewResult(true);
+                try {
+                  await runProfAction(async () => {
+                    await onAddResult({
+                      student: targetStudent,
+                      titre: newResultTitle.trim() || 'Évaluation',
+                      type: newResultType,
+                      scoreSur20: parsedScore,
+                    });
+                    setNewResultTitle('');
+                    setNewResultScore('20');
+                    setShowAddResultForm(false);
+                  });
+                } finally {
+                  setSavingNewResult(false);
+                }
+              }}
+              className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+            >
+              <div>
+                <label htmlFor="prof-add-note-student" className="block text-xs font-bold text-slate-700 mb-1">
+                  Élève
+                </label>
+                <select
+                  id="prof-add-note-student"
+                  required
+                  value={newResultStudentId}
+                  onChange={(e) => setNewResultStudentId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                >
+                  {students.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.prenom} {st.nom} ({st.classe})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="prof-add-note-title" className="block text-xs font-bold text-slate-700 mb-1">
+                  Titre (leçon / activité)
+                </label>
+                <input
+                  id="prof-add-note-title"
+                  type="text"
+                  required
+                  value={newResultTitle}
+                  onChange={(e) => setNewResultTitle(e.target.value)}
+                  placeholder="Ex : Introduction de Scratch"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
+                />
+              </div>
+              <div>
+                <label htmlFor="prof-add-note-type" className="block text-xs font-bold text-slate-700 mb-1">
+                  Type
+                </label>
+                <select
+                  id="prof-add-note-type"
+                  value={newResultType}
+                  onChange={(e) =>
+                    setNewResultType(e.target.value === 'evaluation' ? 'evaluation' : 'exercice')
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold"
+                >
+                  <option value="exercice">Exercice</option>
+                  <option value="evaluation">Évaluation</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="prof-add-note-score" className="block text-xs font-bold text-slate-700 mb-1">
+                  Note / 20
+                </label>
+                <input
+                  id="prof-add-note-score"
+                  type="number"
+                  min={0}
+                  max={20}
+                  step="0.5"
+                  required
+                  value={newResultScore}
+                  onChange={(e) => setNewResultScore(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-xs font-bold"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={savingNewResult}
+                  className="flex-1 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1"
+                >
+                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{savingNewResult ? 'Enregistrement…' : 'Enregistrer'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAddResultForm(false)}
+                  className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700"
+                >
+                  Annuler
+                </button>
+              </div>
+            </form>
+          )}
+
           {filteredResults.length === 0 ? (
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-8 text-center text-sm text-slate-500">
               Aucun résultat trouvé pour cette Classe et ce Groupe.
@@ -1027,7 +1204,9 @@ export function ProfDashboardView({
                   {filteredResults.map((res) => {
                     const st = students.find((s) => s.id === res.studentId);
                     const lessonTitle =
-                      lessons.find((l) => l.id === res.lessonId)?.titre ?? 'Leçon';
+                      res.titre?.trim() ||
+                      lessons.find((l) => l.id === res.lessonId)?.titre ||
+                      'Leçon';
                     const classe = res.classe ?? st?.classe ?? '—';
                     const groupe = res.groupe ?? st?.groupe ?? '—';
                     const studentDisplayName = st ? `${st.prenom} ${st.nom}` : 'Élève';
@@ -1072,15 +1251,33 @@ export function ProfDashboardView({
                           {formatShortDate(res.date)}
                         </td>
                         <td className="py-3 ps-3 text-end whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => setResultToDelete(res)}
-                            aria-label={`Supprimer le résultat de ${studentDisplayName} pour ${lessonTitle}`}
-                            className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Supprimer</span>
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            {onUpdateResult && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingResult(res);
+                                  setEditResultTitle(lessonTitle);
+                                  setEditResultType(res.type === 'evaluation' ? 'evaluation' : 'exercice');
+                                  setEditResultScore(String(res.score));
+                                }}
+                                aria-label={`Modifier le résultat de ${studentDisplayName} pour ${lessonTitle}`}
+                                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                              >
+                                <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Modifier</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setResultToDelete(res)}
+                              aria-label={`Supprimer le résultat de ${studentDisplayName} pour ${lessonTitle}`}
+                              className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Supprimer</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1617,6 +1814,145 @@ export function ProfDashboardView({
               </div>
             )}
           </section>
+
+          {/* Gestion & Validation des Projets Scratch (Badge Projet Scratch) */}
+          <section className="bg-white rounded-3xl border border-purple-200 p-6 space-y-4">
+            <div>
+              <h2 className="font-display text-xl font-extrabold text-slate-900">
+                🐱 Projets Scratch des élèves ({scratchProjects.length})
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Le badge <strong>Projet Scratch</strong> est débloqué uniquement après ta validation.
+              </p>
+            </div>
+
+            {scratchProjects.length === 0 ? (
+              <p className="text-sm text-slate-500 py-2">
+                Aucun projet Scratch reçu pour le moment.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {scratchProjects.map((proj) => {
+                  const isBusy = validatingScratchId === proj.id;
+                  return (
+                    <div
+                      key={proj.id}
+                      className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex flex-wrap items-center justify-between gap-4"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-900 text-sm">
+                            {proj.elevePrenom} {proj.eleveNom}
+                          </span>
+                          <span className="text-xs text-slate-500">
+                            {proj.classe} · {proj.groupe} · {formatShortDate(proj.createdAt)}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${
+                              proj.statut === 'valide'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : proj.statut === 'refuse'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {proj.statut === 'valide'
+                              ? '✅ Validé'
+                              : proj.statut === 'refuse'
+                                ? '❌ Refusé'
+                                : '⏳ En attente'}
+                          </span>
+                        </div>
+                        <p className="font-bold text-slate-800 text-sm">{proj.titre}</p>
+                        {proj.description && (
+                          <p className="text-xs text-slate-600">{proj.description}</p>
+                        )}
+                        {proj.lienScratch && (
+                          <a
+                            href={proj.lienScratch}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-block text-xs font-bold text-purple-700 hover:underline break-all"
+                          >
+                            🔗 {proj.lienScratch}
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {onValidateScratchProject && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={async () => {
+                                setValidatingScratchId(proj.id);
+                                try {
+                                  await runProfAction(() =>
+                                    onValidateScratchProject(proj.id, 'valide')
+                                  );
+                                } finally {
+                                  setValidatingScratchId(null);
+                                }
+                              }}
+                              className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 border whitespace-nowrap ${
+                                proj.statut === 'valide'
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Valider</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={async () => {
+                                setValidatingScratchId(proj.id);
+                                try {
+                                  await runProfAction(() =>
+                                    onValidateScratchProject(proj.id, 'refuse')
+                                  );
+                                } finally {
+                                  setValidatingScratchId(null);
+                                }
+                              }}
+                              className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 border whitespace-nowrap ${
+                                proj.statut === 'refuse'
+                                  ? 'bg-rose-600 text-white border-rose-600'
+                                  : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                              }`}
+                            >
+                              <X className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Refuser</span>
+                            </button>
+                          </>
+                        )}
+                        {onDeleteScratchProject && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={async () => {
+                              setValidatingScratchId(proj.id);
+                              try {
+                                await runProfAction(() => onDeleteScratchProject(proj.id));
+                              } finally {
+                                setValidatingScratchId(null);
+                              }
+                            }}
+                            className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-rose-700 border border-slate-200 text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Supprimer</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
       )}
 
@@ -1817,140 +2153,297 @@ export function ProfDashboardView({
         </div>
       )}
 
-      {/* MODAL DÉTAIL ÉLÈVE */}
-      {selectedStudent && (
+      {/* MODAL DÉTAIL ÉLÈVE (Design référence Screenshot + Points/Moyenne/Badges dynamiques) */}
+      {selectedStudent &&
+        (() => {
+          const liveStudent =
+            students.find((s) => s.id === selectedStudent.id) ?? selectedStudent;
+          const modalEval = evaluateStudentBadges({
+            studentId: liveStudent.id,
+            results,
+            ateliers,
+            scratchProjects,
+            existingEarnedDates: liveStudent.badgeEarnedDates,
+          });
+          const modalLevel = getRobotixLevel(modalEval.realPoints);
+          const studentNotes = results.filter((r) => r.studentId === liveStudent.id);
+
+          return (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="student-detail-title"
+              className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+            >
+              <div className="bg-white rounded-3xl border border-slate-200 max-w-xl w-full p-6 sm:p-7 space-y-5 shadow-xl my-8">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <StudentAvatar
+                      avatar={liveStudent.avatar}
+                      photoUrl={liveStudent.photo_URL}
+                      alt={`${liveStudent.prenom} ${liveStudent.nom}`}
+                      sizeClass="w-14 h-14"
+                      textClass="text-4xl"
+                      roundedClass="rounded-2xl"
+                    />
+                    <div>
+                      <h3
+                        id="student-detail-title"
+                        className="font-display text-xl font-extrabold text-slate-900"
+                      >
+                        {liveStudent.prenom} {liveStudent.nom}
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        {liveStudent.classe} · {liveStudent.groupe} · {modalLevel.emoji}{' '}
+                        {modalLevel.nom}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Fermer le détail"
+                    onClick={() => setSelectedStudent(null)}
+                    className="p-2 rounded-xl hover:bg-slate-100 text-slate-500"
+                  >
+                    <X className="w-5 h-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {liveStudent.codeEleve && (
+                  <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-bold text-amber-900">🔑 Code Secret Parent</p>
+                      <p className="font-mono text-base font-extrabold text-amber-950 tracking-wider">
+                        {liveStudent.codeEleve}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        triggerCopy(`modal-code-${liveStudent.id}`, liveStudent.codeEleve!)
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold inline-flex items-center gap-1"
+                    >
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>
+                        {copiedKey === `modal-code-${liveStudent.id}` ? 'Copié' : 'Copier'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="rounded-2xl bg-blue-50 p-3">
+                    <p className="text-[11px] font-semibold text-blue-700">Points</p>
+                    <p
+                      data-testid="modal-student-points"
+                      className="font-display text-2xl font-extrabold text-blue-700 tabular-nums"
+                    >
+                      {modalEval.realPoints}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-amber-50 p-3">
+                    <p className="text-[11px] font-semibold text-amber-800">Badges</p>
+                    <p
+                      data-testid="modal-student-badges-count"
+                      className="font-display text-2xl font-extrabold text-amber-700 tabular-nums"
+                    >
+                      {modalEval.unlockedBadges.length}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-emerald-50 p-3">
+                    <p className="text-[11px] font-semibold text-emerald-800">Moyenne</p>
+                    <p
+                      data-testid="modal-student-average"
+                      className="font-display text-2xl font-extrabold text-emerald-700 tabular-nums"
+                    >
+                      {studentNotes.length > 0 ? `${modalEval.average}/20` : '—'}
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="text-xs font-bold text-slate-600 mb-2">Badges obtenus</h4>
+                  {modalEval.unlockedBadges.length === 0 ? (
+                    <p className="text-xs text-slate-500">Aucun badge encore gagné.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {modalEval.unlockedBadges.map((badge) => (
+                        <span
+                          key={badge.id}
+                          title={
+                            badge.earnedAt
+                              ? `Obtenu le ${formatShortDate(badge.earnedAt)}`
+                              : badge.description
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold text-slate-800"
+                        >
+                          {badge.emoji} {badge.nom}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {modalEval.lockedBadges.length > 0 && (
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-500 mb-2">Badges verrouillés</h4>
+                    <div className="flex flex-wrap gap-1.5">
+                      {modalEval.lockedBadges.map((badge) => (
+                        <span
+                          key={badge.id}
+                          title={badge.description}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100/80 border border-slate-200 text-[11px] font-semibold text-slate-500 inline-flex items-center gap-1"
+                        >
+                          <Lock className="w-3 h-3 text-slate-400" aria-hidden="true" />
+                          <span>
+                            {badge.emoji} {badge.nom}
+                          </span>
+                          <span className="text-slate-400">
+                            · {badge.lockedReason || badge.condition}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <h4 className="text-xs font-bold text-slate-600 mb-2">Historique des notes</h4>
+                  {studentNotes.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      Aucun exercice complété pour l&apos;instant.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                      {studentNotes.map((r) => (
+                        <div
+                          key={r.id}
+                          className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-100"
+                        >
+                          <span className="font-semibold text-slate-800 truncate pr-2">
+                            {r.titre?.trim() ||
+                              lessons.find((l) => l.id === r.lessonId)?.titre ||
+                              'Leçon'}{' '}
+                            ({r.type === 'evaluation' ? 'Éval' : 'Exo'})
+                          </span>
+                          <span className="font-mono font-bold text-blue-600 shrink-0 tabular-nums">
+                            {r.score}/20 · {formatShortDate(r.date)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+      {/* MODAL MODIFICATION D'UNE NOTE */}
+      {editingResult && onUpdateResult && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="student-detail-title"
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          aria-labelledby="edit-result-title"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white rounded-3xl border border-slate-200 max-w-xl w-full p-6 sm:p-7 space-y-5 shadow-xl my-8">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <StudentAvatar
-                  avatar={selectedStudent.avatar}
-                  photoUrl={selectedStudent.photo_URL}
-                  alt={`${selectedStudent.prenom} ${selectedStudent.nom}`}
-                  sizeClass="w-14 h-14"
-                  textClass="text-4xl"
-                  roundedClass="rounded-2xl"
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const parsed = Number(editResultScore);
+              if (!Number.isFinite(parsed)) return;
+              setSavingEditResult(true);
+              try {
+                await runProfAction(async () => {
+                  await onUpdateResult({
+                    resultId: editingResult.id,
+                    studentId: editingResult.studentId,
+                    scoreSur20: parsed,
+                    type: editResultType,
+                    titre: editResultTitle,
+                  });
+                  setEditingResult(null);
+                });
+              } finally {
+                setSavingEditResult(false);
+              }
+            }}
+            className="bg-white rounded-3xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4"
+          >
+            <h3
+              id="edit-result-title"
+              className="font-display text-lg font-extrabold text-slate-900"
+            >
+              ✏️ Modifier la note
+            </h3>
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="edit-note-title" className="block text-xs font-bold text-slate-700 mb-1">
+                  Titre
+                </label>
+                <input
+                  id="edit-note-title"
+                  type="text"
+                  required
+                  value={editResultTitle}
+                  onChange={(e) => setEditResultTitle(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold"
                 />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <h3
-                    id="student-detail-title"
-                    className="font-display text-xl font-extrabold text-slate-900"
+                  <label htmlFor="edit-note-type" className="block text-xs font-bold text-slate-700 mb-1">
+                    Type
+                  </label>
+                  <select
+                    id="edit-note-type"
+                    value={editResultType}
+                    onChange={(e) =>
+                      setEditResultType(e.target.value === 'evaluation' ? 'evaluation' : 'exercice')
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold"
                   >
-                    {selectedStudent.prenom} {selectedStudent.nom}
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    {selectedStudent.classe} · {selectedStudent.groupe} ·{' '}
-                    {getRobotixLevel(selectedStudent.points).emoji}{' '}
-                    {getRobotixLevel(selectedStudent.points).nom}
-                  </p>
+                    <option value="exercice">Exercice</option>
+                    <option value="evaluation">Évaluation</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="edit-note-score" className="block text-xs font-bold text-slate-700 mb-1">
+                    Note / 20
+                  </label>
+                  <input
+                    id="edit-note-score"
+                    type="number"
+                    min={0}
+                    max={20}
+                    step="0.5"
+                    required
+                    value={editResultScore}
+                    onChange={(e) => setEditResultScore(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 font-mono text-sm font-bold"
+                  />
                 </div>
               </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                aria-label="Fermer le détail"
-                onClick={() => setSelectedStudent(null)}
-                className="p-2 rounded-xl hover:bg-slate-100 text-slate-500"
+                disabled={savingEditResult}
+                onClick={() => setEditingResult(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
               >
-                <X className="w-5 h-5" aria-hidden="true" />
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={savingEditResult}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold"
+              >
+                {savingEditResult ? 'Sauvegarde…' : 'Enregistrer'}
               </button>
             </div>
-
-            {selectedStudent.codeEleve && (
-              <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3.5 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold text-amber-900">🔑 Code Secret Parent</p>
-                  <p className="font-mono text-base font-extrabold text-amber-950 tracking-wider">
-                    {selectedStudent.codeEleve}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    triggerCopy(`modal-code-${selectedStudent.id}`, selectedStudent.codeEleve!)
-                  }
-                  className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold inline-flex items-center gap-1"
-                >
-                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>
-                    {copiedKey === `modal-code-${selectedStudent.id}` ? 'Copié' : 'Copier'}
-                  </span>
-                </button>
-              </div>
-            )}
-
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-2xl bg-blue-50 p-3">
-                <p className="text-[11px] font-semibold text-blue-700">Points</p>
-                <p className="font-display text-2xl font-extrabold text-blue-700 tabular-nums">
-                  {selectedStudent.points}
-                </p>
-              </div>
-              <div className="rounded-2xl bg-amber-50 p-3">
-                <p className="text-[11px] font-semibold text-amber-800">Badges</p>
-                <p className="font-display text-2xl font-extrabold text-amber-700 tabular-nums">
-                  {selectedStudent.badges.length}
-                </p>
-              </div>
-              <div className="rounded-2xl bg-emerald-50 p-3">
-                <p className="text-[11px] font-semibold text-emerald-800">Moyenne</p>
-                <p className="font-display text-2xl font-extrabold text-emerald-700 tabular-nums">
-                  {stats.avgByStudent[selectedStudent.id] ?? 0}/20
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <h4 className="text-xs font-bold text-slate-600 mb-2">Badges obtenus</h4>
-              {selectedStudent.badges.length === 0 ? (
-                <p className="text-xs text-slate-500">Aucun badge encore gagné.</p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {selectedStudent.badges.map((bid) => {
-                    const def = BADGE_CATALOG.find((b) => b.id === bid);
-                    return (
-                      <span
-                        key={bid}
-                        className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold text-slate-800"
-                      >
-                        {def ? `${def.emoji} ${def.nom}` : bid}
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <h4 className="text-xs font-bold text-slate-600 mb-2">Historique des notes</h4>
-              {results.filter((r) => r.studentId === selectedStudent.id).length === 0 ? (
-                <p className="text-xs text-slate-500">Aucun exercice complété pour l&apos;instant.</p>
-              ) : (
-                <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                  {results
-                    .filter((r) => r.studentId === selectedStudent.id)
-                    .map((r) => (
-                      <div
-                        key={r.id}
-                        className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-100"
-                      >
-                        <span className="font-semibold text-slate-800 truncate pr-2">
-                          {lessons.find((l) => l.id === r.lessonId)?.titre ?? 'Leçon'} (
-                          {r.type === 'evaluation' ? 'Éval' : 'Exo'})
-                        </span>
-                        <span className="font-mono font-bold text-blue-600 shrink-0 tabular-nums">
-                          {r.score}/20 · {formatShortDate(r.date)}
-                        </span>
-                      </div>
-                    ))}
-                </div>
-              )}
-            </div>
-          </div>
+          </form>
         </div>
       )}
 

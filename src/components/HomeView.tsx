@@ -18,8 +18,9 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import type { ActiveTab, Atelier, Lesson, School, Student } from '../types';
+import type { ActiveTab, Atelier, Lesson, Result, School, ScratchProject, Student } from '../types';
 import {
+  evaluateStudentBadges,
   filterLessonsForStudent,
   getAvatarEmoji,
   getRobotixLevel,
@@ -36,7 +37,9 @@ interface HomeViewProps {
   student: Student | null;
   school: School | null;
   lessons: Lesson[];
+  results?: Result[];
   ateliers: Atelier[];
+  scratchProjects?: ScratchProject[];
   isProfMode: boolean;
   onNavigate: (tab: ActiveTab) => void;
   onOpenLessonFromHome: (lesson: Lesson) => void;
@@ -51,7 +54,9 @@ export function HomeView({
   student,
   school,
   lessons,
+  results = [],
   ateliers,
+  scratchProjects = [],
   isProfMode,
   onNavigate,
   onOpenLessonFromHome,
@@ -73,7 +78,18 @@ export function HomeView({
         ? filterLessonsForStudent(lessons, student, school?.codeEcole)
         : lessons.slice(0, 4);
 
-  const levelInfo = getRobotixLevel(student?.points ?? 0);
+  const studentSummary = student
+    ? evaluateStudentBadges({
+        studentId: student.id,
+        results,
+        ateliers,
+        scratchProjects,
+        existingEarnedDates: student.badgeEarnedDates,
+      })
+    : null;
+  const studentPoints = studentSummary?.realPoints ?? 0;
+  const studentBadgesCount = studentSummary?.unlockedIds.length ?? 0;
+  const levelInfo = getRobotixLevel(studentPoints);
   const lessonsSectionTitle = stripLeadingEmoji(
     student
       ? t.homeStudentLessons(formatLevelForLang(student.classe, lang), student.groupe)
@@ -127,7 +143,7 @@ export function HomeView({
                 </span>
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
                   <Zap className="w-4 h-4 text-amber-300" aria-hidden="true" />
-                  <span>{student.points} pts</span>
+                  <span>{studentPoints} pts</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
                   <BookOpen className="w-4 h-4 text-emerald-300" aria-hidden="true" />
@@ -207,7 +223,7 @@ export function HomeView({
             <div>
               <p className="text-xs font-medium text-slate-500">{t.homeRobotixPoints}</p>
               <p className="font-display text-3xl font-extrabold text-blue-600 tabular-nums mt-0.5">
-                {student.points} <span className="text-base font-semibold text-slate-500">pts</span>
+                {studentPoints} <span className="text-base font-semibold text-slate-500">pts</span>
               </p>
               <p className="text-xs text-slate-500 mt-1">
                 {levelInfo.nextThreshold
@@ -228,7 +244,7 @@ export function HomeView({
             <div>
               <p className="text-xs font-medium text-slate-500">{t.homeMyBadges}</p>
               <p className="font-display text-3xl font-extrabold text-amber-600 tabular-nums mt-0.5">
-                {student.badges.length}
+                {studentBadgesCount}
               </p>
               <p className="text-xs text-blue-600 font-semibold mt-1 inline-flex items-center gap-1">
                 <span>{t.homeSeeCollection}</span>

@@ -388,6 +388,7 @@ export default function App() {
         lessons={data.lessons}
         results={data.results}
         ateliers={data.ateliers}
+        scratchProjects={data.scratchProjects}
         onLogout={handleParentLogout}
       />
     );
@@ -527,7 +528,9 @@ export default function App() {
             student={activeStudent}
             school={primarySchool}
             lessons={data.lessons}
+            results={data.results}
             ateliers={data.ateliers}
+            scratchProjects={data.scratchProjects}
             isProfMode={isProfMode}
             onNavigate={handleSelectMainTab}
             onOpenLessonFromHome={handleOpenLessonFromHome}
@@ -609,10 +612,13 @@ export default function App() {
             student={activeStudent}
             results={data.results}
             lessons={data.lessons}
+            ateliers={data.ateliers}
+            scratchProjects={data.scratchProjects}
             formationProgress={formationProgressMap}
             onOpenFormation={handleOpenFormation}
             onSwitchStudent={handleStudentLogout}
             onUpdateAppearance={data.updateStudentProfileAppearance}
+            onSubmitScratchProject={data.submitScratchProject}
           />
         )}
 
@@ -627,6 +633,7 @@ export default function App() {
             ateliers={data.ateliers}
             exerciseSubmissions={data.exerciseSubmissions}
             recherches={data.recherches}
+            scratchProjects={data.scratchProjects}
             onSaveSchool={data.saveSchool}
             onAcceptRequest={(req) => data.acceptStudentRequest(req, existingStudentCodes)}
             onRefuseRequest={data.refuseStudentRequest}
@@ -645,7 +652,11 @@ export default function App() {
             onValidateExerciseSubmission={data.validateExerciseSubmission}
             onValidateRechercheWork={data.validateRechercheWork}
             onDeleteRechercheWork={data.deleteRechercheWork}
+            onAddResult={data.addResultByProf}
+            onUpdateResult={data.updateResultByProf}
             onDeleteResult={data.deleteResult}
+            onValidateScratchProject={data.validateScratchProject}
+            onDeleteScratchProject={data.deleteScratchProject}
             profEmail={profUser?.email ?? null}
             onLogoutProf={handleLogoutProf}
           />

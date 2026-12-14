@@ -10,13 +10,23 @@ import {
   LogOut,
   Pencil,
   Save,
+  Send,
   Terminal,
   X,
 } from 'lucide-react';
-import type { AvatarKey, FormationTrack, Lesson, Result, Student } from '../types';
+import type {
+  Atelier,
+  AvatarKey,
+  FormationTrack,
+  Lesson,
+  Result,
+  ScratchProject,
+  Student,
+} from '../types';
 import {
   AVATARS,
   BADGE_CATALOG,
+  evaluateStudentBadges,
   formatShortDate,
   getRobotixLevel,
   validateAvatarOrPhotoSelection,
@@ -44,9 +54,18 @@ interface ProfileViewProps {
   student: Student | null;
   results: Result[];
   lessons: Lesson[];
+  ateliers?: Atelier[];
+  scratchProjects?: ScratchProject[];
   formationProgress?: FormationProgressMap;
   onOpenFormation?: (track: FormationTrack) => void;
   onUpdateAppearance?: (studentId: string, avatar: AvatarKey, photoUrl: string) => Promise<void>;
+  onSubmitScratchProject?: (payload: {
+    student: Student;
+    codeEcole?: string;
+    titre: string;
+    description: string;
+    lienScratch?: string;
+  }) => Promise<void>;
   onSwitchStudent: () => void;
 }
 
@@ -86,9 +105,12 @@ export function ProfileView({
   student,
   results,
   lessons,
+  ateliers = [],
+  scratchProjects = [],
   formationProgress,
   onOpenFormation,
   onUpdateAppearance,
+  onSubmitScratchProject,
   onSwitchStudent,
 }: ProfileViewProps) {
   const { lang, t } = useLanguage();
@@ -103,6 +125,13 @@ export function ProfileView({
   const [savingAppearance, setSavingAppearance] = useState(false);
   const [appearanceMsg, setAppearanceMsg] = useState<string | null>(null);
   const [appearanceError, setAppearanceError] = useState<string | null>(null);
+
+  const [scratchTitre, setScratchTitre] = useState('');
+  const [scratchDesc, setScratchDesc] = useState('');
+  const [scratchLink, setScratchLink] = useState('');
+  const [submittingScratch, setSubmittingScratch] = useState(false);
+  const [scratchMsg, setScratchMsg] = useState<string | null>(null);
+  const [scratchError, setScratchError] = useState<string | null>(null);
 
   if (!student) {
     return (
@@ -122,15 +151,55 @@ export function ProfileView({
     );
   }
 
-  const levelInfo = getRobotixLevel(student.points);
+  const evaluation = evaluateStudentBadges({
+    studentId: student.id,
+    results,
+    ateliers,
+    scratchProjects,
+    existingEarnedDates: student.badgeEarnedDates,
+  });
+  const realPoints = evaluation.realPoints;
+  const realAverage = evaluation.average;
+  const levelInfo = getRobotixLevel(realPoints);
   const myResults = results.filter((r) => r.studentId === student.id);
-  const earnedBadgeSet = new Set(student.badges ?? []);
+  const myScratchProjects = scratchProjects.filter((p) => p.studentId === student.id);
 
   const handleCopyStudentCode = async () => {
     if (!student.codeEleve) return;
     await copyTextSafely(student.codeEleve);
     setCopiedCode(true);
     window.setTimeout(() => setCopiedCode(false), 2500);
+  };
+
+  const handleScratchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSubmitScratchProject) return;
+    setScratchError(null);
+    setScratchMsg(null);
+    if (!scratchTitre.trim()) {
+      setScratchError('Indique le titre de ton projet Scratch.');
+      return;
+    }
+    setSubmittingScratch(true);
+    try {
+      await onSubmitScratchProject({
+        student,
+        codeEcole: student.codeEcole,
+        titre: scratchTitre.trim(),
+        description: scratchDesc.trim(),
+        lienScratch: scratchLink.trim(),
+      });
+      setScratchTitre('');
+      setScratchDesc('');
+      setScratchLink('');
+      setScratchMsg(
+        '✅ Projet Scratch envoyé ! Le badge « Projet Scratch » se débloquera dès la validation du professeur.'
+      );
+    } catch (err) {
+      setScratchError(err instanceof Error ? err.message : "Impossible d'envoyer le projet Scratch.");
+    } finally {
+      setSubmittingScratch(false);
+    }
   };
 
   return (
@@ -220,17 +289,23 @@ export function ProfileView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="px-5 py-3.5 rounded-2xl bg-blue-50 border border-blue-100 text-center">
-              <p className="text-xs font-semibold text-blue-700">Mes Points</p>
-              <p className="font-display text-3xl font-extrabold text-blue-600 tabular-nums">
-                {student.points}
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="px-4 py-3 rounded-2xl bg-blue-50 border border-blue-100">
+              <p className="text-[11px] font-semibold text-blue-700">Points</p>
+              <p className="font-display text-2xl sm:text-3xl font-extrabold text-blue-600 tabular-nums">
+                {realPoints}
               </p>
             </div>
-            <div className="px-5 py-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-center">
-              <p className="text-xs font-semibold text-amber-800">Badges gagnés</p>
-              <p className="font-display text-3xl font-extrabold text-amber-600 tabular-nums">
-                {student.badges.length}
+            <div className="px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200">
+              <p className="text-[11px] font-semibold text-amber-800">Badges</p>
+              <p className="font-display text-2xl sm:text-3xl font-extrabold text-amber-600 tabular-nums">
+                {evaluation.unlockedBadges.length}
+              </p>
+            </div>
+            <div className="px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+              <p className="text-[11px] font-semibold text-emerald-800">Moyenne</p>
+              <p className="font-display text-2xl sm:text-3xl font-extrabold text-emerald-700 tabular-nums">
+                {myResults.length > 0 ? `${realAverage}/20` : '—'}
               </p>
             </div>
           </div>
@@ -432,7 +507,7 @@ export function ProfileView({
             </span>
             <span className="font-mono text-xs font-bold text-blue-600 tabular-nums">
               {levelInfo.nextThreshold
-                ? `${student.points} / ${levelInfo.nextThreshold} pts (encore ${levelInfo.pointsToNext} pts !)`
+                ? `${realPoints} / ${levelInfo.nextThreshold} pts (encore ${levelInfo.pointsToNext} pts !)`
                 : 'Niveau Maître Informaticien atteint ! 👑'}
             </span>
           </div>
@@ -623,71 +698,216 @@ export function ProfileView({
         </section>
       )}
 
-      {/* Collection de Badges */}
-      <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-5">
+      {/* Collection de Badges : obtenus + verrouillés */}
+      <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-2xl font-extrabold text-slate-900">
               🏅 Ma Collection de Badges
             </h2>
             <p className="text-sm text-slate-500 mt-0.5">
-              Tes badges gagnés brillent en couleur · Les autres t&apos;attendent derrière leur cadenas !
+              Tes badges obtenus brillent en couleur · Les badges verrouillés affichent la condition requise.
             </p>
           </div>
           <span className="font-mono text-sm font-bold text-slate-700 tabular-nums">
-            {BADGE_CATALOG.filter((b) => earnedBadgeSet.has(b.id)).length} / {BADGE_CATALOG.length}
+            {evaluation.unlockedBadges.length} / {BADGE_CATALOG.length}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {BADGE_CATALOG.map((badge) => {
-            const unlocked = earnedBadgeSet.has(badge.id);
-            return (
-              <div
-                key={badge.id}
-                className={`rounded-2xl border p-4 flex flex-col items-center text-center transition-all ${
-                  unlocked
-                    ? `${badge.colorClass} shadow-xs`
-                    : 'bg-slate-100/80 border-slate-200 text-slate-400 grayscale'
-                }`}
-              >
-                <div className="relative mb-2">
-                  <span className="text-4xl block" aria-hidden="true">
+        {/* Badges obtenus */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+            Badges obtenus ({evaluation.unlockedBadges.length})
+          </h3>
+          {evaluation.unlockedBadges.length === 0 ? (
+            <p className="text-sm text-slate-500 rounded-2xl bg-slate-50 border border-slate-200 p-4">
+              Aucun badge obtenu pour le moment. Termine un exercice ou une évaluation pour gagner ton premier badge !
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {evaluation.unlockedBadges.map((badge) => (
+                <div
+                  key={badge.id}
+                  data-testid={`profile-badge-unlocked-${badge.id}`}
+                  className={`rounded-2xl border p-4 flex flex-col items-center text-center shadow-xs ${badge.colorClass}`}
+                >
+                  <span className="text-4xl block mb-2" aria-hidden="true">
                     {badge.emoji}
                   </span>
-                  {!unlocked && (
+                  <h4 className="font-display text-sm font-extrabold text-slate-900">
+                    {badge.nom}
+                  </h4>
+                  <p className="text-[11px] leading-snug mt-1 opacity-85">{badge.description}</p>
+                  <span className="mt-2 text-[11px] font-bold">
+                    Gagné ✅{badge.earnedAt ? ` · ${formatShortDate(badge.earnedAt)}` : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Badges verrouillés */}
+        <div className="space-y-3 pt-4 border-t border-slate-100">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Badges verrouillés ({evaluation.lockedBadges.length})
+          </h3>
+          {evaluation.lockedBadges.length === 0 ? (
+            <p className="text-sm font-bold text-emerald-700">
+              Bravo ! Tu as débloqué tous les badges disponibles ! 🎉
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {evaluation.lockedBadges.map((badge) => (
+                <div
+                  key={badge.id}
+                  data-testid={`profile-badge-locked-${badge.id}`}
+                  className="rounded-2xl border border-slate-200 bg-slate-100/80 text-slate-500 p-4 flex flex-col items-center text-center"
+                >
+                  <div className="relative mb-2">
+                    <span className="text-4xl block grayscale opacity-75" aria-hidden="true">
+                      {badge.emoji}
+                    </span>
                     <span
                       title="Badge verrouillé"
                       className="absolute -bottom-1 -right-2 w-6 h-6 rounded-full bg-slate-700 text-white flex items-center justify-center"
                     >
                       <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
-                  )}
+                  </div>
+                  <h4 className="font-display text-sm font-extrabold text-slate-600">
+                    {badge.nom}
+                  </h4>
+                  <p className="text-[11px] leading-snug mt-1 text-slate-500">
+                    {badge.description}
+                  </p>
+                  <span className="mt-2 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-600">
+                    🔒 {badge.lockedReason || badge.condition}
+                  </span>
                 </div>
-                <h3
-                  className={`font-display text-sm font-extrabold ${
-                    unlocked ? 'text-slate-900' : 'text-slate-500'
-                  }`}
-                >
-                  {badge.nom}
-                </h3>
-                <p className="text-[11px] leading-snug mt-1 opacity-85">
-                  {badge.description}
-                </p>
-                <span className="mt-2 text-[11px] font-bold">
-                  {unlocked ? 'Gagné ✅' : 'Verrouillé 🔒'}
-                </span>
-              </div>
-            );
-          })}
+              ))}
+            </div>
+          )}
         </div>
       </section>
+
+      {/* Mon Projet Scratch (débloque le badge Projet Scratch après validation du prof) */}
+      {onSubmitScratchProject && (
+        <section className="bg-white rounded-3xl border border-purple-200 p-6 sm:p-8 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🐱</span>
+                <span>Mon Projet Scratch</span>
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Dépose ton projet Scratch ici. Le badge <strong>Projet Scratch</strong> reste verrouillé jusqu&apos;à la validation du professeur.
+              </p>
+            </div>
+          </div>
+
+          {scratchMsg && (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs font-bold text-emerald-800">
+              {scratchMsg}
+            </div>
+          )}
+          {scratchError && (
+            <div role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-bold text-rose-700">
+              ⚠️ {scratchError}
+            </div>
+          )}
+
+          <form onSubmit={handleScratchSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            <div>
+              <label htmlFor="scratch-title" className="block text-xs font-bold text-slate-700 mb-1">
+                Titre du projet Scratch *
+              </label>
+              <input
+                id="scratch-title"
+                type="text"
+                required
+                value={scratchTitre}
+                onChange={(e) => setScratchTitre(e.target.value)}
+                placeholder="Ex : Jeu du labyrinthe Scratch"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-purple-500 outline-none text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label htmlFor="scratch-desc" className="block text-xs font-bold text-slate-700 mb-1">
+                Description
+              </label>
+              <input
+                id="scratch-desc"
+                type="text"
+                value={scratchDesc}
+                onChange={(e) => setScratchDesc(e.target.value)}
+                placeholder="Ex : Animation avec lutin et boucles"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-purple-500 outline-none text-sm"
+              />
+            </div>
+            <div className="flex gap-2">
+              <div className="flex-1 min-w-0">
+                <label htmlFor="scratch-link" className="block text-xs font-bold text-slate-700 mb-1">
+                  Lien Scratch (optionnel)
+                </label>
+                <input
+                  id="scratch-link"
+                  type="url"
+                  value={scratchLink}
+                  onChange={(e) => setScratchLink(e.target.value)}
+                  placeholder="https://scratch.mit.edu/projects/..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-purple-500 outline-none text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={submittingScratch}
+                className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-end"
+              >
+                <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{submittingScratch ? 'Envoi…' : 'Envoyer'}</span>
+              </button>
+            </div>
+          </form>
+
+          {myScratchProjects.length > 0 && (
+            <div className="space-y-2 pt-2">
+              {myScratchProjects.map((proj) => (
+                <div
+                  key={proj.id}
+                  className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-slate-900">{proj.titre}</p>
+                    {proj.description && <p className="text-slate-600 mt-0.5">{proj.description}</p>}
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-lg font-extrabold border ${
+                      proj.statut === 'valide'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : proj.statut === 'refuse'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}
+                  >
+                    {proj.statut === 'valide'
+                      ? '✅ Validé par le prof'
+                      : proj.statut === 'refuse'
+                        ? '❌ Refusé par le prof'
+                        : '⏳ En attente de validation'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Historique des résultats */}
       <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-display text-xl font-extrabold text-slate-900">
-            📊 Mes derniers résultats
+            📊 Historique des notes
           </h2>
           <button
             type="button"
@@ -709,18 +929,18 @@ export function ProfileView({
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs font-bold text-slate-500">
-                  <th className="py-2.5 pr-4">Leçon</th>
+                  <th className="py-2.5 pr-4">Leçon / Évaluation</th>
                   <th className="py-2.5 px-4">Type</th>
                   <th className="py-2.5 px-4">Note /20</th>
                   <th className="py-2.5 pl-4">Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {myResults.slice(0, 12).map((res) => {
+                {myResults.slice(0, 20).map((res) => {
                   const foundLesson = lessons.find((l) => l.id === res.lessonId);
-                  const lessonTitle = foundLesson
-                    ? getTranslatedLessonTitle(foundLesson, lang)
-                    : 'Leçon';
+                  const lessonTitle =
+                    res.titre?.trim() ||
+                    (foundLesson ? getTranslatedLessonTitle(foundLesson, lang) : 'Leçon');
                   return (
                     <tr key={res.id}>
                       <td className="py-3 pr-4 font-semibold text-slate-900">{lessonTitle}</td>

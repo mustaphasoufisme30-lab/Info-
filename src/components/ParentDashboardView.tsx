@@ -5,11 +5,13 @@ import type {
   ParentAccount,
   Result,
   School,
+  ScratchProject,
   Student,
 } from '../types';
 import {
   BADGE_CATALOG,
   buildParentWhatsAppProfUrl,
+  evaluateStudentBadges,
   formatShortDate,
   getAvatarEmoji,
   getParentScopedChildData,
@@ -26,6 +28,7 @@ interface ParentDashboardViewProps {
   lessons: Lesson[];
   results: Result[];
   ateliers: Atelier[];
+  scratchProjects?: ScratchProject[];
   onLogout: () => void;
 }
 
@@ -36,6 +39,7 @@ export function ParentDashboardView({
   lessons,
   results,
   ateliers,
+  scratchProjects = [],
   onLogout,
 }: ParentDashboardViewProps) {
   const { lang, t } = useLanguage();
@@ -68,16 +72,16 @@ export function ParentDashboardView({
     );
   }
 
-  const levelInfo = getRobotixLevel(child.points);
-  const earnedBadgeSet = new Set(child.badges ?? []);
-  const avgScore =
-    scoped.results.length > 0
-      ? Math.round(
-          (scoped.results.reduce((acc, r) => acc + (Number(r.score) || 0), 0) /
-            scoped.results.length) *
-            10
-        ) / 10
-      : 0;
+  const evaluation = evaluateStudentBadges({
+    studentId: child.id,
+    results: scoped.results,
+    ateliers: scoped.ateliers,
+    scratchProjects,
+    existingEarnedDates: child.badgeEarnedDates,
+  });
+  const realPoints = evaluation.realPoints;
+  const avgScore = evaluation.average;
+  const levelInfo = getRobotixLevel(realPoints);
 
   return (
     <div className="min-h-screen bg-[#F7F9FC] flex flex-col">
@@ -150,15 +154,15 @@ export function ParentDashboardView({
           {/* 3 Indicateurs clés de l'enfant */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="rounded-2xl bg-blue-50 border border-blue-100 p-4">
-              <p className="text-xs font-semibold text-blue-700">Mes Points</p>
+              <p className="text-xs font-semibold text-blue-700">Points obtenus</p>
               <p className="font-display text-3xl font-extrabold text-blue-600 tabular-nums mt-1">
-                {child.points} <span className="text-sm font-bold">pts</span>
+                {realPoints} <span className="text-sm font-bold">pts</span>
               </p>
             </div>
             <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4">
               <p className="text-xs font-semibold text-amber-800">Badges gagnés</p>
               <p className="font-display text-3xl font-extrabold text-amber-600 tabular-nums mt-1">
-                {child.badges.length} / {BADGE_CATALOG.length}
+                {evaluation.unlockedBadges.length} / {BADGE_CATALOG.length}
               </p>
             </div>
             <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4">
@@ -175,7 +179,7 @@ export function ParentDashboardView({
               <span>Progression vers le niveau suivant</span>
               <span className="font-mono text-indigo-600">
                 {levelInfo.nextThreshold
-                  ? `${child.points} / ${levelInfo.nextThreshold} pts`
+                  ? `${realPoints} / ${levelInfo.nextThreshold} pts`
                   : 'Niveau Maître Informaticien atteint ! 👑'}
               </span>
             </div>
@@ -223,7 +227,9 @@ export function ParentDashboardView({
                 <tbody className="divide-y divide-slate-100">
                   {scoped.results.map((res) => {
                     const lessonTitle =
-                      lessons.find((l) => l.id === res.lessonId)?.titre ?? 'Leçon';
+                      res.titre?.trim() ||
+                      lessons.find((l) => l.id === res.lessonId)?.titre ||
+                      'Leçon';
                     return (
                       <tr key={res.id}>
                         <td className="py-3 pr-4 font-semibold text-slate-900">{lessonTitle}</td>
@@ -245,31 +251,60 @@ export function ParentDashboardView({
           )}
         </section>
 
-        {/* Badges débloqués */}
-        <section className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
-          <h2 className="font-display text-xl font-extrabold text-slate-900">
-            🏅 Badges gagnés par {child.prenom}
-          </h2>
-          {child.badges.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              {child.prenom} débloquera bientôt son premier badge !
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-3">
-              {BADGE_CATALOG.filter((b) => earnedBadgeSet.has(b.id)).map((badge) => (
-                <div
-                  key={badge.id}
-                  className={`px-4 py-3 rounded-2xl border flex items-center gap-2.5 ${badge.colorClass}`}
-                >
-                  <span className="text-2xl" aria-hidden="true">
-                    {badge.emoji}
-                  </span>
-                  <div>
-                    <p className="text-xs font-extrabold">{badge.nom}</p>
-                    <p className="text-[11px] opacity-80">{badge.description}</p>
+        {/* Badges obtenus et verrouillés */}
+        <section className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
+          <div>
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              🏅 Badges gagnés par {child.prenom} ({evaluation.unlockedBadges.length})
+            </h2>
+            {evaluation.unlockedBadges.length === 0 ? (
+              <p className="text-sm text-slate-500 mt-2">
+                {child.prenom} débloquera bientôt son premier badge !
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-3 mt-3">
+                {evaluation.unlockedBadges.map((badge) => (
+                  <div
+                    key={badge.id}
+                    className={`px-4 py-3 rounded-2xl border flex items-center gap-2.5 ${badge.colorClass}`}
+                  >
+                    <span className="text-2xl" aria-hidden="true">
+                      {badge.emoji}
+                    </span>
+                    <div>
+                      <p className="text-xs font-extrabold">{badge.nom}</p>
+                      <p className="text-[11px] opacity-80">
+                        {badge.description}
+                        {badge.earnedAt ? ` · ${formatShortDate(badge.earnedAt)}` : ''}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
+            )}
+          </div>
+
+          {evaluation.lockedBadges.length > 0 && (
+            <div className="pt-4 border-t border-slate-100">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
+                Badges verrouillés ({evaluation.lockedBadges.length})
+              </h3>
+              <div className="flex flex-wrap gap-2.5">
+                {evaluation.lockedBadges.map((badge) => (
+                  <div
+                    key={badge.id}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-100/80 text-slate-500 flex items-center gap-2 text-xs"
+                  >
+                    <span aria-hidden="true">🔒</span>
+                    <span className="font-bold text-slate-600">
+                      {badge.emoji} {badge.nom}
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      · {badge.lockedReason || badge.condition}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </section>

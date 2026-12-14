@@ -10,6 +10,7 @@ import type {
   NiveauClasse,
   Result,
   School,
+  ScratchProject,
   Student,
   StudentExerciseSubmission,
   StudentRechercheWork,
@@ -117,6 +118,7 @@ export interface BadgeDefinition {
   nom: string;
   emoji: string;
   description: string;
+  condition: string;
   colorClass: string;
 }
 
@@ -126,6 +128,7 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
     nom: "Médaille d'Or",
     emoji: '🥇',
     description: 'Obtenir 16/20 ou plus à un exercice ou une évaluation',
+    condition: 'Note ≥ 16/20 requise',
     colorClass: 'bg-amber-50 border-amber-300 text-amber-900',
   },
   {
@@ -133,6 +136,7 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
     nom: "Médaille d'Argent",
     emoji: '🥈',
     description: 'Obtenir entre 12/20 et 15.9/20 à un quiz',
+    condition: 'Note entre 12/20 et 15.9/20 requise',
     colorClass: 'bg-slate-100 border-slate-300 text-slate-900',
   },
   {
@@ -140,6 +144,7 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
     nom: 'Médaille de Bronze',
     emoji: '🥉',
     description: 'Obtenir entre 8/20 et 11.9/20 à un quiz',
+    condition: 'Note entre 8/20 et 11.9/20 requise',
     colorClass: 'bg-orange-50 border-orange-300 text-orange-900',
   },
   {
@@ -147,6 +152,7 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
     nom: 'Premier Pas',
     emoji: '🚀',
     description: 'Terminer son tout premier exercice sur la plateforme',
+    condition: 'Terminer au moins 1 exercice ou évaluation',
     colorClass: 'bg-blue-50 border-blue-300 text-blue-900',
   },
   {
@@ -154,6 +160,7 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
     nom: 'Génie 20/20',
     emoji: '🌟',
     description: 'Réussir un sans-faute de 20/20 !',
+    condition: 'Obtenir une note de 20/20',
     colorClass: 'bg-yellow-50 border-yellow-300 text-yellow-900',
   },
   {
@@ -161,6 +168,7 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
     nom: "Constructeur d'Atelier",
     emoji: '🔧',
     description: 'Publier son projet dans la galerie Ateliers',
+    condition: 'Publier un atelier validé par le prof',
     colorClass: 'bg-emerald-50 border-emerald-300 text-emerald-900',
   },
   {
@@ -168,13 +176,23 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
     nom: 'Projet de la Semaine',
     emoji: '⭐',
     description: 'Avoir un projet élu Projet de la semaine par le Prof',
+    condition: 'Atelier élu Projet de la semaine',
     colorClass: 'bg-rose-50 border-rose-300 text-rose-900',
+  },
+  {
+    id: 'projet_scratch',
+    nom: 'Projet Scratch',
+    emoji: '🐱',
+    description: 'Réaliser un projet Scratch validé par le professeur',
+    condition: 'Projet non réalisé',
+    colorClass: 'bg-purple-50 border-purple-300 text-purple-900',
   },
   {
     id: 'niveau_roboticien',
     nom: 'Rang Explorateur',
     emoji: '⚡',
     description: 'Dépasser 50 points',
+    condition: 'Atteindre 51 points réels',
     colorClass: 'bg-cyan-50 border-cyan-300 text-cyan-900',
   },
   {
@@ -182,6 +200,7 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
     nom: 'Super Explorateur',
     emoji: '🛸',
     description: 'Dépasser 150 points',
+    condition: 'Atteindre 151 points réels',
     colorClass: 'bg-indigo-50 border-indigo-300 text-indigo-900',
   },
   {
@@ -189,6 +208,7 @@ export const BADGE_CATALOG: BadgeDefinition[] = [
     nom: 'Maître Informaticien',
     emoji: '👑',
     description: 'Dépasser 300 points',
+    condition: 'Atteindre 301 points réels',
     colorClass: 'bg-amber-100 border-amber-400 text-amber-950',
   },
 ];
@@ -274,7 +294,7 @@ export function evaluateQuiz(
     medalEmoji = '🥉';
   }
 
-  const earnedXp = Math.max(5, Math.round(scoreSur20 * 1.5));
+  const earnedXp = scoreSur20;
   const unlockedBadgeIds: string[] = ['premier_pas'];
   if (medalBadgeId) unlockedBadgeIds.push(medalBadgeId);
   if (scoreSur20 >= 20) unlockedBadgeIds.push('score_parfait');
@@ -306,6 +326,261 @@ export function mergeStudentBadges(
   if (newTotalPoints >= 151) set.add('niveau_super');
   if (newTotalPoints >= 301) set.add('niveau_maitre');
   return Array.from(set);
+}
+
+export function computeStudentRealPoints(studentId: string, results: Result[]): number {
+  if (!studentId) return 0;
+  let sum = 0;
+  for (const r of results) {
+    if (r.studentId !== studentId) continue;
+    const score = Number.isFinite(r.score) && r.score > 0 ? r.score : 0;
+    sum += score;
+  }
+  return Math.round(sum * 10) / 10;
+}
+
+export function computeStudentAverage(studentId: string, results: Result[]): number {
+  if (!studentId) return 0;
+  const studentResults = results.filter((r) => r.studentId === studentId);
+  if (studentResults.length === 0) return 0;
+  const sum = studentResults.reduce(
+    (acc, r) => acc + (Number.isFinite(r.score) && r.score >= 0 ? r.score : 0),
+    0
+  );
+  return Math.round((sum / studentResults.length) * 10) / 10;
+}
+
+export function getScratchBadgeLockedReason(
+  studentId: string,
+  scratchProjects: ScratchProject[] = []
+): string {
+  const mine = scratchProjects.filter((p) => p.studentId === studentId);
+  if (mine.length === 0) {
+    return 'Projet non réalisé';
+  }
+  if (mine.some((p) => p.statut === 'valide')) {
+    return '';
+  }
+  if (mine.some((p) => p.statut === 'en_attente')) {
+    return 'En attente de validation du professeur';
+  }
+  return 'Projet refusé — soumets un nouveau projet';
+}
+
+export interface EvaluatedBadge extends BadgeDefinition {
+  unlocked: boolean;
+  status: 'obtenu' | 'verrouille';
+  earnedAt: string | null;
+  lockedReason: string | null;
+}
+
+export interface StudentEvaluationSummary {
+  realPoints: number;
+  average: number;
+  evaluatedBadges: EvaluatedBadge[];
+  unlockedBadges: EvaluatedBadge[];
+  lockedBadges: EvaluatedBadge[];
+  unlockedIds: string[];
+  earnedDates: Record<string, string>;
+}
+
+export function evaluateStudentBadges(params: {
+  studentId: string;
+  results: Result[];
+  ateliers?: Atelier[];
+  scratchProjects?: ScratchProject[];
+  existingEarnedDates?: Record<string, string>;
+  fallbackDate?: string;
+}): StudentEvaluationSummary {
+  const {
+    studentId,
+    results,
+    ateliers = [],
+    scratchProjects = [],
+    existingEarnedDates = {},
+    fallbackDate,
+  } = params;
+
+  const realPoints = computeStudentRealPoints(studentId, results);
+  const average = computeStudentAverage(studentId, results);
+
+  const studentResults = results
+    .filter((r) => r.studentId === studentId)
+    .slice()
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+  const publishedAteliers = ateliers
+    .filter((a) => a.studentId === studentId && a.statut === 'publie')
+    .slice()
+    .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+
+  const featuredAteliers = publishedAteliers.filter((a) => Boolean(a.projetSemaine));
+
+  const validatedScratch = scratchProjects
+    .filter((p) => p.studentId === studentId && p.statut === 'valide')
+    .slice()
+    .sort((a, b) => (a.validatedAt || a.createdAt || '').localeCompare(b.validatedAt || b.createdAt || ''));
+
+  const latestResultDate =
+    studentResults.length > 0 ? studentResults[studentResults.length - 1].date : undefined;
+  const defaultNow = fallbackDate || latestResultDate || new Date().toISOString();
+
+  const evaluatedBadges: EvaluatedBadge[] = [];
+  const earnedDates: Record<string, string> = {};
+
+  for (const def of BADGE_CATALOG) {
+    let unlocked = false;
+    let candidateDate: string | undefined;
+    let lockedReason: string | null = def.condition;
+
+    switch (def.id) {
+      case 'premier_pas': {
+        if (studentResults.length >= 1) {
+          unlocked = true;
+          candidateDate = studentResults[0]?.date;
+        }
+        break;
+      }
+      case 'badge_or': {
+        const match = studentResults.find((r) => r.score >= 16);
+        if (match) {
+          unlocked = true;
+          candidateDate = match.date;
+        }
+        break;
+      }
+      case 'badge_argent': {
+        const match = studentResults.find((r) => r.score >= 12 && r.score < 16);
+        if (match) {
+          unlocked = true;
+          candidateDate = match.date;
+        }
+        break;
+      }
+      case 'badge_bronze': {
+        const match = studentResults.find((r) => r.score >= 8 && r.score < 12);
+        if (match) {
+          unlocked = true;
+          candidateDate = match.date;
+        }
+        break;
+      }
+      case 'score_parfait': {
+        const match = studentResults.find((r) => r.score >= 20);
+        if (match) {
+          unlocked = true;
+          candidateDate = match.date;
+        }
+        break;
+      }
+      case 'constructeur': {
+        if (publishedAteliers.length >= 1) {
+          unlocked = true;
+          candidateDate = publishedAteliers[0]?.createdAt;
+        }
+        break;
+      }
+      case 'etoile_semaine': {
+        if (featuredAteliers.length >= 1) {
+          unlocked = true;
+          candidateDate = featuredAteliers[0]?.createdAt;
+        }
+        break;
+      }
+      case 'projet_scratch': {
+        if (validatedScratch.length >= 1) {
+          unlocked = true;
+          candidateDate = validatedScratch[0]?.validatedAt || validatedScratch[0]?.createdAt;
+          lockedReason = null;
+        } else {
+          lockedReason = getScratchBadgeLockedReason(studentId, scratchProjects);
+        }
+        break;
+      }
+      case 'niveau_roboticien': {
+        if (realPoints >= 51) {
+          unlocked = true;
+          candidateDate = latestResultDate;
+        }
+        break;
+      }
+      case 'niveau_super': {
+        if (realPoints >= 151) {
+          unlocked = true;
+          candidateDate = latestResultDate;
+        }
+        break;
+      }
+      case 'niveau_maitre': {
+        if (realPoints >= 301) {
+          unlocked = true;
+          candidateDate = latestResultDate;
+        }
+        break;
+      }
+      default:
+        break;
+    }
+
+    if (unlocked) {
+      const preservedDate =
+        existingEarnedDates[def.id] && existingEarnedDates[def.id].trim()
+          ? existingEarnedDates[def.id]
+          : candidateDate && candidateDate.trim()
+            ? candidateDate
+            : defaultNow;
+      earnedDates[def.id] = preservedDate;
+      evaluatedBadges.push({
+        ...def,
+        unlocked: true,
+        status: 'obtenu',
+        earnedAt: preservedDate,
+        lockedReason: null,
+      });
+    } else {
+      evaluatedBadges.push({
+        ...def,
+        unlocked: false,
+        status: 'verrouille',
+        earnedAt: null,
+        lockedReason,
+      });
+    }
+  }
+
+  const unlockedBadges = evaluatedBadges.filter((b) => b.unlocked);
+  const lockedBadges = evaluatedBadges.filter((b) => !b.unlocked);
+  const unlockedIds = Array.from(new Set(unlockedBadges.map((b) => b.id)));
+
+  return {
+    realPoints,
+    average,
+    evaluatedBadges,
+    unlockedBadges,
+    lockedBadges,
+    unlockedIds,
+    earnedDates,
+  };
+}
+
+export function buildStudentSyncedStats(params: {
+  studentId: string;
+  results: Result[];
+  ateliers: Atelier[];
+  scratchProjects: ScratchProject[];
+  existingEarnedDates?: Record<string, string>;
+  fallbackDate?: string;
+}): {
+  points: number;
+  badges: string[];
+  badgeEarnedDates: Record<string, string>;
+} {
+  const summary = evaluateStudentBadges(params);
+  return {
+    points: summary.realPoints,
+    badges: summary.unlockedIds,
+    badgeEarnedDates: summary.earnedDates,
+  };
 }
 
 export function normalizeQuestionPointsTo20(questions: ExerciseQuestion[]): ExerciseQuestion[] {
@@ -547,6 +822,7 @@ export interface DashboardStats {
   moyenneScores: number;
   completedByStudent: Record<string, number>;
   avgByStudent: Record<string, number>;
+  pointsByStudent: Record<string, number>;
 }
 
 export function computeDashboardStats(
@@ -570,8 +846,10 @@ export function computeDashboardStats(
   }
 
   const avgByStudent: Record<string, number> = {};
+  const pointsByStudent: Record<string, number> = {};
   for (const [sid, count] of Object.entries(completedByStudent)) {
     avgByStudent[sid] = Math.round((sumByStudent[sid] / count) * 10) / 10;
+    pointsByStudent[sid] = Math.round(sumByStudent[sid] * 10) / 10;
   }
 
   const moyenneScores =
@@ -584,6 +862,7 @@ export function computeDashboardStats(
     moyenneScores,
     completedByStudent,
     avgByStudent,
+    pointsByStudent,
   };
 }
 
