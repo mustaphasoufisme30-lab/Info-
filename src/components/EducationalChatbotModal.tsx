@@ -100,7 +100,7 @@ export function EducationalChatbotModal({ onClose }: EducationalChatbotModalProp
         setLastFailedText(check.message);
         if (!isJson) {
           setErrorMsg(
-            "Le service serveur de l'assistant IA est indisponible pour le moment (vérifie le déploiement de /api/assistant-chat). Réessaie."
+            `Le service serveur de l'assistant IA est indisponible (HTTP ${response.status}). Vérifie le déploiement de /api/assistant-chat et réessaie.`
           );
         } else {
           setErrorMsg(

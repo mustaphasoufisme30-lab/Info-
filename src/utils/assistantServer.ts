@@ -7,7 +7,7 @@ import {
   validateAssistantMessage,
 } from './assistantLogic';
 
-export const ASSISTANT_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
+export const ASSISTANT_MODELS = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen'] as const;
 
 export interface AssistantServerResult {
   status: number;
@@ -165,9 +165,42 @@ export async function handleAssistantChatRequest(
       if (hasFallback && isModelUnavailableError(lastErrorMsg)) {
         continue;
       }
-      return mapAssistantUpstreamError(lastErrorMsg);
+      if (!/404|NOT_FOUND|interactions/i.test(lastErrorMsg)) {
+        return mapAssistantUpstreamError(lastErrorMsg);
+      }
     }
   }
 
-  return mapAssistantUpstreamError(lastErrorMsg);
+  try {
+    const contents = [
+      ...history.map((item) => ({
+        role: item.role,
+        parts: [{ text: item.text }],
+      })),
+      {
+        role: 'user' as const,
+        parts: [{ text: validation.message }],
+      },
+    ];
+    const fallbackRes = await ai.models.generateContent({
+      model: 'gemini-3.5-flash-lite',
+      contents,
+      config: {
+        systemInstruction,
+      },
+    });
+    const reply = fallbackRes.text?.trim();
+    if (reply) {
+      return { status: 200, body: { reply } };
+    }
+    return {
+      status: 502,
+      body: {
+        error: "L'assistant n'a retourné aucune réponse. Réessaie dans un instant.",
+      },
+    };
+  } catch (fallbackErr) {
+    const msg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
+    return mapAssistantUpstreamError(msg || lastErrorMsg);
+  }
 }
