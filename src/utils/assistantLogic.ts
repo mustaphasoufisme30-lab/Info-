@@ -46,14 +46,48 @@ export function sanitizeAssistantHistory(rawHistory: unknown): AssistantHistoryT
     if (!item || typeof item !== 'object') continue;
     const rawRole = (item as { role?: unknown }).role;
     const rawText = (item as { text?: unknown }).text;
+    const failed = (item as { failed?: unknown }).failed;
+    if (failed === true) continue;
     if (typeof rawText !== 'string') continue;
     const text = rawText.trim().slice(0, MAX_MESSAGE_LENGTH);
     if (!text) continue;
     const role: 'user' | 'model' =
       rawRole === 'assistant' || rawRole === 'model' ? 'model' : 'user';
-    turns.push({ role, text });
+    const last = turns[turns.length - 1];
+    if (last && last.role === role) {
+      last.text = `${last.text}\n${text}`.slice(0, MAX_MESSAGE_LENGTH);
+    } else {
+      turns.push({ role, text });
+    }
+  }
+  while (turns.length > 0 && turns[turns.length - 1].role === 'user') {
+    turns.pop();
   }
   return turns.slice(-MAX_HISTORY_TURNS);
+}
+
+export interface AssistantInteractionStep {
+  type: 'user_input' | 'model_output';
+  content: Array<{ type: 'text'; text: string }>;
+}
+
+export function buildAssistantInteractionInput(
+  history: AssistantHistoryTurn[],
+  currentMessage: string
+): AssistantInteractionStep[] {
+  const cleanHistory = sanitizeAssistantHistory(history);
+  return [
+    ...cleanHistory.map((item) => ({
+      type: (item.role === 'model' ? 'model_output' : 'user_input') as
+        | 'user_input'
+        | 'model_output',
+      content: [{ type: 'text' as const, text: item.text }],
+    })),
+    {
+      type: 'user_input',
+      content: [{ type: 'text' as const, text: currentMessage }],
+    },
+  ];
 }
 
 export function buildAssistantSystemInstruction(lang: AppLang): string {

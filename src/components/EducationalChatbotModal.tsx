@@ -11,12 +11,17 @@ interface EducationalChatbotModalProps {
   onClose: () => void;
 }
 
+interface ChatStreamMessage extends AssistantChatMessage {
+  failed?: boolean;
+}
+
 export function EducationalChatbotModal({ onClose }: EducationalChatbotModalProps) {
   const { lang, t } = useLanguage();
-  const [messages, setMessages] = useState<AssistantChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatStreamMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [lastFailedText, setLastFailedText] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -36,7 +41,7 @@ export function EducationalChatbotModal({ onClose }: EducationalChatbotModalProp
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, sending]);
 
-  const sendMessage = async (rawText: string) => {
+  const sendMessage = async (rawText: string, retryExisting = false) => {
     const check = validateAssistantMessage(rawText);
     if (!check.ok) {
       setErrorMsg(check.error);
@@ -44,20 +49,28 @@ export function EducationalChatbotModal({ onClose }: EducationalChatbotModalProp
     }
 
     setErrorMsg(null);
-    const userMsg: AssistantChatMessage = {
-      id: `user-${Date.now()}`,
+    setLastFailedText(null);
+
+    const validHistory = messages.filter((m) => !m.failed);
+    const historySnapshot = validHistory.map((m) => ({
+      role: m.role,
+      text: m.text,
+    }));
+
+    const userMsgId = `user-${Date.now()}`;
+    const userMsg: ChatStreamMessage = {
+      id: userMsgId,
       role: 'user',
       text: check.message,
       createdAt: new Date().toISOString(),
     };
 
-    const historySnapshot = messages.map((m) => ({
-      role: m.role,
-      text: m.text,
-    }));
-
-    setMessages((prev) => [...prev, userMsg]);
-    setInput('');
+    if (retryExisting) {
+      setMessages([...validHistory, userMsg]);
+    } else {
+      setMessages((prev) => [...prev.filter((m) => !m.failed), userMsg]);
+      setInput('');
+    }
     setSending(true);
 
     try {
@@ -71,20 +84,34 @@ export function EducationalChatbotModal({ onClose }: EducationalChatbotModalProp
         }),
       });
 
-      const payload = (await response.json().catch(() => ({}))) as {
-        reply?: string;
-        error?: string;
-      };
+      const contentType = response.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      const payload = isJson
+        ? ((await response.json().catch(() => ({}))) as {
+            reply?: string;
+            error?: string;
+          })
+        : {};
 
       if (!response.ok || !payload.reply) {
-        setErrorMsg(
-          payload.error ||
-            "L'assistant IA n'a pas pu répondre pour le moment. Réessaie."
+        setMessages((prev) =>
+          prev.map((m) => (m.id === userMsgId ? { ...m, failed: true } : m))
         );
+        setLastFailedText(check.message);
+        if (!isJson) {
+          setErrorMsg(
+            "Le service serveur de l'assistant IA est indisponible pour le moment (vérifie le déploiement de /api/assistant-chat). Réessaie."
+          );
+        } else {
+          setErrorMsg(
+            payload.error ||
+              "L'assistant IA n'a pas pu répondre pour le moment. Réessaie."
+          );
+        }
         return;
       }
 
-      const botMsg: AssistantChatMessage = {
+      const botMsg: ChatStreamMessage = {
         id: `bot-${Date.now()}`,
         role: 'assistant',
         text: payload.reply,
@@ -92,7 +119,11 @@ export function EducationalChatbotModal({ onClose }: EducationalChatbotModalProp
       };
       setMessages((prev) => [...prev, botMsg]);
     } catch {
-      setErrorMsg("Erreur de connexion au serveur de l'assistant IA.");
+      setMessages((prev) =>
+        prev.map((m) => (m.id === userMsgId ? { ...m, failed: true } : m))
+      );
+      setLastFailedText(check.message);
+      setErrorMsg("Erreur de connexion au serveur de l'assistant IA. Réessaie.");
     } finally {
       setSending(false);
     }
@@ -107,6 +138,7 @@ export function EducationalChatbotModal({ onClose }: EducationalChatbotModalProp
   const handleReset = () => {
     setMessages([]);
     setErrorMsg(null);
+    setLastFailedText(null);
     setInput('');
     inputRef.current?.focus();
   };
@@ -253,9 +285,20 @@ export function EducationalChatbotModal({ onClose }: EducationalChatbotModalProp
             <div
               role="alert"
               data-testid="chatbot-error-alert"
-              className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs sm:text-sm font-semibold text-rose-800"
+              className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs sm:text-sm font-semibold text-rose-800 flex flex-wrap items-center justify-between gap-2.5"
             >
-              ⚠️ {errorMsg}
+              <span>⚠️ {errorMsg}</span>
+              {lastFailedText && (
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={() => void sendMessage(lastFailedText, true)}
+                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Réessayer</span>
+                </button>
+              )}
             </div>
           )}
 
