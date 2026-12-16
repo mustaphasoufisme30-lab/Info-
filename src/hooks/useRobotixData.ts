@@ -3,6 +3,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   onSnapshot,
@@ -52,6 +53,11 @@ import {
   normalizeTargetGroup,
   validateRechercheDocxFile,
 } from '../utils/robotixLogic';
+import {
+  getCasablancaDateKey,
+  parseOptionalDailyQuotaLimit,
+  sanitizeDailyQuotaLimit,
+} from '../utils/assistantQuota';
 import { extractDocxTextFromFile, readRechercheDocxAsDataUrl } from '../utils/mediaAndPdf';
 
 function toValidClasse(value: unknown): NiveauClasse {
@@ -148,6 +154,7 @@ export function useRobotixData() {
             id: d.id,
             nomEcole: String(d.data().nomEcole ?? ''),
             codeEcole: String(d.data().codeEcole ?? ''),
+            assistantDailyLimit: parseOptionalDailyQuotaLimit(d.data().assistantDailyLimit),
           }))
         );
         setLoadedFlags((prev) => ({ ...prev, schools: true }));
@@ -237,6 +244,23 @@ export function useRobotixData() {
                 : undefined,
             derniereActivite: String(data.derniereActivite ?? ''),
             formationProgress: data.formationProgress ?? undefined,
+            firebaseUid:
+              typeof data.firebaseUid === 'string' && data.firebaseUid.trim()
+                ? data.firebaseUid.trim()
+                : undefined,
+            aiQuotaDate:
+              typeof data.aiQuotaDate === 'string' && data.aiQuotaDate.trim()
+                ? data.aiQuotaDate.trim()
+                : undefined,
+            aiQuotaUsed:
+              typeof data.aiQuotaUsed === 'number' && Number.isFinite(data.aiQuotaUsed)
+                ? Math.max(0, Math.floor(data.aiQuotaUsed))
+                : undefined,
+            aiQuotaLimit: parseOptionalDailyQuotaLimit(data.aiQuotaLimit),
+            aiLastUsedAt:
+              typeof data.aiLastUsedAt === 'string' && data.aiLastUsedAt.trim()
+                ? data.aiLastUsedAt.trim()
+                : undefined,
           };
         });
         list.sort((a, b) => b.points - a.points);
@@ -668,6 +692,9 @@ export function useRobotixData() {
           badges: [],
           avatar: request.avatar,
           photo_URL: request.photo_URL?.trim() || '',
+          firebaseUid: request.id,
+          aiQuotaDate: '',
+          aiQuotaUsed: 0,
           derniereActivite: new Date().toISOString(),
         });
         await deleteDoc(doc(db, 'requests', request.id));
@@ -1723,6 +1750,82 @@ export function useRobotixData() {
     [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
   );
 
+  const updateSchoolAssistantDailyLimit = useCallback(
+    async (dailyLimit: number, schoolId?: string) => {
+      const id = schoolId || 'ecole_principale';
+      requireProfAuthForWrite("configurer le quota journalier de l'assistant IA");
+      setFirestoreError(null);
+      try {
+        await setDoc(
+          doc(db, 'schools', id),
+          {
+            assistantDailyLimit: sanitizeDailyQuotaLimit(dailyLimit),
+          },
+          { merge: true }
+        );
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.WRITE,
+          `schools/${id}`,
+          "mettre à jour le quota journalier de l'assistant IA"
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
+  const updateStudentAiQuotaSettings = useCallback(
+    async (
+      studentId: string,
+      params: { aiQuotaLimit?: number | null; resetToday?: boolean }
+    ) => {
+      requireProfAuthForWrite("gérer le quota IA de l'élève");
+      setFirestoreError(null);
+      try {
+        const patch: Record<string, unknown> = {};
+        if (params.aiQuotaLimit === null) {
+          patch.aiQuotaLimit = deleteField();
+        } else if (typeof params.aiQuotaLimit === 'number') {
+          patch.aiQuotaLimit = sanitizeDailyQuotaLimit(params.aiQuotaLimit);
+        }
+        if (params.resetToday) {
+          patch.aiQuotaDate = getCasablancaDateKey();
+          patch.aiQuotaUsed = 0;
+          patch.aiLastUsedAt = '';
+        }
+        if (Object.keys(patch).length > 0) {
+          await updateDoc(doc(db, 'students', studentId), patch);
+        }
+        if (params.resetToday && auth?.currentUser) {
+          const token = await auth.currentUser.getIdToken().catch(() => null);
+          if (token) {
+            await fetch('/api/assistant-chat', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              credentials: 'same-origin',
+              body: JSON.stringify({
+                action: 'admin-reset',
+                studentId,
+              }),
+            }).catch(() => {});
+          }
+        }
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.UPDATE,
+          `students/${studentId}`,
+          "mettre à jour le quota IA de l'élève"
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
   const loading = !(loadedFlags.schools && loadedFlags.students && loadedFlags.requests);
 
   return {
@@ -1777,5 +1880,7 @@ export function useRobotixData() {
     submitScratchProject,
     validateScratchProject,
     deleteScratchProject,
+    updateSchoolAssistantDailyLimit,
+    updateStudentAiQuotaSettings,
   };
 }

@@ -1094,7 +1094,10 @@ export function IdentificationView({
 
       {/* Modal Assistant IA éducatif (Gemini via /api/assistant-chat) */}
       {showChatbotModal && (
-        <EducationalChatbotModal onClose={() => setShowChatbotModal(false)} />
+        <EducationalChatbotModal
+          schoolDailyLimit={primarySchool?.assistantDailyLimit}
+          onClose={() => setShowChatbotModal(false)}
+        />
       )}
     </div>
   );

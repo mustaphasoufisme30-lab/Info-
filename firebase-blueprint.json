@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "School": {
+      "title": "School",
+      "description": "School metadata, school registration code, and global AI assistant daily quota configuration.",
+      "type": "object",
+      "properties": {
+        "nomEcole": { "type": "string" },
+        "codeEcole": { "type": "string" },
+        "assistantDailyLimit": { "type": "integer", "minimum": 1, "maximum": 100 }
+      },
+      "required": ["nomEcole", "codeEcole"]
+    },
+    "StudentRequest": {
+      "title": "StudentRequest",
+      "description": "Pending student registration awaiting teacher validation.",
+      "type": "object",
+      "properties": {
+        "nom": { "type": "string" },
+        "prenom": { "type": "string" },
+        "nomArabe": { "type": "string" },
+        "prenomArabe": { "type": "string" },
+        "classe": { "type": "string", "enum": ["1APIC", "2APIC", "3APIC"] },
+        "groupe": { "type": "string", "enum": ["Groupe A", "Groupe B"] },
+        "avatar": { "type": "string", "enum": ["garcon", "fille"] },
+        "photo_URL": { "type": "string" },
+        "codeEcole": { "type": "string" },
+        "codeEleve": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nom", "prenom", "classe", "groupe", "codeEcole", "createdAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Validated student profile, points, badges, progress, and daily AI assistant quota counters.",
+      "type": "object",
+      "properties": {
+        "nom": { "type": "string" },
+        "prenom": { "type": "string" },
+        "nomArabe": { "type": "string" },
+        "prenomArabe": { "type": "string" },
+        "classe": { "type": "string", "enum": ["1APIC", "2APIC", "3APIC"] },
+        "groupe": { "type": "string", "enum": ["Groupe A", "Groupe B"] },
+        "codeEcole": { "type": "string" },
+        "codeEleve": { "type": "string" },
+        "parentId": { "type": "string" },
+        "parentNom": { "type": "string" },
+        "avatar": { "type": "string", "enum": ["garcon", "fille"] },
+        "photo_URL": { "type": "string" },
+        "points": { "type": "number" },
+        "badges": { "type": "array", "items": { "type": "string" } },
+        "badgeEarnedDates": { "type": "object" },
+        "derniereActivite": { "type": "string" },
+        "formationProgress": { "type": "object" },
+        "firebaseUid": { "type": "string" },
+        "aiQuotaDate": { "type": "string", "description": "YYYY-MM-DD in Africa/Casablanca" },
+        "aiQuotaUsed": { "type": "integer", "minimum": 0 },
+        "aiQuotaLimit": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "aiLastUsedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nom", "prenom", "classe", "groupe", "codeEcole"]
+    },
+    "ParentAccount": {
+      "title": "ParentAccount",
+      "description": "Parent access link tied to a single student via student code and school code.",
+      "type": "object",
+      "properties": {
+        "nom": { "type": "string" },
+        "codeEcole": { "type": "string" },
+        "eleveId": { "type": "string" },
+        "codeEleve": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nom", "codeEcole", "eleveId", "codeEleve", "createdAt"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Course lesson with summary, PDF/media links, and target level.",
+      "type": "object",
+      "properties": {
+        "codeEcole": { "type": "string" },
+        "classe": { "type": "string" },
+        "niveau": { "type": "string" },
+        "groupe": { "type": "string" },
+        "titre": { "type": "string" },
+        "contenu": { "type": "string" },
+        "resume": { "type": "string" },
+        "resumeBrouillon": { "type": "string" },
+        "resumePDF_URL": { "type": "string" },
+        "resumeFileName": { "type": "string" },
+        "resumeFileType": { "type": "string" },
+        "recherche_URL": { "type": "string" },
+        "masquee": { "type": "boolean" },
+        "statut": { "type": "string", "enum": ["brouillon", "publie"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titre", "classe", "statut"]
+    },
+    "Exercise": {
+      "title": "Exercise",
+      "description": "Interactive quiz or evaluation linked to a lesson.",
+      "type": "object",
+      "properties": {
+        "lessonId": { "type": "string" },
+        "codeEcole": { "type": "string" },
+        "type": { "type": "string", "enum": ["exercice", "evaluation"] },
+        "statut": { "type": "string", "enum": ["brouillon", "publie"] },
+        "questions": { "type": "array" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["lessonId", "type", "statut", "questions"]
+    },
+    "Result": {
+      "title": "Result",
+      "description": "Student grade on an exercise or evaluation.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "lessonId": { "type": "string" },
+        "titre": { "type": "string" },
+        "type": { "type": "string", "enum": ["exercice", "evaluation"] },
+        "score": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "correctAnswers": { "type": "number" },
+        "earnedXp": { "type": "number" },
+        "date": { "type": "string" }
+      },
+      "required": ["studentId", "score", "date"]
+    },
+    "Atelier": {
+      "title": "Atelier",
+      "description": "Student showcase project in the Ateliers gallery.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "eleveNom": { "type": "string" },
+        "classe": { "type": "string" },
+        "groupe": { "type": "string" },
+        "titre": { "type": "string" },
+        "description": { "type": "string" },
+        "lienScratch": { "type": "string" },
+        "image_URL": { "type": "string" },
+        "statut": { "type": "string", "enum": ["en_attente", "publie"] },
+        "likes": { "type": "number" },
+        "likedBy": { "type": "array", "items": { "type": "string" } },
+        "projetSemaine": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["studentId", "titre", "statut"]
+    },
+    "ExerciseSubmission": {
+      "title": "ExerciseSubmission",
+      "description": "File uploaded by a student for an exercise.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "lessonId": { "type": "string" },
+        "fichier_nom": { "type": "string" },
+        "fichier_data": { "type": "string" },
+        "statutValidation": { "type": "string" },
+        "dateEnvoi": { "type": "string" }
+      },
+      "required": ["studentId", "lessonId", "fichier_nom", "dateEnvoi"]
+    },
+    "RechercheWork": {
+      "title": "RechercheWork",
+      "description": "Student research submission (text or DOCX) for a lesson.",
+      "type": "object",
+      "properties": {
+        "eleveId": { "type": "string" },
+        "nomEleve": { "type": "string" },
+        "classe": { "type": "string" },
+        "groupe": { "type": "string" },
+        "type": { "type": "string", "enum": ["texte", "docx"] },
+        "contenu": { "type": "string" },
+        "statut": { "type": "string", "enum": ["en_attente", "valide"] },
+        "date": { "type": "string" }
+      },
+      "required": ["eleveId", "type", "statut", "date"]
+    },
+    "ScratchProject": {
+      "title": "ScratchProject",
+      "description": "Student Scratch project submitted for teacher validation.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "titre": { "type": "string" },
+        "statut": { "type": "string", "enum": ["en_attente", "valide", "refuse"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["studentId", "titre", "statut"]
+    }
+  },
+  "firestore": {
+    "/schools/{schoolId}": {
+      "schema": { "$ref": "#/entities/School" },
+      "description": "School configuration including assistantDailyLimit."
+    },
+    "/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/StudentRequest" },
+      "description": "Pending student registration requests."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Validated student profiles and daily AI assistant quota counters."
+    },
+    "/parents/{parentId}": {
+      "schema": { "$ref": "#/entities/ParentAccount" },
+      "description": "Parent accounts linked to a single student."
+    },
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/Lesson" },
+      "description": "Course lessons."
+    },
+    "/exercises/{exerciseId}": {
+      "schema": { "$ref": "#/entities/Exercise" },
+      "description": "Quizzes and evaluations."
+    },
+    "/results/{resultId}": {
+      "schema": { "$ref": "#/entities/Result" },
+      "description": "Student quiz and evaluation grades."
+    },
+    "/ateliers/{atelierId}": {
+      "schema": { "$ref": "#/entities/Atelier" },
+      "description": "Student atelier projects."
+    },
+    "/exercise_submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/ExerciseSubmission" },
+      "description": "Uploaded student exercise files."
+    },
+    "/recherches/{rechercheId}": {
+      "schema": { "$ref": "#/entities/RechercheWork" },
+      "description": "Student lesson research works."
+    },
+    "/scratch_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ScratchProject" },
+      "description": "Submitted student Scratch projects."
+    }
+  }
+}

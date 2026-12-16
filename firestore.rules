@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isProf() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isValidDailyLimit(value) {
+      return value is int && value >= 1 && value <= 100;
+    }
+
+    // École : lecture publique, modification réservée au professeur authentifié
+    match /schools/{schoolId} {
+      allow read: if true;
+      allow create, update: if isProf()
+        && (!('assistantDailyLimit' in request.resource.data)
+            || isValidDailyLimit(request.resource.data.assistantDailyLimit));
+      allow delete: if isProf();
+    }
+
+    // Demandes d'inscription : lecture/création par l'élève lors de l'inscription, suppression par le professeur
+    match /requests/{requestId} {
+      allow read, create: if true;
+      allow update, delete: if isProf();
+    }
+
+    // Élèves : les champs de quota IA et firebaseUid sont protégés (Admin SDK serveur ou Prof uniquement)
+    match /students/{studentId} {
+      allow read: if true;
+      allow create, delete: if isProf();
+      allow update: if isProf()
+        || (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'aiQuotaDate',
+            'aiQuotaUsed',
+            'aiQuotaLimit',
+            'aiLastUsedAt',
+            'firebaseUid',
+            'codeEcole'
+          ])
+        );
+    }
+
+    // Parents : lien parental avec l'élève
+    match /parents/{parentId} {
+      allow read, create: if true;
+      allow update, delete: if isProf();
+    }
+
+    // Leçons & Exercices : lecture publique/élève, écriture professeur uniquement
+    match /lessons/{lessonId} {
+      allow read: if true;
+      allow create, update, delete: if isProf();
+    }
+
+    match /exercises/{exerciseId} {
+      allow read: if true;
+      allow create, update, delete: if isProf();
+    }
+
+    // Résultats : lecture publique/élève, création lors des quiz, modification/suppression professeur
+    match /results/{resultId} {
+      allow read, create: if true;
+      allow update, delete: if isProf();
+    }
+
+    // Ateliers : lecture publique, soumission & likes, validation/suppression professeur
+    match /ateliers/{atelierId} {
+      allow read, create: if true;
+      allow update: if isProf()
+        || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['statut', 'projetSemaine']);
+      allow delete: if isProf();
+    }
+
+    // Travaux déposés par les élèves
+    match /exercise_submissions/{submissionId} {
+      allow read, create: if true;
+      allow update: if isProf();
+      allow delete: if isProf() || resource.data.statutValidation != 'valide';
+    }
+
+    match /recherches/{rechercheId} {
+      allow read, create: if true;
+      allow update: if isProf();
+      allow delete: if isProf() || resource.data.statut != 'valide';
+    }
+
+    match /scratch_projects/{projectId} {
+      allow read, create: if true;
+      allow update, delete: if isProf();
+    }
+
+    // Diagnostic de connexion
+    match /test/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -233,6 +233,12 @@ export default function App() {
   };
 
   const handleStudentLogout = () => {
+    fetch('/api/assistant-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ action: 'logout' }),
+    }).catch(() => {});
     clearStudentSession();
     setStudentId(null);
     setPendingRequestId(null);
@@ -464,7 +470,15 @@ export default function App() {
           />
         )}
         {showChatbotModal && (
-          <EducationalChatbotModal onClose={() => setShowChatbotModal(false)} />
+          <EducationalChatbotModal
+            student={activeStudent}
+            schoolDailyLimit={primarySchool?.assistantDailyLimit}
+            isProfMode={isProfMode}
+            getProfIdToken={() =>
+              auth?.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null)
+            }
+            onClose={() => setShowChatbotModal(false)}
+          />
         )}
       </>
     );
@@ -656,6 +670,8 @@ export default function App() {
             onDeleteResult={data.deleteResult}
             onValidateScratchProject={data.validateScratchProject}
             onDeleteScratchProject={data.deleteScratchProject}
+            onUpdateSchoolAssistantLimit={data.updateSchoolAssistantDailyLimit}
+            onUpdateStudentAiQuota={data.updateStudentAiQuotaSettings}
             profEmail={profUser?.email ?? null}
             onLogoutProf={handleLogoutProf}
           />
@@ -684,7 +700,15 @@ export default function App() {
       )}
 
       {showChatbotModal && (
-        <EducationalChatbotModal onClose={() => setShowChatbotModal(false)} />
+        <EducationalChatbotModal
+          student={activeStudent}
+          schoolDailyLimit={primarySchool?.assistantDailyLimit}
+          isProfMode={isProfMode}
+          getProfIdToken={() =>
+            auth?.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null)
+          }
+          onClose={() => setShowChatbotModal(false)}
+        />
       )}
     </div>
   );

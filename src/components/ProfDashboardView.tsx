@@ -23,6 +23,8 @@ import {
   Plus,
   Pencil,
   Lock,
+  Bot,
+  RotateCcw,
 } from 'lucide-react';
 import type {
   Atelier,
@@ -63,6 +65,14 @@ import {
 import { StudentAvatar } from './StudentAvatar';
 import { useLanguage } from '../context/LanguageContext';
 import { formatLevelForLang, formatTargetGroupForLang } from '../utils/i18n';
+import {
+  computeStudentQuotaState,
+  DEFAULT_AI_DAILY_QUOTA,
+  formatQuotaLastUsedDate,
+  MAX_AI_DAILY_QUOTA,
+  MIN_AI_DAILY_QUOTA,
+  sanitizeDailyQuotaLimit,
+} from '../utils/assistantQuota';
 
 async function copyToClipboard(text: string): Promise<boolean> {
   try {
@@ -137,6 +147,11 @@ interface ProfDashboardViewProps {
     commentaireProf?: string
   ) => Promise<void>;
   onDeleteScratchProject?: (projectId: string) => Promise<void>;
+  onUpdateSchoolAssistantLimit?: (dailyLimit: number, schoolId?: string) => Promise<void>;
+  onUpdateStudentAiQuota?: (
+    studentId: string,
+    params: { aiQuotaLimit?: number | null; resetToday?: boolean }
+  ) => Promise<void>;
   profEmail: string | null;
   onLogoutProf: () => Promise<void> | void;
 }
@@ -148,6 +163,7 @@ type ProfSection =
   | 'requests'
   | 'ateliers'
   | 'exercices'
+  | 'ai-quotas'
   | 'settings';
 
 export function ProfDashboardView({
@@ -178,6 +194,8 @@ export function ProfDashboardView({
   onDeleteResult,
   onValidateScratchProject,
   onDeleteScratchProject,
+  onUpdateSchoolAssistantLimit,
+  onUpdateStudentAiQuota,
   profEmail,
   onLogoutProf,
 }: ProfDashboardViewProps) {
@@ -228,6 +246,13 @@ export function ProfDashboardView({
   const [codeEcole, setCodeEcole] = useState(currentSchool?.codeEcole ?? '');
   const [savingSchool, setSavingSchool] = useState(false);
   const [schoolMsg, setSchoolMsg] = useState<string | null>(null);
+  const [schoolAiDailyLimitInput, setSchoolAiDailyLimitInput] = useState(
+    String(currentSchool?.assistantDailyLimit ?? DEFAULT_AI_DAILY_QUOTA)
+  );
+  const [savingAiLimit, setSavingAiLimit] = useState(false);
+  const [aiLimitFeedback, setAiLimitFeedback] = useState<string | null>(null);
+  const [studentLimitDrafts, setStudentLimitDrafts] = useState<Record<string, string>>({});
+  const [aiStudentBusyId, setAiStudentBusyId] = useState<string | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -262,8 +287,16 @@ export function ProfDashboardView({
     if (currentSchool) {
       setNomEcole(currentSchool.nomEcole);
       setCodeEcole(currentSchool.codeEcole);
+      setSchoolAiDailyLimitInput(
+        String(currentSchool.assistantDailyLimit ?? DEFAULT_AI_DAILY_QUOTA)
+      );
     }
-  }, [currentSchool?.id, currentSchool?.nomEcole, currentSchool?.codeEcole]);
+  }, [
+    currentSchool?.id,
+    currentSchool?.nomEcole,
+    currentSchool?.codeEcole,
+    currentSchool?.assistantDailyLimit,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -663,6 +696,21 @@ export function ProfDashboardView({
         >
           <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
           <span>Exercices à valider ({pendingExerciseSubmissions.length})</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-testid="prof-tab-ai-quotas"
+          aria-selected={section === 'ai-quotas'}
+          onClick={() => setSection('ai-quotas')}
+          className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-colors ${
+            section === 'ai-quotas'
+              ? 'bg-violet-600 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Bot className="w-4 h-4" aria-hidden="true" />
+          <span>Assistant IA</span>
         </button>
         <button
           type="button"
@@ -2043,6 +2091,363 @@ export function ProfDashboardView({
             ) : (
               <div className="space-y-3">
                 {reviewedFilteredExerciseSubmissions.map(renderExerciseSubmissionCard)}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* SECTION ASSISTANT IA : QUOTAS JOURNALIERS PAR ÉLÈVE */}
+      {section === 'ai-quotas' && (
+        <div data-testid="prof-ai-quotas-section" className="space-y-6">
+          {/* Configuration globale de la limite quotidienne */}
+          <section className="bg-white rounded-3xl border border-violet-200 p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                  <Bot className="w-5 h-5 text-violet-600" aria-hidden="true" />
+                  <span>Quota journalier · Assistant IA Robotix</span>
+                </h2>
+                <p className="text-sm text-slate-600 mt-1">
+                  Chaque élève dispose d&apos;un quota individuel réinitialisé automatiquement à
+                  minuit (<span className="font-mono text-xs font-bold">Africa/Casablanca</span>).
+                  Les erreurs techniques de l&apos;IA ne consomment aucun crédit.
+                </p>
+              </div>
+              <div className="px-3.5 py-2 rounded-2xl bg-violet-50 border border-violet-200 text-xs font-extrabold text-violet-800 tabular-nums shrink-0">
+                Limite par défaut :{' '}
+                {currentSchool?.assistantDailyLimit ?? DEFAULT_AI_DAILY_QUOTA} questions / jour
+              </div>
+            </div>
+
+            {aiLimitFeedback && (
+              <div
+                role="status"
+                className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs sm:text-sm font-semibold text-slate-800"
+              >
+                {aiLimitFeedback}
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!onUpdateSchoolAssistantLimit) return;
+                setAiLimitFeedback(null);
+                setSavingAiLimit(true);
+                const parsedLimit = sanitizeDailyQuotaLimit(schoolAiDailyLimitInput);
+                try {
+                  await onUpdateSchoolAssistantLimit(parsedLimit, currentSchool?.id);
+                  setSchoolAiDailyLimitInput(String(parsedLimit));
+                  setAiLimitFeedback(
+                    `✅ Limite globale enregistrée : ${parsedLimit} questions par élève et par jour.`
+                  );
+                } catch (err) {
+                  setAiLimitFeedback(
+                    `⚠️ ${
+                      err instanceof Error
+                        ? err.message
+                        : 'Impossible de mettre à jour la limite globale.'
+                    }`
+                  );
+                } finally {
+                  setSavingAiLimit(false);
+                }
+              }}
+              className="flex flex-wrap items-end gap-3"
+            >
+              <div>
+                <label
+                  htmlFor="prof-ai-global-limit"
+                  className="block text-xs font-bold text-slate-700 mb-1"
+                >
+                  Questions par élève / jour ({MIN_AI_DAILY_QUOTA} à {MAX_AI_DAILY_QUOTA})
+                </label>
+                <input
+                  id="prof-ai-global-limit"
+                  data-testid="prof-ai-global-limit-input"
+                  type="number"
+                  min={MIN_AI_DAILY_QUOTA}
+                  max={MAX_AI_DAILY_QUOTA}
+                  value={schoolAiDailyLimitInput}
+                  onChange={(e) => setSchoolAiDailyLimitInput(e.target.value)}
+                  className="w-36 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-violet-500 outline-none text-sm font-extrabold tabular-nums text-slate-900"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[5, 10, 15, 20].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setSchoolAiDailyLimitInput(String(preset))}
+                    className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-colors tabular-nums ${
+                      Number(schoolAiDailyLimitInput) === preset
+                        ? 'bg-violet-600 text-white border-violet-600'
+                        : 'bg-slate-50 hover:bg-violet-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {preset} / jour
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                data-testid="prof-ai-global-limit-save"
+                disabled={savingAiLimit || !onUpdateSchoolAssistantLimit}
+                className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white text-sm font-bold inline-flex items-center gap-2 shadow-sm transition-colors"
+              >
+                <Save className="w-4 h-4" aria-hidden="true" />
+                <span>{savingAiLimit ? 'Sauvegarde…' : 'Enregistrer la limite'}</span>
+              </button>
+            </form>
+          </section>
+
+          {/* Suivi détaillé par élève */}
+          <section className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-lg font-extrabold text-slate-900">
+                  Suivi des questions utilisées aujourd&apos;hui
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Consulte les questions utilisées, les crédits restants, la dernière utilisation et
+                  réinitialise ou personnalise le quota d&apos;un élève si besoin.
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 tabular-nums">
+                {filteredStudents.length} élève{filteredStudents.length > 1 ? 's' : ''}
+              </span>
+            </div>
+
+            {/* Filtres élèves */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className="w-4 h-4 text-slate-400 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                  placeholder={t.profSearchStudentPlaceholder}
+                  aria-label={t.profSearchStudentPlaceholder}
+                  className="w-full ps-10 pe-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-violet-500 outline-none text-sm font-medium text-slate-900"
+                />
+              </div>
+              <select
+                aria-label={t.lessonsViewByClass}
+                value={filterClasse}
+                onChange={(e) => setFilterClasse(e.target.value as 'Toutes' | NiveauClasse)}
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800"
+              >
+                <option value="Toutes">{t.profAllClasses}</option>
+                {CLASSES.map((c) => (
+                  <option key={c} value={c}>
+                    {formatLevelForLang(c, lang)}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label={t.profAllGroups}
+                value={filterGroupe}
+                onChange={(e) => setFilterGroupe(e.target.value as 'Tous' | GroupeClasse)}
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800"
+              >
+                <option value="Tous">{t.profAllGroups}</option>
+                {GROUPES.map((g) => (
+                  <option key={g} value={g}>
+                    {formatTargetGroupForLang(g === 'Groupe A' ? 'A' : 'B', lang)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {filteredStudents.length === 0 ? (
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-8 text-center text-sm font-semibold text-slate-600">
+                Aucun élève trouvé pour ces filtres.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-start border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs font-bold text-slate-500">
+                      <th className="py-3 pe-3 text-start">Élève</th>
+                      <th className="py-3 px-3 text-start">Utilisées aujourd&apos;hui</th>
+                      <th className="py-3 px-3 text-start">Restantes</th>
+                      <th className="py-3 px-3 text-start">Dernière utilisation</th>
+                      <th className="py-3 px-3 text-start">Limite élève</th>
+                      <th className="py-3 ps-3 text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredStudents.map((st) => {
+                      const stQuota = computeStudentQuotaState(
+                        st,
+                        currentSchool?.assistantDailyLimit
+                      );
+                      const draftLimit =
+                        studentLimitDrafts[st.id] ??
+                        (st.aiQuotaLimit !== undefined ? String(st.aiQuotaLimit) : '');
+                      const busy = aiStudentBusyId === st.id;
+                      return (
+                        <tr
+                          key={st.id}
+                          data-testid={`prof-ai-student-row-${st.id}`}
+                          className="hover:bg-slate-50/80"
+                        >
+                          <td className="py-3 pe-3">
+                            <div className="flex items-center gap-2.5 min-w-[170px]">
+                              <StudentAvatar
+                                avatar={st.avatar}
+                                photoUrl={st.photo_URL}
+                                alt={`${st.prenom} ${st.nom}`}
+                                sizeClass="w-9 h-9"
+                                textClass="text-lg"
+                                roundedClass="rounded-xl"
+                              />
+                              <div className="min-w-0">
+                                <p className="font-bold text-slate-900 truncate">
+                                  {formatProfStudentNames(st).frenchFullName}
+                                </p>
+                                <p className="text-xs text-slate-500">
+                                  {formatLevelForLang(st.classe, lang)} · {st.groupe}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="space-y-1 min-w-[120px]">
+                              <span className="font-extrabold text-slate-900 tabular-nums">
+                                {stQuota.used} / {stQuota.limit}
+                              </span>
+                              <div className="w-28 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    stQuota.exhausted
+                                      ? 'bg-rose-500'
+                                      : stQuota.remaining <= 2
+                                        ? 'bg-amber-500'
+                                        : 'bg-violet-600'
+                                  }`}
+                                  style={{ width: `${stQuota.percentRemaining}%` }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-3">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-xs font-extrabold tabular-nums ${
+                                stQuota.exhausted
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : stQuota.remaining <= 2
+                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              }`}
+                            >
+                              {stQuota.remaining} / {stQuota.limit}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 text-xs text-slate-600 whitespace-nowrap">
+                            {formatQuotaLastUsedDate(st.aiLastUsedAt, lang)}
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                min={MIN_AI_DAILY_QUOTA}
+                                max={MAX_AI_DAILY_QUOTA}
+                                placeholder={String(
+                                  currentSchool?.assistantDailyLimit ?? DEFAULT_AI_DAILY_QUOTA
+                                )}
+                                aria-label={`Limite IA pour ${st.prenom} ${st.nom}`}
+                                value={draftLimit}
+                                onChange={(e) =>
+                                  setStudentLimitDrafts((prev) => ({
+                                    ...prev,
+                                    [st.id]: e.target.value,
+                                  }))
+                                }
+                                className="w-16 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold tabular-nums text-slate-900"
+                              />
+                              <button
+                                type="button"
+                                disabled={busy || !onUpdateStudentAiQuota}
+                                onClick={async () => {
+                                  if (!onUpdateStudentAiQuota) return;
+                                  setAiStudentBusyId(st.id);
+                                  try {
+                                    const trimmed = draftLimit.trim();
+                                    const nextLimit = trimmed
+                                      ? sanitizeDailyQuotaLimit(trimmed)
+                                      : null;
+                                    await runProfAction(() =>
+                                      onUpdateStudentAiQuota(st.id, { aiQuotaLimit: nextLimit })
+                                    );
+                                  } finally {
+                                    setAiStudentBusyId(null);
+                                  }
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors"
+                              >
+                                OK
+                              </button>
+                              {st.aiQuotaLimit !== undefined && (
+                                <button
+                                  type="button"
+                                  disabled={busy || !onUpdateStudentAiQuota}
+                                  onClick={async () => {
+                                    if (!onUpdateStudentAiQuota) return;
+                                    setAiStudentBusyId(st.id);
+                                    try {
+                                      setStudentLimitDrafts((prev) => {
+                                        const copy = { ...prev };
+                                        delete copy[st.id];
+                                        return copy;
+                                      });
+                                      await runProfAction(() =>
+                                        onUpdateStudentAiQuota(st.id, { aiQuotaLimit: null })
+                                      );
+                                    } finally {
+                                      setAiStudentBusyId(null);
+                                    }
+                                  }}
+                                  className="px-2 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold"
+                                >
+                                  Défaut
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 ps-3 text-end">
+                            <button
+                              type="button"
+                              disabled={busy || !onUpdateStudentAiQuota}
+                              data-testid={`prof-ai-reset-${st.id}`}
+                              onClick={async () => {
+                                if (!onUpdateStudentAiQuota) return;
+                                setAiStudentBusyId(st.id);
+                                try {
+                                  await runProfAction(() =>
+                                    onUpdateStudentAiQuota(st.id, { resetToday: true })
+                                  );
+                                } finally {
+                                  setAiStudentBusyId(null);
+                                }
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-800 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60 transition-colors"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Réinitialiser</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </section>

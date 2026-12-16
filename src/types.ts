@@ -21,6 +21,7 @@ export interface School {
   id: string;
   nomEcole: string;
   codeEcole: string;
+  assistantDailyLimit?: number;
 }
 
 export interface StudentRequest {
@@ -40,6 +41,7 @@ export interface StudentRequest {
 
 export interface Student {
   id: string;
+  firebaseUid?: string;
   nom: string;
   prenom: string;
   nomArabe?: string;
@@ -57,6 +59,10 @@ export interface Student {
   badgeEarnedDates?: Record<string, string>;
   derniereActivite: string;
   formationProgress?: unknown;
+  aiQuotaDate?: string;
+  aiQuotaUsed?: number;
+  aiQuotaLimit?: number;
+  aiLastUsedAt?: string;
 }
 
 export interface ParentAccount {

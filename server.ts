@@ -15,8 +15,23 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
+  app.get('/api/assistant-chat', async (req, res) => {
+    const result = await handleAssistantChatRequest(
+      { action: 'quota', studentId: req.query.studentId },
+      process.env,
+      req.headers
+    );
+    if (result.setCookies?.length) {
+      res.setHeader('Set-Cookie', result.setCookies);
+    }
+    res.status(result.status).json(result.body);
+  });
+
   app.post('/api/assistant-chat', async (req, res) => {
-    const result = await handleAssistantChatRequest(req.body, process.env);
+    const result = await handleAssistantChatRequest(req.body, process.env, req.headers);
+    if (result.setCookies?.length) {
+      res.setHeader('Set-Cookie', result.setCookies);
+    }
     res.status(result.status).json(result.body);
   });
 
