@@ -61,6 +61,7 @@ export interface UiTranslations {
   navWordSubtitle: string;
   navExcelOnline: string;
   navExcelSubtitle: string;
+  navContact: string;
   logout: string;
   notificationsLabel: string;
   notificationsEmpty: string;
@@ -329,6 +330,52 @@ export interface UiTranslations {
   chatbotThinking: string;
   chatbotReset: string;
   chatbotClose: string;
+
+  // Contact Page (/contact)
+  contactBadge: string;
+  contactPageTitle: string;
+  contactPageSubtitle: string;
+  contactFormTitle: string;
+  contactFormSubtitle: string;
+  contactNameLabel: string;
+  contactNamePlaceholder: string;
+  contactInfoLabel: string;
+  contactInfoPlaceholder: string;
+  contactRoleLabel: string;
+  contactRoleStudent: string;
+  contactRoleParent: string;
+  contactRoleTeacher: string;
+  contactRoleVisitor: string;
+  contactClassLabel: string;
+  contactClassOptional: string;
+  contactSubjectLabel: string;
+  contactSubjectPlaceholder: string;
+  contactMessageLabel: string;
+  contactMessagePlaceholder: string;
+  contactSubmitBtn: string;
+  contactSubmittingBtn: string;
+  contactWhatsAppFormBtn: string;
+  contactSuccessTitle: string;
+  contactSuccessBody: string;
+  contactSuccessRefLabel: string;
+  contactSuccessWhatsAppCta: string;
+  contactNewMessageBtn: string;
+  contactDirectCardTitle: string;
+  contactDirectCardSub: string;
+  contactDirectWhatsAppBtn: string;
+  contactProfRoleLabel: string;
+  contactSchoolLabel: string;
+  contactLevelsLabel: string;
+  contactQuickFaqTitle: string;
+  contactFaq1Q: string;
+  contactFaq1A: string;
+  contactFaq2Q: string;
+  contactFaq2A: string;
+  contactFaq3Q: string;
+  contactFaq3A: string;
+  contactFormationsTitle: string;
+  contactHistoryTitle: string;
+  contactBackHomeBtn: string;
 }
 
 export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
@@ -353,6 +400,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navWordSubtitle: 'فتح Google Docs',
     navExcelOnline: 'Excel عبر الإنترنت',
     navExcelSubtitle: 'فتح Google Sheets',
+    navContact: 'تواصل معنا',
     logout: 'خروج',
     notificationsLabel: 'الإشعارات',
     notificationsEmpty: 'لا توجد إشعارات جديدة حالياً',
@@ -613,6 +661,52 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     chatbotThinking: 'جاري التفكير…',
     chatbotReset: 'محادثة جديدة',
     chatbotClose: 'إغلاق',
+
+    contactBadge: 'الدعم والتواصل المباشر',
+    contactPageTitle: 'التواصل مع أستاذ المعلوميات والدعم التربوي',
+    contactPageSubtitle:
+      'هل تحتاج إلى رمز المدرسة أو رمز التلميذ السري، أو لديك سؤال حول دروس Word و Excel و HTML و Python؟ أرسل رسالتك هنا أو تواصل مباشرة عبر واتساب.',
+    contactFormTitle: 'إرسال رسالة',
+    contactFormSubtitle: 'املأ الاستمارة أدناه وسنجهز رسالتك للإرسال الفوري والمباشر.',
+    contactNameLabel: 'الاسم الكامل *',
+    contactNamePlaceholder: 'مثال: سلمى بناني',
+    contactInfoLabel: 'البريد الإلكتروني أو رقم الهاتف *',
+    contactInfoPlaceholder: 'مثال: 0612345678 أو email@exemple.com',
+    contactRoleLabel: 'الصفة *',
+    contactRoleStudent: 'تلميذ(ة)',
+    contactRoleParent: 'ولي أمر',
+    contactRoleTeacher: 'أستاذ / مدرسة',
+    contactRoleVisitor: 'زائر',
+    contactClassLabel: 'المستوى الدراسي (اختياري)',
+    contactClassOptional: '-- بدون تحديد --',
+    contactSubjectLabel: 'موضوع الرسالة *',
+    contactSubjectPlaceholder: 'مثال: طلب رمز المدرسة، سؤال حول درس Python…',
+    contactMessageLabel: 'نص الرسالة *',
+    contactMessagePlaceholder: 'اكتب سؤالك أو طلبك بوضوح هنا…',
+    contactSubmitBtn: 'إرسال الرسالة',
+    contactSubmittingBtn: 'جاري الإرسال…',
+    contactWhatsAppFormBtn: 'إرسال عبر واتساب',
+    contactSuccessTitle: 'تم تسجيل رسالتك بنجاح',
+    contactSuccessBody: 'يمكنك متابعة الإرسال الفوري مباشرة عبر واتساب للأستاذ من خلال الزر أسفله.',
+    contactSuccessRefLabel: 'رقم المرجع:',
+    contactSuccessWhatsAppCta: 'فتح المحادثة في واتساب',
+    contactNewMessageBtn: 'إرسال رسالة أخرى',
+    contactDirectCardTitle: 'التواصل المباشر',
+    contactDirectCardSub: 'قنوات الاتصال الرسمية لمنصة Informatique Collège.',
+    contactDirectWhatsAppBtn: 'مراسلة الأستاذ على واتساب',
+    contactProfRoleLabel: 'أستاذ المعلوميات المشرف على المنصة',
+    contactSchoolLabel: 'المؤسسة التعليمية',
+    contactLevelsLabel: 'المستويات المدعومة',
+    contactQuickFaqTitle: 'أسئلة متكررة',
+    contactFaq1Q: 'كيف أحصل على رمز المدرسة أو رمز التلميذ؟',
+    contactFaq1A: 'يُمنح رمز المدرسة السري من طرف أستاذ المعلوميات في القسم، وبعد قبول التسجيل يظهر رمز التلميذ السري في ملفه الشخصي لربط فضاء الولي.',
+    contactFaq2Q: 'كيف يتتبع الآباء نتائج أبنائهم؟',
+    contactFaq2A: 'من الصفحة الرئيسية، افتح «فضاء الولي» وأدخل رمز المدرسة متبوعاً برمز التلميذ السري للاطلاع على النقط والشارات والورشات.',
+    contactFaq3Q: 'هل دورات Word و Excel و HTML و Python مجانية؟',
+    contactFaq3A: 'نعم، جميع المسارات التفاعلية والمحاكيات التعليمية متاحة مجاناً للتلاميذ عبر الإنترنت بدون أي اشتراك.',
+    contactFormationsTitle: 'وصول سريع للتكوينات المجانية',
+    contactHistoryTitle: 'آخر الرسائل المرسلة من هذا الجهاز',
+    contactBackHomeBtn: 'العودة إلى الرئيسية',
   },
 
   fr: {
@@ -636,6 +730,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navWordSubtitle: 'Ouvrir avec Google Docs',
     navExcelOnline: 'Excel en ligne',
     navExcelSubtitle: 'Ouvrir avec Google Sheets',
+    navContact: 'Contact',
     logout: 'Déconnexion',
     notificationsLabel: 'Notifications',
     notificationsEmpty: 'Aucune notification pour le moment',
@@ -899,6 +994,52 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     chatbotThinking: 'Réflexion en cours…',
     chatbotReset: 'Nouvelle discussion',
     chatbotClose: 'Fermer',
+
+    contactBadge: 'Support & Accompagnement',
+    contactPageTitle: 'Contacter le Professeur & Support Informatique Collège',
+    contactPageSubtitle:
+      "Besoin de votre Code École, du Code Secret Parent ou d'aide sur les cours Word, Excel, HTML et Python ? Envoyez un message ou contactez directement le professeur sur WhatsApp.",
+    contactFormTitle: 'Envoyer un message',
+    contactFormSubtitle: 'Remplis ce formulaire pour préparer et transmettre ta demande directement.',
+    contactNameLabel: 'Nom complet *',
+    contactNamePlaceholder: 'Ex : Salma Bennani',
+    contactInfoLabel: 'E-mail ou numéro de téléphone *',
+    contactInfoPlaceholder: 'Ex : 0612345678 ou nom@exemple.com',
+    contactRoleLabel: 'Vous êtes *',
+    contactRoleStudent: 'Élève',
+    contactRoleParent: 'Parent',
+    contactRoleTeacher: 'Prof / École',
+    contactRoleVisitor: 'Visiteur',
+    contactClassLabel: 'Niveau scolaire (facultatif)',
+    contactClassOptional: '-- Non précisé --',
+    contactSubjectLabel: 'Sujet de la demande *',
+    contactSubjectPlaceholder: 'Ex : Code École, accès Espace Parent, exercice Python…',
+    contactMessageLabel: 'Votre message *',
+    contactMessagePlaceholder: 'Décris clairement ta question ou ta demande…',
+    contactSubmitBtn: 'Envoyer le message',
+    contactSubmittingBtn: 'Envoi en cours…',
+    contactWhatsAppFormBtn: 'Envoyer via WhatsApp',
+    contactSuccessTitle: 'Message enregistré avec succès',
+    contactSuccessBody: 'Tu peux aussi transmettre instantanément ce message sur le WhatsApp du professeur via le bouton ci-dessous.',
+    contactSuccessRefLabel: 'Référence :',
+    contactSuccessWhatsAppCta: 'Ouvrir dans WhatsApp',
+    contactNewMessageBtn: 'Envoyer un autre message',
+    contactDirectCardTitle: 'Coordonnées directes',
+    contactDirectCardSub: 'Canal officiel de la plateforme pédagogique Informatique Collège.',
+    contactDirectWhatsAppBtn: 'Écrire au Prof sur WhatsApp',
+    contactProfRoleLabel: "Professeur d'Informatique · Responsable pédagogique",
+    contactSchoolLabel: 'Établissement',
+    contactLevelsLabel: 'Niveaux accompagnés',
+    contactQuickFaqTitle: 'Questions fréquentes',
+    contactFaq1Q: 'Comment obtenir mon Code École ou Code Élève ?',
+    contactFaq1A: "Le Code École est communiqué en classe par le professeur. Une fois l'inscription élève validée, un Code Secret Parent unique apparaît dans son profil.",
+    contactFaq2Q: "Comment accéder à l'Espace Parent ?",
+    contactFaq2A: "Depuis la page d'accueil, cliquez sur « Accéder à l'espace parent » puis saisissez le Code École et le Code Secret de votre enfant.",
+    contactFaq3Q: 'Les formations Word, Excel, HTML et Python sont-elles accessibles gratuitement ?',
+    contactFaq3A: 'Oui, toutes les formations interactives et les simulateurs HTML/Python sont ouverts gratuitement à tous les élèves et visiteurs.',
+    contactFormationsTitle: 'Accès rapide aux formations publiques',
+    contactHistoryTitle: 'Messages envoyés depuis cet appareil',
+    contactBackHomeBtn: "Retour à l'accueil",
   },
 
   en: {
@@ -922,6 +1063,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     navWordSubtitle: 'Open with Google Docs',
     navExcelOnline: 'Excel Online',
     navExcelSubtitle: 'Open with Google Sheets',
+    navContact: 'Contact',
     logout: 'Sign out',
     notificationsLabel: 'Notifications',
     notificationsEmpty: 'No notifications yet',
@@ -1185,6 +1327,52 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     chatbotThinking: 'Thinking…',
     chatbotReset: 'New chat',
     chatbotClose: 'Close',
+
+    contactBadge: 'Support & Direct Help',
+    contactPageTitle: 'Contact the Teacher & Support — Informatique Collège',
+    contactPageSubtitle:
+      'Need your School Code, Parent Secret Code, or help with Microsoft Word, Excel, HTML, and Python courses? Send your message or reach the teacher directly on WhatsApp.',
+    contactFormTitle: 'Send a message',
+    contactFormSubtitle: 'Complete the form below to submit your request and prepare a direct WhatsApp message.',
+    contactNameLabel: 'Full name *',
+    contactNamePlaceholder: 'Example: Salma Bennani',
+    contactInfoLabel: 'Email or phone number *',
+    contactInfoPlaceholder: 'Example: 0612345678 or name@example.com',
+    contactRoleLabel: 'Your role *',
+    contactRoleStudent: 'Student',
+    contactRoleParent: 'Parent',
+    contactRoleTeacher: 'Teacher / School',
+    contactRoleVisitor: 'Visitor',
+    contactClassLabel: 'Grade level (optional)',
+    contactClassOptional: '-- Not specified --',
+    contactSubjectLabel: 'Subject *',
+    contactSubjectPlaceholder: 'Example: School code, Parent access, Python exercise…',
+    contactMessageLabel: 'Your message *',
+    contactMessagePlaceholder: 'Write your question or request clearly here…',
+    contactSubmitBtn: 'Send message',
+    contactSubmittingBtn: 'Sending…',
+    contactWhatsAppFormBtn: 'Send via WhatsApp',
+    contactSuccessTitle: 'Message recorded successfully',
+    contactSuccessBody: 'You can also send this message directly to the teacher on WhatsApp using the button below.',
+    contactSuccessRefLabel: 'Reference:',
+    contactSuccessWhatsAppCta: 'Open in WhatsApp',
+    contactNewMessageBtn: 'Send another message',
+    contactDirectCardTitle: 'Direct Contact',
+    contactDirectCardSub: 'Official support channel for Informatique Collège.',
+    contactDirectWhatsAppBtn: 'Message Teacher on WhatsApp',
+    contactProfRoleLabel: 'Computer Science Teacher & Platform Lead',
+    contactSchoolLabel: 'School',
+    contactLevelsLabel: 'Supported levels',
+    contactQuickFaqTitle: 'Frequently Asked Questions',
+    contactFaq1Q: 'How do I get my School Code or Student Code?',
+    contactFaq1A: 'Your teacher shares the School Code in class. Once a student account is approved, a unique Parent Secret Code appears in their profile.',
+    contactFaq2Q: 'How can parents track their child’s progress?',
+    contactFaq2A: 'From the home page, open "Access parent space" and enter both the School Code and your child’s Secret Student Code.',
+    contactFaq3Q: 'Are the Word, Excel, HTML, and Python courses free?',
+    contactFaq3A: 'Yes, all interactive courses and live HTML/Python coding labs are freely accessible online for students and visitors.',
+    contactFormationsTitle: 'Quick access to public courses',
+    contactHistoryTitle: 'Recent messages sent from this device',
+    contactBackHomeBtn: 'Back to Home',
   },
 };
 

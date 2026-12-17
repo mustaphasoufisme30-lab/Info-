@@ -3,6 +3,13 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { handleAssistantChatRequest } from './src/utils/assistantServer';
+import {
+  buildContactWhatsAppUrl,
+  generateContactReferenceId,
+  validateContactForm,
+  type ContactRole,
+} from './src/utils/contactLogic';
+import type { AppLang } from './src/utils/i18n';
 
 dotenv.config();
 
@@ -35,6 +42,7 @@ async function startServer() {
         'User-agent: *',
         'Allow: /',
         'Allow: /formation/',
+        'Allow: /contact',
         'Disallow: /api/',
         'Disallow: /*?autostart=',
         '',
@@ -52,6 +60,7 @@ async function startServer() {
       { loc: `${origin}/formation/excel`, changefreq: 'monthly', priority: '0.9' },
       { loc: `${origin}/formation/web`, changefreq: 'monthly', priority: '0.9' },
       { loc: `${origin}/formation/python`, changefreq: 'monthly', priority: '0.9' },
+      { loc: `${origin}/contact`, changefreq: 'monthly', priority: '0.8' },
     ];
     res.type('application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -83,6 +92,50 @@ async function startServer() {
       res.setHeader('Set-Cookie', result.setCookies);
     }
     res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/contact', (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const lang: AppLang = body.lang === 'ar' || body.lang === 'en' ? body.lang : 'fr';
+    const role: ContactRole =
+      body.role === 'student' ||
+      body.role === 'parent' ||
+      body.role === 'teacher' ||
+      body.role === 'visitor'
+        ? body.role
+        : 'visitor';
+
+    const validation = validateContactForm(
+      {
+        name: typeof body.name === 'string' ? body.name : '',
+        contactInfo: typeof body.contactInfo === 'string' ? body.contactInfo : '',
+        role,
+        classLevel: typeof body.classLevel === 'string' ? body.classLevel : '',
+        subject: typeof body.subject === 'string' ? body.subject : '',
+        message: typeof body.message === 'string' ? body.message : '',
+      },
+      lang
+    );
+
+    if (!validation.valid) {
+      res.status(400).json({
+        error: Object.values(validation.errors)[0] || 'Formulaire invalide.',
+        errors: validation.errors,
+      });
+      return;
+    }
+
+    const now = new Date();
+    const referenceId = generateContactReferenceId(now);
+    const schoolName = typeof body.schoolName === 'string' ? body.schoolName : undefined;
+    const whatsappUrl = buildContactWhatsAppUrl(validation.sanitized, schoolName);
+
+    res.status(200).json({
+      ok: true,
+      referenceId,
+      receivedAt: now.toISOString(),
+      whatsappUrl,
+    });
   });
 
   if (process.env.NODE_ENV === 'production') {

@@ -3,6 +3,7 @@ import type { AppLang } from './i18n';
 
 export type SeoRouteKey =
   | 'landing'
+  | 'contact'
   | 'formation-word'
   | 'formation-excel'
   | 'formation-web'
@@ -50,6 +51,7 @@ export function resolveSeoRouteKey(input: ResolveSeoRouteInput): SeoRouteKey {
     return 'private-preview';
   }
 
+  if (input.activeTab === 'contact') return 'contact';
   if (input.activeTab === 'formation-word') return 'formation-word';
   if (input.activeTab === 'formation-excel') return 'formation-excel';
   if (input.activeTab === 'formation-web') return 'formation-web';
@@ -76,6 +78,8 @@ function getOgLocale(lang: AppLang): string {
 const KEYWORDS_BY_ROUTE: Record<SeoRouteKey, string> = {
   landing:
     "informatique collège, cours informatique collège, formation informatique pour élèves, formation informatique en ligne, ressources pédagogiques numériques, intelligence artificielle éducative, apprendre l'informatique pour débutants",
+  contact:
+    'contact informatique collège, support élève parent, code école, Prof Mahfoud Mustapha, aide cours informatique collège',
   'formation-word':
     'cours Microsoft Word, formation Word collège, exercices informatiques corrigés, traitement de texte élèves, formation informatique en ligne',
   'formation-excel':
@@ -98,6 +102,35 @@ export function buildPageSeoConfig(
   const origin = normalizeSiteOrigin(rawOrigin);
   const ogLocale = getOgLocale(lang);
   const siteName = 'Informatique Collège';
+
+  if (routeKey === 'contact') {
+    const title =
+      lang === 'ar'
+        ? 'تواصل معنا والدعم — منصة المعلوميات للإعدادي'
+        : lang === 'en'
+          ? 'Contact Teacher & Support — Informatique Collège'
+          : 'Contact & Support — Informatique Collège';
+    const description =
+      lang === 'ar'
+        ? 'تواصل مع أستاذ المعلوميات للحصول على رمز التلميذ أو الولي، أو لطرح أسئلتك حول دروس Word و Excel و HTML و Python والمساعدة التقنية عبر المنصة.'
+        : lang === 'en'
+          ? 'Contact the computer science teacher for student or parent access codes, questions about Word, Excel, HTML and Python courses, or technical help.'
+          : "Contactez le professeur d'informatique pour obtenir vos codes élève ou parent, poser une question sur les cours Word, Excel, HTML et Python.";
+    return {
+      routeKey,
+      title,
+      description,
+      keywords: KEYWORDS_BY_ROUTE[routeKey],
+      robots: 'index, follow',
+      canonicalPath: '/contact',
+      canonicalUrl: `${origin}/contact`,
+      ogType: 'website',
+      ogImageUrl: `${origin}/assets/aistudio/infra-informatique_ed9d3827.jpg`,
+      ogImageAlt: 'Contacter le professeur de la plateforme Informatique Collège',
+      ogLocale,
+      siteName,
+    };
+  }
 
   if (routeKey === 'formation-word') {
     const title =
@@ -359,6 +392,36 @@ export function buildJsonLdSchemas(
         '@type': 'Person',
         name: 'Prof. MAHFOUD Mustapha',
       },
+    });
+  }
+
+  if (routeKey === 'contact') {
+    graph.push({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Accueil',
+          item: `${origin}/`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Contact',
+          item: config.canonicalUrl,
+        },
+      ],
+    });
+
+    graph.push({
+      '@type': 'ContactPage',
+      name: config.title,
+      description: config.description,
+      url: config.canonicalUrl,
+      inLanguage: lang,
+      isPartOf: { '@id': `${origin}/#website` },
+      about: { '@id': orgId },
     });
   }
 

@@ -11,6 +11,7 @@ export type ActiveTab =
   | 'ateliers'
   | 'profil'
   | 'prof'
+  | 'contact'
   | 'formation-word'
   | 'formation-excel'
   | 'formation-web'

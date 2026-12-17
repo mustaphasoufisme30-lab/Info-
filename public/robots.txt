@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Allow: /formation/
+Allow: /contact
 Disallow: /api/
 Disallow: /*?autostart=
 

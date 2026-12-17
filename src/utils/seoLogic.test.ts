@@ -49,6 +49,28 @@ test('resolveSeoRouteKey separates public pages from private authenticated or pr
 
   assert.equal(
     resolveSeoRouteKey({
+      activeTab: 'contact',
+      hasActiveStudent: false,
+      hasActiveParent: false,
+      isProfMode: false,
+      isAutostartPreview: false,
+    }),
+    'contact'
+  );
+
+  assert.equal(
+    resolveSeoRouteKey({
+      activeTab: 'contact',
+      hasActiveStudent: true,
+      hasActiveParent: false,
+      isProfMode: false,
+      isAutostartPreview: false,
+    }),
+    'contact'
+  );
+
+  assert.equal(
+    resolveSeoRouteKey({
       activeTab: 'lecons',
       hasActiveStudent: true,
       hasActiveParent: false,
@@ -95,6 +117,7 @@ test('resolveSeoRouteKey separates public pages from private authenticated or pr
 test('buildPageSeoConfig emits unique indexable metadata for public routes and noindex for private routes', () => {
   const publicRoutes = [
     'landing',
+    'contact',
     'formation-word',
     'formation-excel',
     'formation-web',
@@ -138,4 +161,11 @@ test('buildJsonLdSchemas produces EducationalOrganization, WebSite, and Course +
   const types = pythonGraph.map((item) => item['@type']);
   assert.deepEqual(types, ['EducationalOrganization', 'WebSite', 'BreadcrumbList', 'Course']);
   assert.equal(pythonGraph[3].isAccessibleForFree, true);
+
+  const contactGraph = buildJsonLdSchemas('contact', 'fr', 'https://example-college.vercel.app');
+  assert.equal(contactGraph.length, 4);
+  assert.deepEqual(
+    contactGraph.map((item) => item['@type']),
+    ['EducationalOrganization', 'WebSite', 'BreadcrumbList', 'ContactPage']
+  );
 });

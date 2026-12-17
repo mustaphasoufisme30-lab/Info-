@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Home,
   LayoutGrid,
+  Mail,
   Menu,
   Play,
   Presentation,
@@ -29,6 +30,7 @@ import type {
   StudentRequest,
 } from '../types';
 import { ONLINE_SOFTWARE_LINKS } from '../utils/robotixLogic';
+import { getContactPath } from '../utils/contactLogic';
 import { getFormationPath } from '../utils/formationLogic';
 import { useLanguage } from '../context/LanguageContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -55,6 +57,7 @@ interface IdentificationViewProps {
   onOpenProfModal: () => void;
   onOpenParentModal: () => void;
   onOpenFormation: (track: FormationTrack) => void;
+  onOpenContact: () => void;
 }
 
 function AcademicCapBrandMark() {
@@ -112,6 +115,7 @@ export function IdentificationView({
   onOpenProfModal,
   onOpenParentModal,
   onOpenFormation,
+  onOpenContact,
 }: IdentificationViewProps) {
   const { t } = useLanguage();
 
@@ -294,7 +298,7 @@ export function IdentificationView({
               onClick={scrollToTopHome}
               aria-current="page"
               data-testid="landing-nav-home"
-              className="relative px-4 py-2.5 text-sm font-bold text-[#0B73E6] hover:bg-blue-50/70 rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="relative px-3 xl:px-4 py-2.5 text-sm font-bold text-[#0B73E6] hover:bg-blue-50/70 rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             >
               <Home className="w-[17px] h-[17px] shrink-0" aria-hidden="true" />
               <span>{t.navAccueil}</span>
@@ -328,7 +332,7 @@ export function IdentificationView({
                     setFormationPinnedOpen(true);
                   }
                 }}
-                className={`px-4 py-2.5 text-sm font-bold rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                className={`px-3 xl:px-4 py-2.5 text-sm font-bold rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                   formationDropdownOpen
                     ? 'bg-blue-50 text-[#0B73E6]'
                     : 'text-[#112A5C] hover:text-[#0B73E6] hover:bg-blue-50/60'
@@ -415,7 +419,7 @@ export function IdentificationView({
                     setSoftwarePinnedOpen(true);
                   }
                 }}
-                className={`px-4 py-2.5 text-sm font-bold rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                className={`px-3 xl:px-4 py-2.5 text-sm font-bold rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                   softwareDropdownOpen
                     ? 'bg-blue-50 text-[#0B73E6]'
                     : 'text-[#112A5C] hover:text-[#0B73E6] hover:bg-blue-50/60'
@@ -492,6 +496,25 @@ export function IdentificationView({
                 </div>
               )}
             </div>
+
+            <span aria-hidden="true" className="h-6 w-px bg-slate-200 mx-1" />
+
+            {/* 4. Contact */}
+            <a
+              href={getContactPath()}
+              data-testid="landing-nav-contact"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  closeAllNavMenus();
+                  onOpenContact();
+                }
+              }}
+              className="px-3 xl:px-4 py-2.5 text-sm font-bold text-[#112A5C] hover:text-[#0B73E6] hover:bg-blue-50/60 rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              <Mail className="w-[17px] h-[17px] shrink-0" aria-hidden="true" />
+              <span>{t.navContact}</span>
+            </a>
           </nav>
 
           {/* Right: Language Switcher (FR | EN | AR) + Mobile Menu Button */}
@@ -633,6 +656,22 @@ export function IdentificationView({
                 </div>
               )}
             </div>
+
+            <a
+              href={getContactPath()}
+              data-testid="landing-mobile-contact"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  closeAllNavMenus();
+                  onOpenContact();
+                }
+              }}
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-100 hover:bg-blue-50/70 text-[#112A5C] hover:text-[#0B73E6] font-bold text-sm flex items-center gap-2.5 text-start transition-colors"
+            >
+              <Mail className="w-4 h-4 text-[#0B73E6] shrink-0" aria-hidden="true" />
+              <span>{t.navContact}</span>
+            </a>
           </div>
         )}
       </div>
@@ -1025,6 +1064,20 @@ export function IdentificationView({
               {track.title}
             </a>
           ))}
+          <a
+            href={getContactPath()}
+            data-testid="landing-footer-contact"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                closeAllNavMenus();
+                onOpenContact();
+              }
+            }}
+            className="hover:text-[#0B73E6] hover:underline transition-colors whitespace-nowrap"
+          >
+            {t.navContact}
+          </a>
         </nav>
 
         {/* Bottom decorative blue waves */}

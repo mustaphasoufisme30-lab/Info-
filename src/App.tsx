@@ -19,6 +19,7 @@ import {
   formatFirebaseAuthError,
   splitExerciseSubmissionsByValidation,
 } from './utils/robotixLogic';
+import { getContactPath, isContactRoute } from './utils/contactLogic';
 import {
   getFormationPath,
   loadFormationProgress,
@@ -67,6 +68,9 @@ const ParentDashboardView = lazy(() =>
 const FormationView = lazy(() =>
   import('./components/FormationView').then((m) => ({ default: m.FormationView }))
 );
+const ContactView = lazy(() =>
+  import('./components/ContactView').then((m) => ({ default: m.ContactView }))
+);
 const EducationalChatbotModal = lazy(() =>
   import('./components/EducationalChatbotModal').then((m) => ({
     default: m.EducationalChatbotModal,
@@ -100,6 +104,7 @@ export default function App() {
   const [showChatbotModal, setShowChatbotModal] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     if (typeof window === 'undefined') return 'accueil';
+    if (isContactRoute(window.location.pathname)) return 'contact';
     const track = parseFormationRoute(window.location.pathname);
     if (track === 'word') return 'formation-word';
     if (track === 'excel') return 'formation-excel';
@@ -144,6 +149,10 @@ export default function App() {
 
   useEffect(() => {
     const handlePopState = () => {
+      if (isContactRoute(window.location.pathname)) {
+        setActiveTab('contact');
+        return;
+      }
       const track = parseFormationRoute(window.location.pathname);
       if (track === 'word') {
         setActiveTab('formation-word');
@@ -155,6 +164,7 @@ export default function App() {
         setActiveTab('formation-python');
       } else {
         setActiveTab((prev) =>
+          prev === 'contact' ||
           prev === 'formation-word' ||
           prev === 'formation-excel' ||
           prev === 'formation-web' ||
@@ -328,7 +338,23 @@ export default function App() {
     }
   };
 
+  const handleOpenContact = () => {
+    setHomeLessonId(null);
+    setActiveTab('contact');
+    if (typeof window !== 'undefined') {
+      const targetPath = getContactPath();
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const handleSelectMainTab = (tab: ActiveTab) => {
+    if (tab === 'contact') {
+      handleOpenContact();
+      return;
+    }
     if (tab === 'formation-word') {
       handleOpenFormation('word');
       return;
@@ -347,7 +373,11 @@ export default function App() {
     }
     setHomeLessonId(null);
     setActiveTab(tab);
-    if (typeof window !== 'undefined' && parseFormationRoute(window.location.pathname) !== null) {
+    if (
+      typeof window !== 'undefined' &&
+      (parseFormationRoute(window.location.pathname) !== null ||
+        isContactRoute(window.location.pathname))
+    ) {
       window.history.pushState(null, '', '/');
     }
   };
@@ -403,6 +433,7 @@ export default function App() {
   };
 
   const isAuthenticated = Boolean(activeStudent) || isProfMode || isAutostartPreview;
+  const isContactTab = activeTab === 'contact';
   const isFormationTab =
     activeTab === 'formation-word' ||
     activeTab === 'formation-excel' ||
@@ -428,8 +459,8 @@ export default function App() {
     ateliers: data.ateliers,
   });
 
-  // Écran de chargement initial bref pendant la connexion Firestore (hors routes Formation publiques)
-  if (data.loading && !isProfMode && !isAutostartPreview && !isFormationTab) {
+  // Écran de chargement initial bref pendant la connexion Firestore (hors routes publiques Formation / Contact)
+  if (data.loading && !isProfMode && !isAutostartPreview && !isFormationTab && !isContactTab) {
     return (
       <div className="min-h-screen bg-[#F7F9FC] flex flex-col items-center justify-center p-6 text-center">
         <div className="text-5xl mb-4">🤖</div>
@@ -440,7 +471,7 @@ export default function App() {
   }
 
   // 0. ESPACE PARENT (Strictement limité à son unique enfant lié)
-  if (activeParent && !isProfMode && !isFormationTab) {
+  if (activeParent && !isProfMode && !isFormationTab && !isContactTab) {
     return (
       <Suspense fallback={<ViewLoadingFallback label={t.loadingSchool} />}>
         <ParentDashboardView
@@ -457,8 +488,8 @@ export default function App() {
     );
   }
 
-  // 1. IDENTIFICATION OBLIGATOIRE AU DÉBUT (hors rubrique Formation ouverte aux visiteurs)
-  if (!isAuthenticated && !isFormationTab) {
+  // 1. IDENTIFICATION OBLIGATOIRE AU DÉBUT (hors rubriques publiques Formation & Contact)
+  if (!isAuthenticated && !isFormationTab && !isContactTab) {
     return (
       <>
         <IdentificationView
@@ -498,6 +529,7 @@ export default function App() {
           onOpenProfModal={handleOpenModeProf}
           onOpenParentModal={() => setShowParentModal(true)}
           onOpenFormation={handleOpenFormation}
+          onOpenContact={handleOpenContact}
         />
         <Suspense fallback={null}>
           {showProfAuthModal && (
@@ -546,7 +578,7 @@ export default function App() {
   return (
     <div
       className={`min-h-screen flex flex-col transition-colors ${
-        activeTab === 'lecons' || isFormationTab
+        activeTab === 'lecons' || isFormationTab || isContactTab
           ? 'bg-gradient-to-b from-[#EEF5FF] via-[#F4F8FF] to-[#F7FAFF]'
           : 'bg-[#F7F9FC]'
       }`}
@@ -630,6 +662,15 @@ export default function App() {
               onUpdateWebLabProgress={handleUpdateWebLabProgress}
               onUpdatePythonLabProgress={handleUpdatePythonLabProgress}
               onSwitchTrack={handleOpenFormation}
+              onBackHome={() => handleSelectMainTab('accueil')}
+            />
+          )}
+
+          {activeTab === 'contact' && (
+            <ContactView
+              student={activeStudent}
+              school={primarySchool}
+              onOpenFormation={handleOpenFormation}
               onBackHome={() => handleSelectMainTab('accueil')}
             />
           )}
@@ -744,7 +785,22 @@ export default function App() {
             🤖 <span className="robotix-logo-brand font-extrabold text-blue-600">Informatique collège</span> ·{' '}
             {primarySchool?.nomEcole || t.footerSchoolFallback}
           </span>
-          <span>{t.footerCopyright}</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <a
+              href={getContactPath()}
+              data-testid="app-footer-contact"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  handleOpenContact();
+                }
+              }}
+              className="font-bold text-slate-600 hover:text-blue-600 hover:underline transition-colors"
+            >
+              {t.navContact}
+            </a>
+            <span>{t.footerCopyright}</span>
+          </div>
         </div>
       </footer>
 
