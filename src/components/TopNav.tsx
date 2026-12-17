@@ -27,6 +27,7 @@ import {
   getAvatarEmoji,
   type AppNotificationItem,
 } from '../utils/robotixLogic';
+import { getFormationPath } from '../utils/formationLogic';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface TopNavProps {
@@ -638,11 +639,16 @@ export function TopNav({
                     aria-label={t.navFormation}
                     className="w-76 bg-white rounded-2xl border border-blue-100 shadow-xl p-2 space-y-1 animate-card-enter"
                   >
-                    <button
-                      type="button"
+                    <a
                       role="menuitem"
+                      href={getFormationPath('word')}
                       data-testid="topnav-formation-word"
-                      onClick={() => handleChooseFormationTrack('word')}
+                      onClick={(e) => {
+                        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                          e.preventDefault();
+                          handleChooseFormationTrack('word');
+                        }
+                      }}
                       className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl transition-colors text-start group ${
                         activeTab === 'formation-word'
                           ? 'bg-blue-50 border border-blue-200'
@@ -662,13 +668,18 @@ export function TopNav({
                           </p>
                         </div>
                       </div>
-                    </button>
+                    </a>
 
-                    <button
-                      type="button"
+                    <a
                       role="menuitem"
+                      href={getFormationPath('excel')}
                       data-testid="topnav-formation-excel"
-                      onClick={() => handleChooseFormationTrack('excel')}
+                      onClick={(e) => {
+                        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                          e.preventDefault();
+                          handleChooseFormationTrack('excel');
+                        }
+                      }}
                       className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl transition-colors text-start group ${
                         activeTab === 'formation-excel'
                           ? 'bg-emerald-50 border border-emerald-200'
@@ -688,13 +699,18 @@ export function TopNav({
                           </p>
                         </div>
                       </div>
-                    </button>
+                    </a>
 
-                    <button
-                      type="button"
+                    <a
                       role="menuitem"
+                      href={getFormationPath('web')}
                       data-testid="topnav-formation-web"
-                      onClick={() => handleChooseFormationTrack('web')}
+                      onClick={(e) => {
+                        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                          e.preventDefault();
+                          handleChooseFormationTrack('web');
+                        }
+                      }}
                       className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl transition-colors text-start group ${
                         activeTab === 'formation-web'
                           ? 'bg-indigo-50 border border-indigo-200'
@@ -714,13 +730,18 @@ export function TopNav({
                           </p>
                         </div>
                       </div>
-                    </button>
+                    </a>
 
-                    <button
-                      type="button"
+                    <a
                       role="menuitem"
+                      href={getFormationPath('python')}
                       data-testid="topnav-formation-python"
-                      onClick={() => handleChooseFormationTrack('python')}
+                      onClick={(e) => {
+                        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                          e.preventDefault();
+                          handleChooseFormationTrack('python');
+                        }
+                      }}
                       className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl transition-colors text-start group ${
                         activeTab === 'formation-python'
                           ? 'bg-amber-50 border border-amber-200'
@@ -740,7 +761,7 @@ export function TopNav({
                           </p>
                         </div>
                       </div>
-                    </button>
+                    </a>
                   </div>
                 </div>
               )}

@@ -214,6 +214,11 @@ export function AteliersView({
             <img
               src="/src/assets/images/banner_ateliers_lab_1796152922423.jpg"
               alt="Table d'atelier informatique pour élèves"
+              width={1200}
+              height={750}
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setBannerErr(true)}
               className="w-full h-full object-cover"
@@ -287,6 +292,8 @@ export function AteliersView({
                       <img
                         src={item.photo_URL}
                         alt={item.titre}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                       />

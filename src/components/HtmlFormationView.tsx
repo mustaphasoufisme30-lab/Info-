@@ -366,6 +366,11 @@ export function HtmlFormationView({
                 <img
                   src="/src/assets/images/banner_html_course_1797080784633.jpg"
                   alt="Illustration Formation Création de sites Web HTML"
+                  width={1280}
+                  height={720}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setBannerImgError(true)}
                   className="w-full h-full object-cover"
@@ -873,9 +878,9 @@ export function HtmlFormationView({
                               <HelpCircle className="w-4 h-4" aria-hidden="true" />
                             </span>
                             <div>
-                              <h4 className="font-display text-base font-extrabold text-slate-900">
+                              <h3 className="font-display text-base font-extrabold text-slate-900">
                                 Quiz de validation (correction immédiate)
-                              </h4>
+                              </h3>
                               <p className="text-xs text-slate-500">
                                 Vérifie ta maîtrise du chapitre avant de passer au suivant.
                               </p>

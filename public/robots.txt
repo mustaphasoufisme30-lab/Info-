@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Allow: /formation/
+Disallow: /api/
+Disallow: /*?autostart=
+
+Sitemap: https://info-college.vercel.app/sitemap.xml

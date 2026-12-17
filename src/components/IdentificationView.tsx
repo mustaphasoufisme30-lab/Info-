@@ -29,6 +29,7 @@ import type {
   StudentRequest,
 } from '../types';
 import { ONLINE_SOFTWARE_LINKS } from '../utils/robotixLogic';
+import { getFormationPath } from '../utils/formationLogic';
 import { useLanguage } from '../context/LanguageContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { StudentIdentificationModal } from './StudentIdentificationModal';
@@ -354,12 +355,17 @@ export function IdentificationView({
                     {formationTracks.map((track) => {
                       const TrackIcon = track.Icon;
                       return (
-                        <button
+                        <a
                           key={track.id}
-                          type="button"
                           role="menuitem"
+                          href={getFormationPath(track.id)}
                           data-testid={track.testId}
-                          onClick={() => handleSelectFormationTrack(track.id)}
+                          onClick={(e) => {
+                            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                              e.preventDefault();
+                              handleSelectFormationTrack(track.id);
+                            }
+                          }}
                           className={`w-full flex items-center gap-3 p-2.5 rounded-xl transition-colors text-start group ${track.hoverBg}`}
                         >
                           <span
@@ -377,7 +383,7 @@ export function IdentificationView({
                               {track.subtitle}
                             </span>
                           </span>
-                        </button>
+                        </a>
                       );
                     })}
                   </div>
@@ -547,10 +553,15 @@ export function IdentificationView({
                   {formationTracks.map((track) => {
                     const TrackIcon = track.Icon;
                     return (
-                      <button
+                      <a
                         key={track.id}
-                        type="button"
-                        onClick={() => handleSelectFormationTrack(track.id)}
+                        href={getFormationPath(track.id)}
+                        onClick={(e) => {
+                          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                            e.preventDefault();
+                            handleSelectFormationTrack(track.id);
+                          }
+                        }}
                         className="w-full min-h-[44px] flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-blue-50/70 text-start"
                       >
                         <span
@@ -561,7 +572,7 @@ export function IdentificationView({
                         <span className="text-xs font-bold text-slate-800 truncate">
                           {track.num} {track.title}
                         </span>
-                      </button>
+                      </a>
                     );
                   })}
                 </div>
@@ -677,10 +688,15 @@ export function IdentificationView({
               </p>
 
               <div className="mt-6">
-                <button
-                  type="button"
+                <a
+                  href={getFormationPath('word')}
                   data-testid="landing-hero-cta"
-                  onClick={() => onOpenFormation('word')}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                      e.preventDefault();
+                      onOpenFormation('word');
+                    }
+                  }}
                   className="min-h-[48px] ps-2 pe-5 sm:pe-6 py-1.5 rounded-full bg-gradient-to-b from-[#FFE54C] to-[#FFC814] hover:from-[#FFE966] hover:to-[#FFBF00] text-[#112A5C] font-extrabold text-sm sm:text-[16px] inline-flex items-center gap-3 shadow-[0_10px_24px_rgba(9,45,112,0.26)] transition-all duration-150 hover:-translate-y-0.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <span className="w-9 h-9 rounded-full bg-white text-[#0B73E6] flex items-center justify-center shadow-xs shrink-0">
@@ -688,7 +704,7 @@ export function IdentificationView({
                   </span>
                   <span>{t.landingHeroCta}</span>
                   <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
-                </button>
+                </a>
               </div>
             </div>
 
@@ -742,7 +758,12 @@ export function IdentificationView({
                 <div className="w-full h-full lg:absolute lg:inset-y-0 lg:end-0 lg:w-[57%] overflow-hidden">
                   <img
                     src="/assets/aistudio/infra-informatique_ed9d3827.jpg"
-                    alt="Élèves travaillant dans la salle informatique"
+                    alt="Élèves travaillant dans la salle informatique du collège"
+                    width={1200}
+                    height={800}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImgFailed(true)}
                     className="w-full h-[220px] sm:h-[260px] lg:h-full object-cover object-center"
@@ -796,6 +817,10 @@ export function IdentificationView({
                 <img
                   src="/assets/images/student-boy.webp"
                   alt="Élève souriant avec cahiers et sac à dos"
+                  width={400}
+                  height={400}
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setStudentImgFailed(true)}
                   className="w-full h-full object-cover object-top mix-blend-multiply"
@@ -853,6 +878,10 @@ export function IdentificationView({
                 <img
                   src="/assets/images/parent-family.webp"
                   alt="Famille et enfant utilisant une tablette éducative"
+                  width={400}
+                  height={400}
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setParentImgFailed(true)}
                   className="w-full h-full object-cover object-top mix-blend-multiply"
@@ -906,6 +935,10 @@ export function IdentificationView({
                 <img
                   src="/assets/images/teacher.webp"
                   alt="Professeur d'informatique devant son tableau"
+                  width={400}
+                  height={400}
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setTeacherImgFailed(true)}
                   className="w-full h-full object-cover object-top mix-blend-multiply"
@@ -972,6 +1005,27 @@ export function IdentificationView({
 
           <span className="whitespace-nowrap tabular-nums">{t.landingFooterYear}</span>
         </div>
+
+        <nav
+          aria-label="Formations informatiques en ligne"
+          className="max-w-[1160px] mx-auto px-4 sm:px-6 pb-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] sm:text-xs font-semibold text-slate-600"
+        >
+          {formationTracks.map((track) => (
+            <a
+              key={track.id}
+              href={getFormationPath(track.id)}
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  handleSelectFormationTrack(track.id);
+                }
+              }}
+              className="hover:text-[#0B73E6] hover:underline transition-colors whitespace-nowrap"
+            >
+              {track.title}
+            </a>
+          ))}
+        </nav>
 
         {/* Bottom decorative blue waves */}
         <svg

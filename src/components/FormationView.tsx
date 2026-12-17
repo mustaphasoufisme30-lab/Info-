@@ -45,6 +45,7 @@ import {
   computeChapterProgress,
   computeTrackStats,
   evaluateQuizSet,
+  getFormationPath,
   markFormationItemCompleted,
   resolveResumeLessonId,
   toggleFormationCompleted,
@@ -117,9 +118,9 @@ function InteractiveQuizDeck({
             <HelpCircle className="w-4 h-4" aria-hidden="true" />
           </span>
           <div>
-            <h4 className="font-display text-base font-extrabold text-slate-900">
+            <h3 className="font-display text-base font-extrabold text-slate-900">
               Quiz de validation (correction immédiate)
-            </h4>
+            </h3>
             <p className="text-xs text-slate-500">
               Clique sur une réponse pour vérifier immédiatement ta compréhension.
             </p>
@@ -348,26 +349,36 @@ export function FormationView({
 
   return (
     <div className="space-y-7 pb-12" data-testid={`formation-view-${track}`}>
-      {/* Barre supérieure contextuelle : Retour + Bascule Word / Excel / Création de sites Web */}
+      {/* Barre supérieure contextuelle : Fil d'Ariane + Bascule Word / Excel / Web / Python */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBackHome}
+        <a
+          href="/"
+          onClick={(e) => {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+              e.preventDefault();
+              onBackHome();
+            }
+          }}
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-xs sm:text-sm font-bold text-slate-700 hover:text-blue-700 transition-colors"
         >
           <ArrowLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
           <span>Retour à l&apos;accueil</span>
-        </button>
+        </a>
 
-        <div
+        <nav
           className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white border border-slate-200 shadow-xs"
-          role="group"
           aria-label="Choisir une formation"
         >
-          <button
-            type="button"
+          <a
+            href={getFormationPath('word')}
             data-testid="formation-switch-word"
-            onClick={() => onSwitchTrack('word')}
+            aria-current={isWord ? 'page' : undefined}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onSwitchTrack('word');
+              }
+            }}
             className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap ${
               isWord
                 ? 'bg-[#185ABD] text-white shadow-xs'
@@ -376,11 +387,17 @@ export function FormationView({
           >
             <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Microsoft Word</span>
-          </button>
-          <button
-            type="button"
+          </a>
+          <a
+            href={getFormationPath('excel')}
             data-testid="formation-switch-excel"
-            onClick={() => onSwitchTrack('excel')}
+            aria-current={isExcel ? 'page' : undefined}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onSwitchTrack('excel');
+              }
+            }}
             className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap ${
               isExcel
                 ? 'bg-[#107C41] text-white shadow-xs'
@@ -389,11 +406,17 @@ export function FormationView({
           >
             <FileSpreadsheet className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Microsoft Excel</span>
-          </button>
-          <button
-            type="button"
+          </a>
+          <a
+            href={getFormationPath('web')}
             data-testid="formation-switch-web"
-            onClick={() => onSwitchTrack('web')}
+            aria-current={track === 'web' ? 'page' : undefined}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onSwitchTrack('web');
+              }
+            }}
             className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap ${
               track === 'web'
                 ? 'bg-[#1E3A8A] text-white shadow-xs'
@@ -402,11 +425,17 @@ export function FormationView({
           >
             <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Création de sites Web</span>
-          </button>
-          <button
-            type="button"
+          </a>
+          <a
+            href={getFormationPath('python')}
             data-testid="formation-switch-python"
-            onClick={() => onSwitchTrack('python')}
+            aria-current={track === 'python' ? 'page' : undefined}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onSwitchTrack('python');
+              }
+            }}
             className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center gap-2 whitespace-nowrap ${
               track === 'python'
                 ? 'bg-[#306998] text-white shadow-xs'
@@ -415,8 +444,8 @@ export function FormationView({
           >
             <Terminal className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Python</span>
-          </button>
-        </div>
+          </a>
+        </nav>
       </div>
 
       {track === 'web' ? (
@@ -529,6 +558,11 @@ export function FormationView({
                 <img
                   src={bannerImageSrc}
                   alt={isWord ? 'Illustration Formation Microsoft Word' : 'Illustration Formation Microsoft Excel'}
+                  width={1280}
+                  height={720}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setBannerImgErr((prev) => ({ ...prev, [track]: true }))}
                   className="w-full h-full object-cover"

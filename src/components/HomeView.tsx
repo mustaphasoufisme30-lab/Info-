@@ -32,6 +32,7 @@ import {
   getTranslatedLessonTitle,
   translateRobotixLevelName,
 } from '../utils/i18n';
+import { getFormationPath } from '../utils/formationLogic';
 
 interface HomeViewProps {
   student: Student | null;
@@ -187,6 +188,10 @@ export function HomeView({
                       <img
                         src="/assets/images/ai-robot.webp"
                         alt="Robot Assistant IA éducatif"
+                        width={64}
+                        height={64}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         onError={() => setRobotBtnErr(true)}
                         className="w-full h-full object-cover object-top"
@@ -205,8 +210,13 @@ export function HomeView({
             <div className="w-full max-w-[340px] lg:max-w-none bg-blue-600 rounded-2xl border-2 border-white/25 overflow-hidden shadow-md h-[160px] sm:h-[180px] lg:h-[190px] flex items-center justify-center">
               {!heroErr ? (
                 <img
-                  src="https://www.stjowelk.be/assets/images/infra-informatique.jpg"
+                  src="/assets/aistudio/infra-informatique_ed9d3827.jpg"
                   alt="Élèves de collège travaillant dans une salle informatique"
+                  width={1200}
+                  height={800}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setHeroErr(true)}
                   className="w-full h-full object-cover transition-transform duration-500 hover:scale-[1.03]"
@@ -368,6 +378,8 @@ export function HomeView({
                     <img
                       src={featuredAtelier.photo_URL}
                       alt={featuredAtelier.titre}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
@@ -433,10 +445,15 @@ export function HomeView({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <button
-            type="button"
+          <a
+            href={getFormationPath('word')}
             data-testid="home-formation-word-card"
-            onClick={() => onNavigate('formation-word')}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate('formation-word');
+              }
+            }}
             className="text-start rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/70 via-white to-white hover:border-blue-300 hover:shadow-sm p-5 transition-all flex items-center justify-between gap-4 group"
           >
             <div className="flex items-center gap-3.5 min-w-0">
@@ -453,12 +470,17 @@ export function HomeView({
               </div>
             </div>
             <ArrowRight className="w-4 h-4 text-blue-600 shrink-0 rtl:rotate-180" aria-hidden="true" />
-          </button>
+          </a>
 
-          <button
-            type="button"
+          <a
+            href={getFormationPath('excel')}
             data-testid="home-formation-excel-card"
-            onClick={() => onNavigate('formation-excel')}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate('formation-excel');
+              }
+            }}
             className="text-start rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/70 via-white to-white hover:border-emerald-300 hover:shadow-sm p-5 transition-all flex items-center justify-between gap-4 group"
           >
             <div className="flex items-center gap-3.5 min-w-0">
@@ -475,12 +497,17 @@ export function HomeView({
               </div>
             </div>
             <ArrowRight className="w-4 h-4 text-emerald-600 shrink-0 rtl:rotate-180" aria-hidden="true" />
-          </button>
+          </a>
 
-          <button
-            type="button"
+          <a
+            href={getFormationPath('web')}
             data-testid="home-formation-web-card"
-            onClick={() => onNavigate('formation-web')}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate('formation-web');
+              }
+            }}
             className="text-start rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 via-white to-white hover:border-indigo-300 hover:shadow-sm p-5 transition-all flex items-center justify-between gap-4 group"
           >
             <div className="flex items-center gap-3.5 min-w-0">
@@ -497,12 +524,17 @@ export function HomeView({
               </div>
             </div>
             <ArrowRight className="w-4 h-4 text-indigo-700 shrink-0 rtl:rotate-180" aria-hidden="true" />
-          </button>
+          </a>
 
-          <button
-            type="button"
+          <a
+            href={getFormationPath('python')}
             data-testid="home-formation-python-card"
-            onClick={() => onNavigate('formation-python')}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onNavigate('formation-python');
+              }
+            }}
             className="text-start rounded-2xl border border-amber-200/80 bg-gradient-to-br from-sky-50/70 via-white to-amber-50/40 hover:border-[#306998] hover:shadow-sm p-5 transition-all flex items-center justify-between gap-4 group"
           >
             <div className="flex items-center gap-3.5 min-w-0">
@@ -519,7 +551,7 @@ export function HomeView({
               </div>
             </div>
             <ArrowRight className="w-4 h-4 text-[#306998] shrink-0 rtl:rotate-180" aria-hidden="true" />
-          </button>
+          </a>
         </div>
 
         {onOpenChatbot && (

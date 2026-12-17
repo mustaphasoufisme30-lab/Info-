@@ -116,6 +116,8 @@ export function QuizPlayer({
           <img
             src={exercise.fichier_URL}
             alt={translatedLessonTitle}
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             className="w-full max-h-[540px] object-contain rounded-2xl border border-slate-100 bg-slate-50"
           />

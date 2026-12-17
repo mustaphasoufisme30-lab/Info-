@@ -1,0 +1,26 @@
+{
+  "name": "Informatique Collège — Cours & Formations",
+  "short_name": "Info Collège",
+  "description": "Cours informatique collège en ligne : Microsoft Word, Excel, HTML, CSS et Python avec exercices corrigés, quiz et assistant IA éducatif.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "fr",
+  "background_color": "#EFF5FF",
+  "theme_color": "#0B73E6",
+  "icons": [
+    {
+      "src": "/logo-ecole.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo-ecole.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

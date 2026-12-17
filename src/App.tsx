@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { getRedirectResult, onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { X } from 'lucide-react';
 import {
@@ -30,22 +30,60 @@ import {
   type PythonLabProgress,
   type WebLabProgress,
 } from './utils/formationLogic';
+import {
+  applyDocumentSeo,
+  buildJsonLdSchemas,
+  buildPageSeoConfig,
+  resolveSeoRouteKey,
+} from './utils/seoLogic';
 import { IdentificationView } from './components/IdentificationView';
 import { TopNav } from './components/TopNav';
-import { HomeView } from './components/HomeView';
-import { LessonsView } from './components/LessonsView';
-import { AteliersView } from './components/AteliersView';
-import { ProfileView } from './components/ProfileView';
-import { ProfDashboardView } from './components/ProfDashboardView';
-import { ProfAuthModal } from './components/ProfAuthModal';
-import { ParentAuthModal } from './components/ParentAuthModal';
-import { ParentDashboardView } from './components/ParentDashboardView';
-import { FormationView } from './components/FormationView';
-import { EducationalChatbotModal } from './components/EducationalChatbotModal';
 import { useLanguage } from './context/LanguageContext';
 
+const HomeView = lazy(() =>
+  import('./components/HomeView').then((m) => ({ default: m.HomeView }))
+);
+const LessonsView = lazy(() =>
+  import('./components/LessonsView').then((m) => ({ default: m.LessonsView }))
+);
+const AteliersView = lazy(() =>
+  import('./components/AteliersView').then((m) => ({ default: m.AteliersView }))
+);
+const ProfileView = lazy(() =>
+  import('./components/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
+const ProfDashboardView = lazy(() =>
+  import('./components/ProfDashboardView').then((m) => ({ default: m.ProfDashboardView }))
+);
+const ProfAuthModal = lazy(() =>
+  import('./components/ProfAuthModal').then((m) => ({ default: m.ProfAuthModal }))
+);
+const ParentAuthModal = lazy(() =>
+  import('./components/ParentAuthModal').then((m) => ({ default: m.ParentAuthModal }))
+);
+const ParentDashboardView = lazy(() =>
+  import('./components/ParentDashboardView').then((m) => ({ default: m.ParentDashboardView }))
+);
+const FormationView = lazy(() =>
+  import('./components/FormationView').then((m) => ({ default: m.FormationView }))
+);
+const EducationalChatbotModal = lazy(() =>
+  import('./components/EducationalChatbotModal').then((m) => ({
+    default: m.EducationalChatbotModal,
+  }))
+);
+
+function ViewLoadingFallback({ label }: { label: string }) {
+  return (
+    <div className="min-h-[320px] flex flex-col items-center justify-center p-8 text-center">
+      <div className="w-10 h-10 rounded-full border-4 border-blue-200 border-t-blue-600 animate-spin mb-3" />
+      <p className="text-sm font-semibold text-slate-500">{label}</p>
+    </div>
+  );
+}
+
 export default function App() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const data = useRobotixData();
 
   const [studentId, setStudentId] = useState<string | null>(() => getSavedStudentId());
@@ -131,6 +169,23 @@ export default function App() {
   }, []);
 
   const activeParent = data.parents.find((p) => p.id === parentId) ?? null;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const seoRouteKey = resolveSeoRouteKey({
+      activeTab,
+      hasActiveStudent: Boolean(activeStudent),
+      hasActiveParent: Boolean(activeParent),
+      isProfMode,
+      isAutostartPreview,
+    });
+    const origin = window.location.origin;
+    const seoConfig = buildPageSeoConfig(seoRouteKey, lang, origin);
+    const schemas = buildJsonLdSchemas(seoRouteKey, lang, origin);
+    const gscToken = import.meta.env.VITE_GOOGLE_SITE_VERIFICATION as string | undefined;
+    applyDocumentSeo(seoConfig, schemas, gscToken);
+  }, [activeTab, activeStudent?.id, activeParent?.id, isProfMode, isAutostartPreview, lang]);
+
   const pendingRequest =
     data.requests.find((r) => r.id === pendingRequestId) ?? null;
   const primarySchool = data.schools[0] ?? null;
@@ -387,16 +442,18 @@ export default function App() {
   // 0. ESPACE PARENT (Strictement limité à son unique enfant lié)
   if (activeParent && !isProfMode && !isFormationTab) {
     return (
-      <ParentDashboardView
-        parent={activeParent}
-        school={primarySchool}
-        students={data.students}
-        lessons={data.lessons}
-        results={data.results}
-        ateliers={data.ateliers}
-        scratchProjects={data.scratchProjects}
-        onLogout={handleParentLogout}
-      />
+      <Suspense fallback={<ViewLoadingFallback label={t.loadingSchool} />}>
+        <ParentDashboardView
+          parent={activeParent}
+          school={primarySchool}
+          students={data.students}
+          lessons={data.lessons}
+          results={data.results}
+          ateliers={data.ateliers}
+          scratchProjects={data.scratchProjects}
+          onLogout={handleParentLogout}
+        />
+      </Suspense>
     );
   }
 
@@ -442,43 +499,45 @@ export default function App() {
           onOpenParentModal={() => setShowParentModal(true)}
           onOpenFormation={handleOpenFormation}
         />
-        {showProfAuthModal && (
-          <ProfAuthModal
-            externalError={profAuthError}
-            onClose={() => {
-              pendingProfNavRef.current = false;
-              setProfAuthError(null);
-              setShowProfAuthModal(false);
-            }}
-          />
-        )}
-        {showParentModal && (
-          <ParentAuthModal
-            schools={data.schools}
-            students={data.students}
-            parents={data.parents}
-            onLinkParent={data.linkParentToStudent}
-            onParentAuthenticated={(newParentId) => {
-              saveParentId(newParentId);
-              setParentId(newParentId);
-              setStudentId(null);
-              setPendingRequestId(null);
-              setShowParentModal(false);
-            }}
-            onClose={() => setShowParentModal(false)}
-          />
-        )}
-        {showChatbotModal && (
-          <EducationalChatbotModal
-            student={activeStudent}
-            schoolDailyLimit={primarySchool?.assistantDailyLimit}
-            isProfMode={isProfMode}
-            getProfIdToken={() =>
-              auth?.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null)
-            }
-            onClose={() => setShowChatbotModal(false)}
-          />
-        )}
+        <Suspense fallback={null}>
+          {showProfAuthModal && (
+            <ProfAuthModal
+              externalError={profAuthError}
+              onClose={() => {
+                pendingProfNavRef.current = false;
+                setProfAuthError(null);
+                setShowProfAuthModal(false);
+              }}
+            />
+          )}
+          {showParentModal && (
+            <ParentAuthModal
+              schools={data.schools}
+              students={data.students}
+              parents={data.parents}
+              onLinkParent={data.linkParentToStudent}
+              onParentAuthenticated={(newParentId) => {
+                saveParentId(newParentId);
+                setParentId(newParentId);
+                setStudentId(null);
+                setPendingRequestId(null);
+                setShowParentModal(false);
+              }}
+              onClose={() => setShowParentModal(false)}
+            />
+          )}
+          {showChatbotModal && (
+            <EducationalChatbotModal
+              student={activeStudent}
+              schoolDailyLimit={primarySchool?.assistantDailyLimit}
+              isProfMode={isProfMode}
+              getProfIdToken={() =>
+                auth?.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null)
+              }
+              onClose={() => setShowChatbotModal(false)}
+            />
+          )}
+        </Suspense>
       </>
     );
   }
@@ -536,145 +595,147 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === 'accueil' && (
-          <HomeView
-            student={activeStudent}
-            school={primarySchool}
-            lessons={data.lessons}
-            results={data.results}
-            ateliers={data.ateliers}
-            scratchProjects={data.scratchProjects}
-            isProfMode={isProfMode}
-            onNavigate={handleSelectMainTab}
-            onOpenLessonFromHome={handleOpenLessonFromHome}
-            onOpenChatbot={() => setShowChatbotModal(true)}
-          />
-        )}
+        <Suspense fallback={<ViewLoadingFallback label={t.loadingSchool} />}>
+          {activeTab === 'accueil' && (
+            <HomeView
+              student={activeStudent}
+              school={primarySchool}
+              lessons={data.lessons}
+              results={data.results}
+              ateliers={data.ateliers}
+              scratchProjects={data.scratchProjects}
+              isProfMode={isProfMode}
+              onNavigate={handleSelectMainTab}
+              onOpenLessonFromHome={handleOpenLessonFromHome}
+              onOpenChatbot={() => setShowChatbotModal(true)}
+            />
+          )}
 
-        {(activeTab === 'formation-word' ||
-          activeTab === 'formation-excel' ||
-          activeTab === 'formation-web' ||
-          activeTab === 'formation-python') && (
-          <FormationView
-            track={
-              activeTab === 'formation-word'
-                ? 'word'
-                : activeTab === 'formation-excel'
-                  ? 'excel'
-                  : activeTab === 'formation-web'
-                    ? 'web'
-                    : 'python'
-            }
-            progressMap={formationProgressMap}
-            onUpdateTrackProgress={handleUpdateFormationProgress}
-            onUpdateWebLabProgress={handleUpdateWebLabProgress}
-            onUpdatePythonLabProgress={handleUpdatePythonLabProgress}
-            onSwitchTrack={handleOpenFormation}
-            onBackHome={() => handleSelectMainTab('accueil')}
-          />
-        )}
+          {(activeTab === 'formation-word' ||
+            activeTab === 'formation-excel' ||
+            activeTab === 'formation-web' ||
+            activeTab === 'formation-python') && (
+            <FormationView
+              track={
+                activeTab === 'formation-word'
+                  ? 'word'
+                  : activeTab === 'formation-excel'
+                    ? 'excel'
+                    : activeTab === 'formation-web'
+                      ? 'web'
+                      : 'python'
+              }
+              progressMap={formationProgressMap}
+              onUpdateTrackProgress={handleUpdateFormationProgress}
+              onUpdateWebLabProgress={handleUpdateWebLabProgress}
+              onUpdatePythonLabProgress={handleUpdatePythonLabProgress}
+              onSwitchTrack={handleOpenFormation}
+              onBackHome={() => handleSelectMainTab('accueil')}
+            />
+          )}
 
-        {activeTab === 'lecons' && (
-          <LessonsView
-            lessons={data.lessons}
-            exercises={data.exercises}
-            results={data.results}
-            exerciseSubmissions={data.exerciseSubmissions}
-            recherches={data.recherches}
-            student={activeStudent}
-            school={primarySchool}
-            isProfMode={isProfMode}
-            initialLessonId={homeLessonId}
-            onClearInitialLesson={() => setHomeLessonId(null)}
-            onCreateLesson={data.createLesson}
-            onUpdateLesson={data.updateLesson}
-            onDeleteLesson={data.deleteLesson}
-            onSaveExercise={data.saveExerciseDoc}
-            onDeleteExercise={data.deleteExerciseDoc}
-            onRecordResult={data.recordQuizResult}
-            onSubmitExerciseFile={data.submitStudentExerciseFile}
-            onDeleteExerciseSubmission={data.deleteExerciseSubmission}
-            onValidateExerciseSubmission={data.validateExerciseSubmission}
-            onDeleteOwnExerciseSubmission={(sub) =>
-              activeStudent
-                ? data.deleteOwnExerciseSubmission(sub, activeStudent.id, data.results)
-                : Promise.reject(new Error('Non connecté'))
-            }
-            onSaveRechercheText={data.saveStudentRechercheText}
-            onUploadRechercheDocx={data.uploadStudentRechercheDocx}
-            onDeleteRechercheWork={data.deleteStudentRechercheWork}
-          />
-        )}
+          {activeTab === 'lecons' && (
+            <LessonsView
+              lessons={data.lessons}
+              exercises={data.exercises}
+              results={data.results}
+              exerciseSubmissions={data.exerciseSubmissions}
+              recherches={data.recherches}
+              student={activeStudent}
+              school={primarySchool}
+              isProfMode={isProfMode}
+              initialLessonId={homeLessonId}
+              onClearInitialLesson={() => setHomeLessonId(null)}
+              onCreateLesson={data.createLesson}
+              onUpdateLesson={data.updateLesson}
+              onDeleteLesson={data.deleteLesson}
+              onSaveExercise={data.saveExerciseDoc}
+              onDeleteExercise={data.deleteExerciseDoc}
+              onRecordResult={data.recordQuizResult}
+              onSubmitExerciseFile={data.submitStudentExerciseFile}
+              onDeleteExerciseSubmission={data.deleteExerciseSubmission}
+              onValidateExerciseSubmission={data.validateExerciseSubmission}
+              onDeleteOwnExerciseSubmission={(sub) =>
+                activeStudent
+                  ? data.deleteOwnExerciseSubmission(sub, activeStudent.id, data.results)
+                  : Promise.reject(new Error('Non connecté'))
+              }
+              onSaveRechercheText={data.saveStudentRechercheText}
+              onUploadRechercheDocx={data.uploadStudentRechercheDocx}
+              onDeleteRechercheWork={data.deleteStudentRechercheWork}
+            />
+          )}
 
-        {activeTab === 'ateliers' && (
-          <AteliersView
-            ateliers={data.ateliers}
-            student={activeStudent}
-            isProfMode={isProfMode}
-            onCreateAtelier={data.createAtelier}
-            onToggleLike={data.toggleAtelierLike}
-            onToggleProjetSemaine={(atelier) =>
-              data.toggleProjetSemaine(atelier, data.students)
-            }
-            onDeleteAtelier={data.deleteAtelier}
-          />
-        )}
+          {activeTab === 'ateliers' && (
+            <AteliersView
+              ateliers={data.ateliers}
+              student={activeStudent}
+              isProfMode={isProfMode}
+              onCreateAtelier={data.createAtelier}
+              onToggleLike={data.toggleAtelierLike}
+              onToggleProjetSemaine={(atelier) =>
+                data.toggleProjetSemaine(atelier, data.students)
+              }
+              onDeleteAtelier={data.deleteAtelier}
+            />
+          )}
 
-        {activeTab === 'profil' && (
-          <ProfileView
-            student={activeStudent}
-            results={data.results}
-            lessons={data.lessons}
-            ateliers={data.ateliers}
-            scratchProjects={data.scratchProjects}
-            formationProgress={formationProgressMap}
-            onOpenFormation={handleOpenFormation}
-            onSwitchStudent={handleStudentLogout}
-            onUpdateAppearance={data.updateStudentProfileAppearance}
-          />
-        )}
+          {activeTab === 'profil' && (
+            <ProfileView
+              student={activeStudent}
+              results={data.results}
+              lessons={data.lessons}
+              ateliers={data.ateliers}
+              scratchProjects={data.scratchProjects}
+              formationProgress={formationProgressMap}
+              onOpenFormation={handleOpenFormation}
+              onSwitchStudent={handleStudentLogout}
+              onUpdateAppearance={data.updateStudentProfileAppearance}
+            />
+          )}
 
-        {activeTab === 'prof' && isProfMode && (
-          <ProfDashboardView
-            schools={data.schools}
-            requests={data.requests}
-            students={data.students}
-            parents={data.parents}
-            lessons={data.lessons}
-            results={data.results}
-            ateliers={data.ateliers}
-            exerciseSubmissions={data.exerciseSubmissions}
-            recherches={data.recherches}
-            scratchProjects={data.scratchProjects}
-            onSaveSchool={data.saveSchool}
-            onAcceptRequest={(req) => data.acceptStudentRequest(req, existingStudentCodes)}
-            onRefuseRequest={data.refuseStudentRequest}
-            onDeleteStudent={data.deleteStudent}
-            onRegenerateStudentCode={(st) =>
-              data.regenerateStudentCode(st, existingStudentCodes)
-            }
-            onPublishAtelier={(atelier) =>
-              data.publishAtelier(atelier, data.students)
-            }
-            onDeleteAtelier={data.deleteAtelier}
-            onToggleProjetSemaine={(atelier) =>
-              data.toggleProjetSemaine(atelier, data.students)
-            }
-            onDeleteExerciseSubmission={data.deleteExerciseSubmission}
-            onValidateExerciseSubmission={data.validateExerciseSubmission}
-            onValidateRechercheWork={data.validateRechercheWork}
-            onDeleteRechercheWork={data.deleteRechercheWork}
-            onAddResult={data.addResultByProf}
-            onUpdateResult={data.updateResultByProf}
-            onDeleteResult={data.deleteResult}
-            onValidateScratchProject={data.validateScratchProject}
-            onDeleteScratchProject={data.deleteScratchProject}
-            onUpdateSchoolAssistantLimit={data.updateSchoolAssistantDailyLimit}
-            onUpdateStudentAiQuota={data.updateStudentAiQuotaSettings}
-            profEmail={profUser?.email ?? null}
-            onLogoutProf={handleLogoutProf}
-          />
-        )}
+          {activeTab === 'prof' && isProfMode && (
+            <ProfDashboardView
+              schools={data.schools}
+              requests={data.requests}
+              students={data.students}
+              parents={data.parents}
+              lessons={data.lessons}
+              results={data.results}
+              ateliers={data.ateliers}
+              exerciseSubmissions={data.exerciseSubmissions}
+              recherches={data.recherches}
+              scratchProjects={data.scratchProjects}
+              onSaveSchool={data.saveSchool}
+              onAcceptRequest={(req) => data.acceptStudentRequest(req, existingStudentCodes)}
+              onRefuseRequest={data.refuseStudentRequest}
+              onDeleteStudent={data.deleteStudent}
+              onRegenerateStudentCode={(st) =>
+                data.regenerateStudentCode(st, existingStudentCodes)
+              }
+              onPublishAtelier={(atelier) =>
+                data.publishAtelier(atelier, data.students)
+              }
+              onDeleteAtelier={data.deleteAtelier}
+              onToggleProjetSemaine={(atelier) =>
+                data.toggleProjetSemaine(atelier, data.students)
+              }
+              onDeleteExerciseSubmission={data.deleteExerciseSubmission}
+              onValidateExerciseSubmission={data.validateExerciseSubmission}
+              onValidateRechercheWork={data.validateRechercheWork}
+              onDeleteRechercheWork={data.deleteRechercheWork}
+              onAddResult={data.addResultByProf}
+              onUpdateResult={data.updateResultByProf}
+              onDeleteResult={data.deleteResult}
+              onValidateScratchProject={data.validateScratchProject}
+              onDeleteScratchProject={data.deleteScratchProject}
+              onUpdateSchoolAssistantLimit={data.updateSchoolAssistantDailyLimit}
+              onUpdateStudentAiQuota={data.updateStudentAiQuotaSettings}
+              profEmail={profUser?.email ?? null}
+              onLogoutProf={handleLogoutProf}
+            />
+          )}
+        </Suspense>
       </main>
 
       <footer className="border-t border-slate-200 bg-white mt-12 pb-20 md:pb-0">
@@ -687,28 +748,30 @@ export default function App() {
         </div>
       </footer>
 
-      {showProfAuthModal && (
-        <ProfAuthModal
-          externalError={profAuthError}
-          onClose={() => {
-            pendingProfNavRef.current = false;
-            setProfAuthError(null);
-            setShowProfAuthModal(false);
-          }}
-        />
-      )}
+      <Suspense fallback={null}>
+        {showProfAuthModal && (
+          <ProfAuthModal
+            externalError={profAuthError}
+            onClose={() => {
+              pendingProfNavRef.current = false;
+              setProfAuthError(null);
+              setShowProfAuthModal(false);
+            }}
+          />
+        )}
 
-      {showChatbotModal && (
-        <EducationalChatbotModal
-          student={activeStudent}
-          schoolDailyLimit={primarySchool?.assistantDailyLimit}
-          isProfMode={isProfMode}
-          getProfIdToken={() =>
-            auth?.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null)
-          }
-          onClose={() => setShowChatbotModal(false)}
-        />
-      )}
+        {showChatbotModal && (
+          <EducationalChatbotModal
+            student={activeStudent}
+            schoolDailyLimit={primarySchool?.assistantDailyLimit}
+            isProfMode={isProfMode}
+            getProfIdToken={() =>
+              auth?.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null)
+            }
+            onClose={() => setShowChatbotModal(false)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

@@ -388,6 +388,11 @@ export function PythonFormationView({
                 <img
                   src={pythonBannerImg}
                   alt="Illustration Formation Python – Apprendre à programmer de A à Z"
+                  width={1280}
+                  height={720}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setBannerImgError(true)}
                   className="w-full h-full object-cover"
@@ -954,9 +959,9 @@ export function PythonFormationView({
                               <HelpCircle className="w-4 h-4" aria-hidden="true" />
                             </span>
                             <div>
-                              <h4 className="font-display text-base font-extrabold text-slate-900">
+                              <h3 className="font-display text-base font-extrabold text-slate-900">
                                 Quiz de compréhension (correction immédiate)
-                              </h4>
+                              </h3>
                               <p className="text-xs text-slate-500">
                                 Teste tes connaissances avant de passer au chapitre suivant.
                               </p>

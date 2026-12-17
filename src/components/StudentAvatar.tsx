@@ -31,6 +31,8 @@ export function StudentAvatar({
         <img
           src={cleanPhoto}
           alt={alt}
+          loading="lazy"
+          decoding="async"
           onError={() => setImgFailed(true)}
           className="w-full h-full object-cover"
         />
