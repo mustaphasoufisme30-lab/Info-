@@ -64,6 +64,7 @@ export function HomeView({
 }: HomeViewProps) {
   const { lang, t } = useLanguage();
   const [heroErr, setHeroErr] = useState(false);
+  const [robotBtnErr, setRobotBtnErr] = useState(false);
 
   const publishedAteliers = ateliers.filter((a) => a.statut === 'publie');
   const featuredAtelier =
@@ -154,27 +155,50 @@ export function HomeView({
               </div>
             )}
 
-            {isProfMode && (
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                data-testid="home-hero-lessons-btn"
+                onClick={() => onNavigate('lecons')}
+                className="px-5 py-2.5 rounded-xl bg-white text-blue-700 hover:bg-blue-50 font-bold text-sm transition-colors flex items-center gap-2 whitespace-nowrap shadow-sm"
+              >
+                <BookOpen className="w-4 h-4" aria-hidden="true" />
+                <span>{t.homeBtnLessons}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                data-testid="home-hero-ateliers-btn"
+                onClick={() => onNavigate('ateliers')}
+                className="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-sm transition-colors flex items-center gap-2 whitespace-nowrap"
+              >
+                <Wrench className="w-4 h-4" aria-hidden="true" />
+                <span>{t.homeBtnAteliers}</span>
+              </button>
+              {onOpenChatbot && (
                 <button
                   type="button"
-                  onClick={() => onNavigate('lecons')}
-                  className="px-5 py-2.5 rounded-xl bg-white text-blue-700 hover:bg-blue-50 font-bold text-sm transition-colors flex items-center gap-2 whitespace-nowrap shadow-sm"
+                  data-testid="home-hero-chatbot-btn"
+                  onClick={onOpenChatbot}
+                  className="ps-1.5 pe-4 py-1.5 rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#5B21B6] hover:from-[#8B5CF6] hover:to-[#6D28D9] border border-violet-300/60 text-white font-bold text-sm transition-all flex items-center gap-2.5 whitespace-nowrap shadow-md shadow-indigo-950/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
-                  <BookOpen className="w-4 h-4" aria-hidden="true" />
-                  <span>{t.homeBtnLessons}</span>
-                  <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+                  <span className="w-8 h-8 rounded-lg bg-white overflow-hidden flex items-center justify-center shrink-0 shadow-xs">
+                    {!robotBtnErr ? (
+                      <img
+                        src="/assets/images/ai-robot.webp"
+                        alt="Robot Assistant IA éducatif"
+                        referrerPolicy="no-referrer"
+                        onError={() => setRobotBtnErr(true)}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <Bot className="w-5 h-5 text-violet-600" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span>{t.landingAiTitle}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('ateliers')}
-                  className="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-sm transition-colors flex items-center gap-2 whitespace-nowrap"
-                >
-                  <Wrench className="w-4 h-4" aria-hidden="true" />
-                  <span>{t.homeBtnAteliers}</span>
-                </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           <div className="lg:col-span-4 flex justify-center lg:justify-end">

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
-  Bot,
   ChevronDown,
   ExternalLink,
   FileSpreadsheet,
@@ -33,7 +32,6 @@ import { ONLINE_SOFTWARE_LINKS } from '../utils/robotixLogic';
 import { useLanguage } from '../context/LanguageContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { StudentIdentificationModal } from './StudentIdentificationModal';
-import { EducationalChatbotModal } from './EducationalChatbotModal';
 
 interface IdentificationViewProps {
   schools: School[];
@@ -56,7 +54,6 @@ interface IdentificationViewProps {
   onOpenProfModal: () => void;
   onOpenParentModal: () => void;
   onOpenFormation: (track: FormationTrack) => void;
-  onOpenChatbot?: () => void;
 }
 
 function AcademicCapBrandMark() {
@@ -114,7 +111,6 @@ export function IdentificationView({
   onOpenProfModal,
   onOpenParentModal,
   onOpenFormation,
-  onOpenChatbot,
 }: IdentificationViewProps) {
   const { t } = useLanguage();
 
@@ -129,13 +125,11 @@ export function IdentificationView({
   const [showStudentModal, setShowStudentModal] = useState(() =>
     Boolean(pendingRequest || wasRefused)
   );
-  const [showChatbotModal, setShowChatbotModal] = useState(false);
 
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [studentImgFailed, setStudentImgFailed] = useState(false);
   const [parentImgFailed, setParentImgFailed] = useState(false);
   const [teacherImgFailed, setTeacherImgFailed] = useState(false);
-  const [robotImgFailed, setRobotImgFailed] = useState(false);
 
   const formationMenuRef = useRef<HTMLDivElement>(null);
   const softwareMenuRef = useRef<HTMLDivElement>(null);
@@ -776,10 +770,10 @@ export function IdentificationView({
           </div>
         </section>
 
-        {/* 2. Grille 2x2 des 4 Espaces Principaux */}
+        {/* 2. Grille des 3 Espaces Principaux (Élève, Parent, Professeur) */}
         <section
           aria-label="Espaces de la plateforme"
-          className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"
+          className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5"
         >
           {/* CARTE 1 (Ligne 1 Gauche — Bleue) : Espace Élève */}
           <article
@@ -947,78 +941,6 @@ export function IdentificationView({
               <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
             </button>
           </article>
-
-          {/* CARTE 4 (Ligne 2 Droite — Violette) : Assistant IA éducatif */}
-          <article
-            data-testid="landing-card-ai"
-            className="relative overflow-hidden bg-white rounded-[24px] border border-violet-100/80 shadow-[0_10px_30px_rgba(15,44,103,0.07)] hover:shadow-[0_16px_36px_rgba(124,58,237,0.14)] hover:-translate-y-0.5 transition-all duration-200 p-5 sm:p-6 min-h-[248px] flex flex-col justify-between animate-card-enter animate-delay-4"
-          >
-            {/* Soft violet right decorative shape */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-6 -end-6 w-[56%] h-[82%] rounded-bl-[110px] rounded-tl-[80px] bg-gradient-to-br from-[#F6F1FF] via-[#EBDCFF] to-[#DFC8FF]"
-            />
-
-            {/* Floating blue speech bubble over robot (mockup detail) */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-4 end-[24%] sm:end-[26%] z-10"
-            >
-              <div className="relative bg-gradient-to-b from-[#259BFF] to-[#0B73E6] rounded-2xl px-3.5 py-2 shadow-[0_6px_14px_rgba(11,115,230,0.3)] flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-white/95" />
-                <span className="w-2 h-2 rounded-full bg-white/95" />
-                <span className="w-2 h-2 rounded-full bg-white/95" />
-                <span className="absolute -bottom-1.5 end-3 w-3 h-3 bg-[#0B73E6] rotate-45 rounded-xs" />
-              </div>
-            </div>
-
-            {/* Right character illustration */}
-            <div className="pointer-events-none absolute bottom-[62px] end-0 sm:end-1 w-[44%] sm:w-[45%] h-[174px] sm:h-[190px] flex items-end justify-end overflow-hidden [mask-image:radial-gradient(ellipse_74%_86%_at_44%_56%,black_50%,transparent_90%)]">
-              {!robotImgFailed ? (
-                <img
-                  src="/assets/images/ai-robot.webp"
-                  alt="Robot éducatif avec casque et ordinateur portable"
-                  referrerPolicy="no-referrer"
-                  onError={() => setRobotImgFailed(true)}
-                  className="w-full h-full object-cover object-top scale-[1.06] mix-blend-multiply"
-                />
-              ) : (
-                <div className="w-28 h-28 rounded-full bg-violet-100 flex items-center justify-center text-violet-600">
-                  <Bot className="w-12 h-12" aria-hidden="true" />
-                </div>
-              )}
-            </div>
-
-            {/* Top left content */}
-            <div className="relative z-10 w-[61%] sm:w-[58%]">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-b from-[#9842FF] to-[#6B12EC] text-white flex items-center justify-center shadow-[0_8px_18px_rgba(107,18,236,0.3)] mb-3.5">
-                <Bot className="w-7 h-7 sm:w-8 sm:h-8" aria-hidden="true" />
-              </div>
-              <h2 className="font-display text-xl sm:text-[23px] font-extrabold text-[#112A5C] leading-tight">
-                {t.landingAiTitle}
-              </h2>
-              <p className="mt-2 text-xs sm:text-[13.5px] text-slate-600 leading-relaxed font-medium">
-                {t.landingAiDesc}
-              </p>
-            </div>
-
-            {/* Bottom full-width CTA pill */}
-            <button
-              type="button"
-              data-testid="landing-btn-ai"
-              onClick={() => {
-                if (onOpenChatbot) {
-                  onOpenChatbot();
-                } else {
-                  setShowChatbotModal(true);
-                }
-              }}
-              className="relative z-10 mt-5 w-full min-h-[44px] py-2.5 px-5 rounded-full bg-gradient-to-r from-[#8729FF] to-[#5B0FD6] hover:from-[#751BE8] hover:to-[#4B0BB5] text-white font-bold text-sm sm:text-[15px] flex items-center justify-center gap-2 shadow-[0_8px_18px_rgba(91,15,214,0.28)] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-            >
-              <span>{t.landingAiCta}</span>
-              <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
-            </button>
-          </article>
         </section>
       </main>
 
@@ -1089,14 +1011,6 @@ export function IdentificationView({
             onOpenProfModal();
           }}
           onClose={() => setShowStudentModal(false)}
-        />
-      )}
-
-      {/* Modal Assistant IA éducatif (Gemini via /api/assistant-chat) */}
-      {showChatbotModal && (
-        <EducationalChatbotModal
-          schoolDailyLimit={primarySchool?.assistantDailyLimit}
-          onClose={() => setShowChatbotModal(false)}
         />
       )}
     </div>

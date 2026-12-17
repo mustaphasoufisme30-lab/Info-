@@ -441,7 +441,6 @@ export default function App() {
           onOpenProfModal={handleOpenModeProf}
           onOpenParentModal={() => setShowParentModal(true)}
           onOpenFormation={handleOpenFormation}
-          onOpenChatbot={() => setShowChatbotModal(true)}
         />
         {showProfAuthModal && (
           <ProfAuthModal
