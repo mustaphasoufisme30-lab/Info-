@@ -124,6 +124,7 @@ export interface Exercise {
 
 export type ExerciseFileNature = 'word' | 'image' | 'pdf';
 export type ExerciseSubmissionValidationStatus = '' | 'valide' | 'non_valide';
+export type ExerciseTeacherAppreciation = '' | 'bravo' | 'a_refaire';
 
 export interface StudentExerciseSubmission {
   id: string;
@@ -141,6 +142,9 @@ export interface StudentExerciseSubmission {
   fichier_taille_ko: number;
   commentaireEleve?: string;
   statutValidation?: ExerciseSubmissionValidationStatus;
+  appreciationProf?: ExerciseTeacherAppreciation;
+  remarqueProf?: string;
+  validatedAt?: string;
   dateEnvoi: string;
 }
 

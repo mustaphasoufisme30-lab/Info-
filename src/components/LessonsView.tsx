@@ -123,7 +123,11 @@ interface LessonsViewProps {
   onDeleteExerciseSubmission: (submissionId: string) => Promise<void>;
   onValidateExerciseSubmission?: (
     submissionId: string,
-    statutValidation: 'valide' | 'non_valide'
+    statutValidation: 'valide' | 'non_valide',
+    options?: {
+      appreciationProf?: 'bravo' | 'a_refaire';
+      remarqueProf?: string;
+    }
   ) => Promise<void>;
   onDeleteOwnExerciseSubmission?: (submission: StudentExerciseSubmission) => Promise<void>;
   onSaveRechercheText: (payload: {

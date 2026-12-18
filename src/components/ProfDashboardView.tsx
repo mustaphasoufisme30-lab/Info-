@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import type {
   Atelier,
+  ExerciseTeacherAppreciation,
   GroupeClasse,
   Lesson,
   NiveauClasse,
@@ -55,7 +56,9 @@ import {
   formatProfStudentNames,
   formatShortDate,
   getRobotixLevel,
+  resolveExerciseAppreciation,
   splitExerciseSubmissionsByValidation,
+  validateProfExerciseReviewInput,
 } from '../utils/robotixLogic';
 import {
   downloadStudentRecherchePdf,
@@ -121,7 +124,11 @@ interface ProfDashboardViewProps {
   onDeleteExerciseSubmission: (submissionId: string) => Promise<void>;
   onValidateExerciseSubmission: (
     submissionId: string,
-    statutValidation: 'valide' | 'non_valide'
+    statutValidation: 'valide' | 'non_valide',
+    options?: {
+      appreciationProf?: 'bravo' | 'a_refaire';
+      remarqueProf?: string;
+    }
   ) => Promise<void>;
   onValidateRechercheWork: (workId: string, statut: RechercheWorkStatus) => Promise<void>;
   onDeleteRechercheWork: (workId: string) => Promise<void>;
@@ -229,6 +236,12 @@ export function ProfDashboardView({
   const [rechercheToDelete, setRechercheToDelete] = useState<StudentRechercheWork | null>(null);
   const [deletingRecherche, setDeletingRecherche] = useState(false);
   const [validatingSubId, setValidatingSubId] = useState<string | null>(null);
+  const [subAppreciationDrafts, setSubAppreciationDrafts] = useState<
+    Record<string, ExerciseTeacherAppreciation>
+  >({});
+  const [subRemarkDrafts, setSubRemarkDrafts] = useState<Record<string, string>>({});
+  const [subValidationErrors, setSubValidationErrors] = useState<Record<string, string>>({});
+  const [subValidationSavedId, setSubValidationSavedId] = useState<string | null>(null);
   const [validatingRechercheId, setValidatingRechercheId] = useState<string | null>(null);
   const [openingPdfId, setOpeningPdfId] = useState<string | null>(null);
   const [pdfPreview, setPdfPreview] = useState<{
@@ -373,125 +386,223 @@ export function ProfDashboardView({
   const renderExerciseSubmissionCard = (sub: StudentExerciseSubmission) => {
     const matchedStudent = students.find((s) => s.id === sub.studentId);
     const isBusy = validatingSubId === sub.id;
+    const savedAppreciation = resolveExerciseAppreciation(sub);
+    const selectedAppreciation: ExerciseTeacherAppreciation =
+      sub.id in subAppreciationDrafts ? subAppreciationDrafts[sub.id] : savedAppreciation ?? '';
+    const draftRemark =
+      sub.id in subRemarkDrafts ? subRemarkDrafts[sub.id] : sub.remarqueProf ?? '';
+    const validationErr = subValidationErrors[sub.id] || '';
+    const justSaved = subValidationSavedId === sub.id;
+
+    const handleSelectAppreciation = (choice: 'bravo' | 'a_refaire') => {
+      setSubAppreciationDrafts((prev) => ({ ...prev, [sub.id]: choice }));
+      setSubValidationErrors((prev) => {
+        if (!prev[sub.id]) return prev;
+        const next = { ...prev };
+        delete next[sub.id];
+        return next;
+      });
+    };
+
+    const handleValidateClick = async () => {
+      const checked = validateProfExerciseReviewInput({
+        appreciation: selectedAppreciation,
+        remarqueProf: draftRemark,
+      });
+      if (!checked.ok) {
+        setSubValidationErrors((prev) => ({ ...prev, [sub.id]: checked.error }));
+        return;
+      }
+      setSubValidationErrors((prev) => {
+        const next = { ...prev };
+        delete next[sub.id];
+        return next;
+      });
+      setValidatingSubId(sub.id);
+      try {
+        await runProfAction(() =>
+          onValidateExerciseSubmission(sub.id, checked.statutValidation, {
+            appreciationProf: checked.appreciationProf,
+            remarqueProf: checked.remarqueProf,
+          })
+        );
+        setSubValidationSavedId(sub.id);
+        window.setTimeout(() => {
+          setSubValidationSavedId((prev) => (prev === sub.id ? null : prev));
+        }, 2500);
+      } finally {
+        setValidatingSubId(null);
+      }
+    };
+
     return (
       <div
         key={sub.id}
         data-testid={`prof-exercise-submission-${sub.id}`}
-        className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex flex-wrap items-center justify-between gap-3"
+        className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3"
       >
-        <div className="min-w-0 flex items-start gap-3">
-          <StudentAvatar
-            avatar={matchedStudent?.avatar ?? 'garcon'}
-            photoUrl={matchedStudent?.photo_URL}
-            alt={`${sub.elevePrenom} ${sub.eleveNom}`}
-            sizeClass="w-9 h-9"
-            textClass="text-lg"
-            roundedClass="rounded-xl"
-          />
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase border ${
-                  sub.natureFichier === 'word'
-                    ? 'bg-blue-50 text-blue-700 border-blue-200'
-                    : sub.natureFichier === 'image'
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-rose-50 text-rose-700 border-rose-200'
-                }`}
-              >
-                {sub.natureFichier}
-              </span>
-              <span className="font-bold text-slate-900 text-sm">
-                {sub.elevePrenom} {sub.eleveNom}
-              </span>
-              <span className="text-xs text-slate-600">
-                ({formatLevelForLang(sub.classe, lang)} · {sub.groupe})
-              </span>
-              <span className="text-xs font-semibold text-indigo-700">
-                · {sub.lessonTitre}
-              </span>
-              {sub.statutValidation === 'valide' ? (
-                <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-extrabold">
-                  ✅ Validé
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex items-start gap-3">
+            <StudentAvatar
+              avatar={matchedStudent?.avatar ?? 'garcon'}
+              photoUrl={matchedStudent?.photo_URL}
+              alt={`${sub.elevePrenom} ${sub.eleveNom}`}
+              sizeClass="w-9 h-9"
+              textClass="text-lg"
+              roundedClass="rounded-xl"
+            />
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase border ${
+                    sub.natureFichier === 'word'
+                      ? 'bg-blue-50 text-blue-700 border-blue-200'
+                      : sub.natureFichier === 'image'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                  }`}
+                >
+                  {sub.natureFichier}
                 </span>
-              ) : sub.statutValidation === 'non_valide' ? (
-                <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-extrabold">
-                  ❌ Pas validé
+                <span className="font-bold text-slate-900 text-sm">
+                  {sub.elevePrenom} {sub.eleveNom}
                 </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
-                  ⏳ En attente
+                <span className="text-xs text-slate-600">
+                  ({formatLevelForLang(sub.classe, lang)} · {sub.groupe})
                 </span>
+                <span className="text-xs font-semibold text-indigo-700">
+                  · {sub.lessonTitre}
+                </span>
+                {savedAppreciation === 'bravo' ? (
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-extrabold">
+                    Bravo ✅
+                  </span>
+                ) : savedAppreciation === 'a_refaire' ? (
+                  <span className="px-2 py-0.5 rounded-md bg-orange-50 border border-orange-300 text-orange-800 text-[11px] font-extrabold">
+                    À refaire 🔁
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                    ⏳ En attente
+                  </span>
+                )}
+              </div>
+              <p className="text-xs font-mono text-slate-600 break-all">
+                {sub.fichier_nom} · {sub.fichier_taille_ko} Ko · {formatShortDate(sub.dateEnvoi)}
+              </p>
+              {sub.commentaireEleve && (
+                <p className="text-xs text-slate-700">💬 {sub.commentaireEleve}</p>
+              )}
+              {sub.remarqueProf?.trim() && (
+                <p className="text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-2.5 py-1 inline-block">
+                  📝 Remarque prof : {sub.remarqueProf}
+                </p>
               )}
             </div>
-            <p className="text-xs font-mono text-slate-600 break-all">
-              {sub.fichier_nom} · {sub.fichier_taille_ko} Ko · {formatShortDate(sub.dateEnvoi)}
-            </p>
-            {sub.commentaireEleve && (
-              <p className="text-xs text-slate-700">💬 {sub.commentaireEleve}</p>
-            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => handleSelectAppreciation('bravo')}
+              aria-pressed={selectedAppreciation === 'bravo'}
+              data-testid={`prof-ex-bravo-${sub.id}`}
+              className={`px-3 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 transition-all whitespace-nowrap border ${
+                selectedAppreciation === 'bravo'
+                  ? 'bg-emerald-600 text-white border-emerald-600 ring-2 ring-emerald-200 shadow-xs'
+                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+              } disabled:opacity-60`}
+            >
+              <span>Bravo ✅</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => handleSelectAppreciation('a_refaire')}
+              aria-pressed={selectedAppreciation === 'a_refaire'}
+              data-testid={`prof-ex-arefaire-${sub.id}`}
+              className={`px-3 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 transition-all whitespace-nowrap border ${
+                selectedAppreciation === 'a_refaire'
+                  ? 'bg-orange-600 text-white border-orange-600 ring-2 ring-orange-200 shadow-xs'
+                  : 'bg-orange-50 hover:bg-orange-100 text-orange-800 border-orange-300'
+              } disabled:opacity-60`}
+            >
+              <span>À refaire 🔁</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleValidateClick()}
+              data-testid={`prof-ex-valider-${sub.id}`}
+              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 transition-colors whitespace-nowrap border shadow-xs ${
+                selectedAppreciation === 'bravo'
+                  ? 'bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-700'
+                  : selectedAppreciation === 'a_refaire'
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-600'
+                    : 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600'
+              } disabled:opacity-60`}
+            >
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isBusy ? 'Enregistrement…' : 'Valider'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => triggerExerciseSubmissionDownload(sub.fichier_data, sub.fichier_nom)}
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t.exDownloadFileBtn}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => runProfAction(() => onDeleteExerciseSubmission(sub.id))}
+              className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t.lessonsDeleteBtn}</span>
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={async () => {
-              setValidatingSubId(sub.id);
-              try {
-                await runProfAction(() => onValidateExerciseSubmission(sub.id, 'valide'));
-              } finally {
-                setValidatingSubId(null);
+        <div className="pt-2 border-t border-slate-200/80 space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <label
+              htmlFor={`prof-ex-remark-${sub.id}`}
+              className="text-[11px] font-extrabold text-slate-700 shrink-0"
+            >
+              Remarque du professeur :
+            </label>
+            <input
+              id={`prof-ex-remark-${sub.id}`}
+              type="text"
+              maxLength={600}
+              value={draftRemark}
+              onChange={(e) =>
+                setSubRemarkDrafts((prev) => ({ ...prev, [sub.id]: e.target.value }))
               }
-            }}
-            aria-pressed={sub.statutValidation === 'valide'}
-            className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
-              sub.statutValidation === 'valide'
-                ? 'bg-emerald-600 text-white border-emerald-600'
-                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
-            } disabled:opacity-60`}
-          >
-            <Check className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Valider</span>
-          </button>
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={async () => {
-              setValidatingSubId(sub.id);
-              try {
-                await runProfAction(() => onValidateExerciseSubmission(sub.id, 'non_valide'));
-              } finally {
-                setValidatingSubId(null);
-              }
-            }}
-            aria-pressed={sub.statutValidation === 'non_valide'}
-            className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap border ${
-              sub.statutValidation === 'non_valide'
-                ? 'bg-rose-600 text-white border-rose-600'
-                : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
-            } disabled:opacity-60`}
-          >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Pas validé</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => triggerExerciseSubmissionDownload(sub.fichier_data, sub.fichier_nom)}
-            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-          >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t.exDownloadFileBtn}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => runProfAction(() => onDeleteExerciseSubmission(sub.id))}
-            className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-          >
-            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t.lessonsDeleteBtn}</span>
-          </button>
+              placeholder="Ex : Très bon travail ! / À refaire : vérifie la mise en forme."
+              className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 bg-white focus:border-blue-500 outline-none text-xs text-slate-900"
+            />
+          </div>
+
+          {validationErr && (
+            <p
+              role="alert"
+              data-testid={`prof-ex-error-${sub.id}`}
+              className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5"
+            >
+              ⚠️ {validationErr}
+            </p>
+          )}
+          {justSaved && !validationErr && (
+            <p
+              role="status"
+              className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5"
+            >
+              ✅ Validation enregistrée et envoyée dans le profil de l&apos;élève.
+            </p>
+          )}
         </div>
       </div>
     );

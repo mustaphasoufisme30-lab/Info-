@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import {
   Check,
+  CheckCircle2,
   Copy,
+  Download,
   FileSpreadsheet,
   FileText,
   Globe,
@@ -21,13 +23,16 @@ import type {
   Result,
   ScratchProject,
   Student,
+  StudentExerciseSubmission,
 } from '../types';
 import {
   AVATARS,
   BADGE_CATALOG,
   evaluateStudentBadges,
+  filterValidatedExercisesForStudent,
   formatShortDate,
   getRobotixLevel,
+  resolveExerciseAppreciation,
   validateAvatarOrPhotoSelection,
 } from '../utils/robotixLogic';
 import {
@@ -40,7 +45,7 @@ import { HTML_CHAPTERS } from '../data/htmlFormationData';
 import { PYTHON_CHAPTERS } from '../data/pythonChaptersData';
 import { PYTHON_CHALLENGES, PYTHON_PRACTICE_EXERCISES } from '../data/pythonPracticeData';
 import { WORD_LESSONS } from '../data/wordFormationData';
-import { compressImageToBase64 } from '../utils/mediaAndPdf';
+import { compressImageToBase64, triggerExerciseSubmissionDownload } from '../utils/mediaAndPdf';
 import { useLanguage } from '../context/LanguageContext';
 import {
   formatLevelForLang,
@@ -55,6 +60,7 @@ interface ProfileViewProps {
   lessons: Lesson[];
   ateliers?: Atelier[];
   scratchProjects?: ScratchProject[];
+  exerciseSubmissions?: StudentExerciseSubmission[];
   formationProgress?: FormationProgressMap;
   onOpenFormation?: (track: FormationTrack) => void;
   onUpdateAppearance?: (studentId: string, avatar: AvatarKey, photoUrl: string) => Promise<void>;
@@ -99,6 +105,7 @@ export function ProfileView({
   lessons,
   ateliers = [],
   scratchProjects = [],
+  exerciseSubmissions = [],
   formationProgress,
   onOpenFormation,
   onUpdateAppearance,
@@ -146,6 +153,7 @@ export function ProfileView({
   const realAverage = evaluation.average;
   const levelInfo = getRobotixLevel(realPoints);
   const myResults = results.filter((r) => r.studentId === student.id);
+  const myValidatedExercises = filterValidatedExercisesForStudent(exerciseSubmissions, student.id);
 
   const handleCopyStudentCode = async () => {
     if (!student.codeEleve) return;
@@ -649,6 +657,120 @@ export function ProfileView({
           })()}
         </section>
       )}
+
+      {/* Exercices validés par le professeur */}
+      <section
+        data-testid="profile-validated-exercises"
+        className="bg-white rounded-3xl border border-emerald-200 p-6 sm:p-8 space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+              <CheckCircle2 className="w-6 h-6 text-emerald-600" aria-hidden="true" />
+              <span>Exercices validés</span>
+            </h2>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Retrouve ici tous tes exercices corrigés par le professeur avec son appréciation et sa remarque.
+            </p>
+          </div>
+          <span className="font-mono text-sm font-bold text-slate-700 tabular-nums">
+            {myValidatedExercises.length}
+          </span>
+        </div>
+
+        {myValidatedExercises.length === 0 ? (
+          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5 text-sm text-slate-600">
+            Aucun exercice validé par le professeur pour le moment. Dès que ton professeur corrigera un fichier envoyé, il apparaîtra automatiquement ici !
+          </div>
+        ) : (
+          <div className="space-y-3.5">
+            {myValidatedExercises.map((sub) => {
+              const appreciation = resolveExerciseAppreciation(sub);
+              const isBravo = appreciation === 'bravo';
+              const remarkText = (sub.remarqueProf ?? '').trim();
+              const reviewDate = sub.validatedAt || sub.dateEnvoi;
+              return (
+                <article
+                  key={sub.id}
+                  data-testid={`profile-validated-exercise-${sub.id}`}
+                  className={`rounded-2xl border-2 p-4 sm:p-5 space-y-3 transition-colors ${
+                    isBravo
+                      ? 'border-emerald-200 bg-emerald-50/40'
+                      : 'border-orange-200 bg-orange-50/50'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase border ${
+                            sub.natureFichier === 'word'
+                              ? 'bg-blue-50 text-blue-700 border-blue-200'
+                              : sub.natureFichier === 'image'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}
+                        >
+                          {sub.natureFichier}
+                        </span>
+                        <h3 className="font-display text-base font-extrabold text-slate-900">
+                          {sub.lessonTitre}
+                        </h3>
+                      </div>
+                      <p className="text-xs font-mono text-slate-600 break-all">
+                        {sub.fichier_nom} · {sub.fichier_taille_ko} Ko · {formatShortDate(reviewDate)}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <span
+                        data-testid={`profile-validated-exercise-status-${sub.id}`}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border inline-flex items-center gap-1 whitespace-nowrap ${
+                          isBravo
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                            : 'bg-orange-100 text-orange-800 border-orange-300'
+                        }`}
+                      >
+                        {isBravo ? 'Bravo ✅' : 'À refaire 🔁'}
+                      </span>
+                      {sub.fichier_data && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            triggerExerciseSubmissionDownload(sub.fichier_data, sub.fichier_nom)
+                          }
+                          className="px-3 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 text-blue-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                        >
+                          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Télécharger</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div
+                    className={`rounded-xl border px-3.5 py-2.5 ${
+                      isBravo
+                        ? 'bg-white border-emerald-200 text-slate-800'
+                        : 'bg-white border-orange-200 text-slate-800'
+                    }`}
+                  >
+                    <p className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500 mb-0.5">
+                      Remarque du professeur
+                    </p>
+                    <p
+                      data-testid={`profile-validated-exercise-remark-${sub.id}`}
+                      className="text-sm font-semibold text-slate-800 leading-relaxed whitespace-pre-wrap"
+                    >
+                      {remarkText || (isBravo ? 'Bon travail !' : 'Revois cet exercice et renvoie ton fichier corrigé.')}
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Collection de Badges : obtenus + verrouillés */}
       <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-6">

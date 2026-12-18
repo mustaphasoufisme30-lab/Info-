@@ -1625,6 +1625,59 @@ export function filterExerciseSubmissionsForProf(
     .sort((a, b) => (b.dateEnvoi ?? '').localeCompare(a.dateEnvoi ?? ''));
 }
 
+export function resolveExerciseAppreciation(
+  submission: Pick<StudentExerciseSubmission, 'statutValidation' | 'appreciationProf'>
+): 'bravo' | 'a_refaire' | null {
+  if (submission.appreciationProf === 'bravo') return 'bravo';
+  if (submission.appreciationProf === 'a_refaire') return 'a_refaire';
+  if (submission.statutValidation === 'valide') return 'bravo';
+  if (submission.statutValidation === 'non_valide') return 'a_refaire';
+  return null;
+}
+
+export function validateProfExerciseReviewInput(input: {
+  appreciation: '' | 'bravo' | 'a_refaire' | null | undefined;
+  remarqueProf?: string;
+}):
+  | {
+      ok: true;
+      appreciationProf: 'bravo' | 'a_refaire';
+      statutValidation: 'valide' | 'non_valide';
+      remarqueProf: string;
+    }
+  | {
+      ok: false;
+      error: string;
+    } {
+  if (input.appreciation !== 'bravo' && input.appreciation !== 'a_refaire') {
+    return {
+      ok: false,
+      error: 'Choisis obligatoirement « Bravo ✅ » ou « À refaire 🔁 » avant de valider.',
+    };
+  }
+  const remarqueProf = (input.remarqueProf ?? '').trim().slice(0, 600);
+  return {
+    ok: true,
+    appreciationProf: input.appreciation,
+    statutValidation: input.appreciation === 'bravo' ? 'valide' : 'non_valide',
+    remarqueProf,
+  };
+}
+
+export function filterValidatedExercisesForStudent(
+  submissions: StudentExerciseSubmission[],
+  studentId: string | null | undefined
+): StudentExerciseSubmission[] {
+  if (!studentId) return [];
+  return submissions
+    .filter((sub) => sub.studentId === studentId && resolveExerciseAppreciation(sub) !== null)
+    .sort((a, b) => {
+      const dateA = a.validatedAt || a.dateEnvoi || '';
+      const dateB = b.validatedAt || b.dateEnvoi || '';
+      return dateB.localeCompare(dateA);
+    });
+}
+
 export function splitExerciseSubmissionsByValidation(
   submissions: StudentExerciseSubmission[]
 ): {
@@ -1634,7 +1687,7 @@ export function splitExerciseSubmissionsByValidation(
   const pending: StudentExerciseSubmission[] = [];
   const reviewed: StudentExerciseSubmission[] = [];
   for (const sub of submissions) {
-    if (sub.statutValidation === 'valide' || sub.statutValidation === 'non_valide') {
+    if (resolveExerciseAppreciation(sub) !== null) {
       reviewed.push(sub);
     } else {
       pending.push(sub);
@@ -2336,21 +2389,23 @@ export function buildAppNotifications(params: {
   // 1. Exercices corrigés par le prof
   for (const sub of exerciseSubmissions) {
     if (sub.studentId !== student.id) continue;
-    if (sub.statutValidation === 'valide') {
+    const appreciation = resolveExerciseAppreciation(sub);
+    const trimmedRemark = sub.remarqueProf?.trim();
+    if (appreciation === 'bravo') {
       items.push({
         id: `ex-valide-${sub.id}`,
-        title: `Exercice validé : ${sub.lessonTitre}`,
-        subtitle: sub.fichier_nom,
-        targetTab: 'lecons',
+        title: `Bravo ✅ — Exercice validé : ${sub.lessonTitre}`,
+        subtitle: trimmedRemark || sub.fichier_nom,
+        targetTab: 'profil',
         lessonId: sub.lessonId,
         tone: 'emerald',
       });
-    } else if (sub.statutValidation === 'non_valide') {
+    } else if (appreciation === 'a_refaire') {
       items.push({
         id: `ex-nonvalide-${sub.id}`,
-        title: `Exercice à revoir : ${sub.lessonTitre}`,
-        subtitle: sub.fichier_nom,
-        targetTab: 'lecons',
+        title: `À refaire 🔁 : ${sub.lessonTitre}`,
+        subtitle: trimmedRemark || sub.fichier_nom,
+        targetTab: 'profil',
         lessonId: sub.lessonId,
         tone: 'rose',
       });

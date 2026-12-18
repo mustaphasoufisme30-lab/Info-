@@ -448,6 +448,12 @@ export function useRobotixData() {
               data.statutValidation === 'valide' || data.statutValidation === 'non_valide'
                 ? (data.statutValidation as ExerciseSubmissionValidationStatus)
                 : '',
+            appreciationProf:
+              data.appreciationProf === 'bravo' || data.appreciationProf === 'a_refaire'
+                ? data.appreciationProf
+                : '',
+            remarqueProf: typeof data.remarqueProf === 'string' ? data.remarqueProf : '',
+            validatedAt: typeof data.validatedAt === 'string' ? data.validatedAt : '',
             dateEnvoi: String(data.dateEnvoi ?? ''),
           };
         });
@@ -1234,6 +1240,9 @@ export function useRobotixData() {
           fichier_taille_ko: payload.fichier_taille_ko,
           commentaireEleve: payload.commentaireEleve?.trim() || '',
           statutValidation: '',
+          appreciationProf: '',
+          remarqueProf: '',
+          validatedAt: '',
           dateEnvoi: new Date().toISOString(),
         });
       } catch (error) {
@@ -1267,19 +1276,36 @@ export function useRobotixData() {
   );
 
   const validateExerciseSubmission = useCallback(
-    async (submissionId: string, statutValidation: 'valide' | 'non_valide') => {
+    async (
+      submissionId: string,
+      statutValidation: 'valide' | 'non_valide',
+      options?: {
+        appreciationProf?: 'bravo' | 'a_refaire';
+        remarqueProf?: string;
+      }
+    ) => {
       requireProfAuthForWrite('valider un exercice envoyé');
       setFirestoreError(null);
+      const appreciationProf =
+        options?.appreciationProf === 'bravo' || options?.appreciationProf === 'a_refaire'
+          ? options.appreciationProf
+          : statutValidation === 'valide'
+            ? 'bravo'
+            : 'a_refaire';
+      const remarqueProf = (options?.remarqueProf ?? '').trim().slice(0, 600);
       try {
         await updateDoc(doc(db, 'exercise_submissions', submissionId), {
           statutValidation,
+          appreciationProf,
+          remarqueProf,
+          validatedAt: new Date().toISOString(),
         });
       } catch (error) {
         reportWriteError(
           error,
           OperationType.UPDATE,
           `exercise_submissions/${submissionId}`,
-          statutValidation === 'valide' ? 'valider l’exercice' : 'marquer l’exercice non validé'
+          statutValidation === 'valide' ? 'valider l’exercice' : 'marquer l’exercice à refaire'
         );
       }
     },

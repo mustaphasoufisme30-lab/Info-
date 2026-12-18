@@ -45,7 +45,10 @@ import {
   canStudentDeleteRechercheWork,
   filterExerciseSubmissionsForProf,
   filterExerciseSubmissionsForStudent,
+  filterValidatedExercisesForStudent,
+  resolveExerciseAppreciation,
   splitExerciseSubmissionsByValidation,
+  validateProfExerciseReviewInput,
   buildAppNotifications,
   filterRecherchesForProf,
   filterRecherchesForStudentAndLesson,
@@ -1233,6 +1236,104 @@ test('splitExerciseSubmissionsByValidation separates pending from validated and 
     reviewed.map((s) => s.id),
     ['s-valide', 's-non-valide']
   );
+});
+
+test('resolveExerciseAppreciation, validateProfExerciseReviewInput, and filterValidatedExercisesForStudent enforce mandatory Bravo or À refaire choice', () => {
+  assert.equal(resolveExerciseAppreciation({ statutValidation: '', appreciationProf: '' }), null);
+  assert.equal(resolveExerciseAppreciation({ statutValidation: 'valide' }), 'bravo');
+  assert.equal(resolveExerciseAppreciation({ statutValidation: 'non_valide' }), 'a_refaire');
+  assert.equal(
+    resolveExerciseAppreciation({ statutValidation: 'valide', appreciationProf: 'bravo' }),
+    'bravo'
+  );
+  assert.equal(
+    resolveExerciseAppreciation({ statutValidation: 'non_valide', appreciationProf: 'a_refaire' }),
+    'a_refaire'
+  );
+
+  const missingChoice = validateProfExerciseReviewInput({ appreciation: '' });
+  assert.equal(missingChoice.ok, false);
+  if (!missingChoice.ok) {
+    assert.match(missingChoice.error, /Bravo.*À refaire/i);
+  }
+
+  const bravoOk = validateProfExerciseReviewInput({
+    appreciation: 'bravo',
+    remarqueProf: '  Très belle présentation !  ',
+  });
+  assert.deepEqual(bravoOk, {
+    ok: true,
+    appreciationProf: 'bravo',
+    statutValidation: 'valide',
+    remarqueProf: 'Très belle présentation !',
+  });
+
+  const retryOk = validateProfExerciseReviewInput({
+    appreciation: 'a_refaire',
+    remarqueProf: 'Corrige la formule SI.',
+  });
+  assert.deepEqual(retryOk, {
+    ok: true,
+    appreciationProf: 'a_refaire',
+    statutValidation: 'non_valide',
+    remarqueProf: 'Corrige la formule SI.',
+  });
+
+  const base: Omit<
+    StudentExerciseSubmission,
+    'id' | 'studentId' | 'statutValidation' | 'appreciationProf' | 'remarqueProf' | 'validatedAt'
+  > = {
+    lessonId: 'l-1',
+    lessonTitre: 'Excel SI',
+    eleveNom: 'BENALI',
+    elevePrenom: 'AYA',
+    classe: '2APIC',
+    groupe: 'Groupe A',
+    codeEcole: 'INFO-2026',
+    natureFichier: 'word',
+    fichier_nom: 'devoir.docx',
+    fichier_taille_ko: 24,
+    fichier_data: 'data:application/octet-stream;base64,AA==',
+    commentaireEleve: '',
+    dateEnvoi: '2026-12-10T10:00:00.000Z',
+  };
+
+  const subs: StudentExerciseSubmission[] = [
+    { ...base, id: 'p-1', studentId: 'st-1', statutValidation: '' },
+    {
+      ...base,
+      id: 'v-old',
+      studentId: 'st-1',
+      statutValidation: 'valide',
+      appreciationProf: 'bravo',
+      remarqueProf: 'Parfait !',
+      validatedAt: '2026-12-11T10:00:00.000Z',
+    },
+    {
+      ...base,
+      id: 'v-new',
+      studentId: 'st-1',
+      statutValidation: 'non_valide',
+      appreciationProf: 'a_refaire',
+      remarqueProf: 'Vérifie la cellule B2.',
+      validatedAt: '2026-12-12T10:00:00.000Z',
+    },
+    {
+      ...base,
+      id: 'v-other',
+      studentId: 'st-2',
+      statutValidation: 'valide',
+      appreciationProf: 'bravo',
+      remarqueProf: 'Top',
+      validatedAt: '2026-12-13T10:00:00.000Z',
+    },
+  ];
+
+  assert.deepEqual(
+    filterValidatedExercisesForStudent(subs, 'st-1').map((s) => s.id),
+    ['v-new', 'v-old']
+  );
+  assert.deepEqual(filterValidatedExercisesForStudent(subs, null), []);
 });
 
 test('validateAvatarOrPhotoSelection enforces choosing either an avatar or a valid photo', () => {

@@ -728,6 +728,7 @@ export default function App() {
               lessons={data.lessons}
               ateliers={data.ateliers}
               scratchProjects={data.scratchProjects}
+              exerciseSubmissions={data.exerciseSubmissions}
               formationProgress={formationProgressMap}
               onOpenFormation={handleOpenFormation}
               onSwitchStudent={handleStudentLogout}
