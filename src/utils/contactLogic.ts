@@ -52,6 +52,19 @@ export function isValidEmailOrPhone(value: string): boolean {
   return digits.length >= 8 && digits.length <= 15;
 }
 
+export function normalizeContactClassLevel(value?: string): string {
+  const trimmed = (value ?? '').trim();
+  if (
+    !trimmed ||
+    trimmed === '-- Non précisé --' ||
+    trimmed === '-- بدون تحديد --' ||
+    trimmed === '-- Not specified --'
+  ) {
+    return '';
+  }
+  return trimmed;
+}
+
 export function validateContactForm(
   input: ContactFormInput,
   lang: AppLang = 'fr'
@@ -65,8 +78,8 @@ export function validateContactForm(
       input.role === 'teacher' ||
       input.role === 'visitor'
         ? input.role
-        : 'visitor',
-    classLevel: (input.classLevel ?? '').trim(),
+        : 'student',
+    classLevel: normalizeContactClassLevel(input.classLevel),
     subject: (input.subject ?? '').replace(/\s+/g, ' ').trim(),
     message: (input.message ?? '').trim(),
   };

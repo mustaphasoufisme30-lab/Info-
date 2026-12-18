@@ -79,7 +79,7 @@ const KEYWORDS_BY_ROUTE: Record<SeoRouteKey, string> = {
   landing:
     "informatique collège, cours informatique collège, formation informatique pour élèves, formation informatique en ligne, ressources pédagogiques numériques, intelligence artificielle éducative, apprendre l'informatique pour débutants",
   contact:
-    'contact informatique collège, support élève parent, code école, Prof Mahfoud Mustapha, aide cours informatique collège',
+    'contact informatique collège, support élève, code école, Prof Mahfoud Mustapha, aide cours Word Excel',
   'formation-word':
     'cours Microsoft Word, formation Word collège, exercices informatiques corrigés, traitement de texte élèves, formation informatique en ligne',
   'formation-excel':
@@ -112,10 +112,10 @@ export function buildPageSeoConfig(
           : 'Contact & Support — Informatique Collège';
     const description =
       lang === 'ar'
-        ? 'تواصل مع أستاذ المعلوميات للحصول على رمز التلميذ أو الولي، أو لطرح أسئلتك حول دروس Word و Excel و HTML و Python والمساعدة التقنية عبر المنصة.'
+        ? 'تواصل مع أستاذ المعلوميات للحصول على رمز المدرسة أو لطرح أسئلتك حول دروس Word و Excel عبر المنصة.'
         : lang === 'en'
-          ? 'Contact the computer science teacher for student or parent access codes, questions about Word, Excel, HTML and Python courses, or technical help.'
-          : "Contactez le professeur d'informatique pour obtenir vos codes élève ou parent, poser une question sur les cours Word, Excel, HTML et Python.";
+          ? 'Contact the computer science teacher for your School Code or questions about Microsoft Word and Excel courses.'
+          : "Contactez le professeur d'informatique pour obtenir votre Code École ou poser une question sur les cours Word et Excel.";
     return {
       routeKey,
       title,

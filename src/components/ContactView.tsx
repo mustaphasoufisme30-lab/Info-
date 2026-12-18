@@ -12,7 +12,6 @@ import {
   Mail,
   School as SchoolIcon,
   Send,
-  Terminal,
   User,
 } from 'lucide-react';
 import type { FormationTrack, School, Student } from '../types';
@@ -43,13 +42,13 @@ export function ContactView({
 }: ContactViewProps) {
   const { lang, t } = useLanguage();
 
-  const schoolName = school?.nomEcole?.trim() || t.landingFooterSchoolFallback;
+  const schoolName = 'Collège Allal El Fassi';
 
   const [name, setName] = useState(() =>
     student ? `${student.prenom} ${student.nom}`.replace(/\s+/g, ' ').trim() : ''
   );
   const [contactInfo, setContactInfo] = useState('');
-  const [role, setRole] = useState<ContactRole>(() => (student ? 'student' : 'visitor'));
+  const [role, setRole] = useState<ContactRole>('student');
   const [classLevel, setClassLevel] = useState<string>(() => student?.classe ?? '');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -62,9 +61,7 @@ export function ContactView({
 
   const roleOptions: { id: ContactRole; label: string }[] = [
     { id: 'student', label: t.contactRoleStudent },
-    { id: 'parent', label: t.contactRoleParent },
     { id: 'teacher', label: t.contactRoleTeacher },
-    { id: 'visitor', label: t.contactRoleVisitor },
   ];
 
   const faqItems = [
@@ -82,12 +79,6 @@ export function ContactView({
     { id: 'word', label: t.navFormationWord, iconBg: 'bg-[#185ABD]', Icon: FileText },
     { id: 'excel', label: t.navFormationExcel, iconBg: 'bg-[#107C41]', Icon: FileSpreadsheet },
     { id: 'web', label: t.navFormationWeb, iconBg: 'bg-[#1E3A8A]', Icon: Globe },
-    {
-      id: 'python',
-      label: t.navFormationPython,
-      iconBg: 'bg-gradient-to-br from-[#306998] to-[#1E3A8A] text-[#FFD43B]',
-      Icon: Terminal,
-    },
   ];
 
   const handleSubmit = async (e: FormEvent) => {
@@ -320,7 +311,7 @@ export function ContactView({
                   <div
                     role="radiogroup"
                     aria-label={t.contactRoleLabel}
-                    className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+                    className="grid grid-cols-2 gap-2"
                   >
                     {roleOptions.map((opt) => {
                       const active = role === opt.id;
