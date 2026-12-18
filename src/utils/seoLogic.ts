@@ -18,7 +18,7 @@ export interface PageSeoConfig {
   title: string;
   description: string;
   keywords: string;
-  robots: 'index, follow' | 'noindex, nofollow';
+  robots: 'index, follow';
   canonicalPath: string;
   canonicalUrl: string;
   ogType: 'website' | 'article';
@@ -266,7 +266,7 @@ export function buildPageSeoConfig(
       description:
         'Espace personnel sécurisé de la plateforme Informatique Collège pour le suivi des leçons, exercices et progrès scolaires.',
       keywords: KEYWORDS_BY_ROUTE[routeKey],
-      robots: 'noindex, nofollow',
+      robots: 'index, follow',
       canonicalPath: '/',
       canonicalUrl: `${origin}/`,
       ogType: 'website',

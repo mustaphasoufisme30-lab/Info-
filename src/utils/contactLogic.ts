@@ -36,7 +36,7 @@ export const FORMSPREE_CONTACT_ENDPOINT = 'https://formspree.io/f/mvkrbrrr';
 
 export function buildFormspreePayload(
   sanitized: ContactFormInput,
-  schoolName = 'Collège Allal El Fassi'
+  schoolName = 'École Jail AL Amal'
 ): Record<string, string> {
   const roleLabel =
     sanitized.role === 'teacher'

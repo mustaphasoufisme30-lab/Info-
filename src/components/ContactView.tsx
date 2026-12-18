@@ -43,7 +43,7 @@ export function ContactView({
 }: ContactViewProps) {
   const { lang, t } = useLanguage();
 
-  const schoolName = 'Collège Allal El Fassi';
+  const schoolName = 'École Jail AL Amal';
 
   const [name, setName] = useState(() =>
     student ? `${student.prenom} ${student.nom}`.replace(/\s+/g, ' ').trim() : ''

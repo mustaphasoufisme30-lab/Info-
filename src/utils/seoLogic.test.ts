@@ -114,7 +114,7 @@ test('resolveSeoRouteKey separates public pages from private authenticated or pr
   );
 });
 
-test('buildPageSeoConfig emits unique indexable metadata for public routes and noindex for private routes', () => {
+test('buildPageSeoConfig emits index, follow metadata without any noindex across all routes', () => {
   const publicRoutes = [
     'landing',
     'contact',
@@ -144,7 +144,7 @@ test('buildPageSeoConfig emits unique indexable metadata for public routes and n
 
   for (const privateRoute of ['private-student', 'private-parent', 'private-prof', 'private-preview'] as const) {
     const cfg = buildPageSeoConfig(privateRoute, 'fr', 'https://example-college.vercel.app');
-    assert.equal(cfg.robots, 'noindex, nofollow');
+    assert.equal(cfg.robots, 'index, follow');
   }
 });
 

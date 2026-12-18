@@ -27,6 +27,10 @@ function resolveServerOrigin(req: express.Request): string {
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+  app.use((_req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'index, follow');
+    next();
+  });
 
   app.get('/robots.txt', (req, res) => {
     const origin = resolveServerOrigin(req);
