@@ -10,7 +10,6 @@ import {
   GraduationCap,
   HelpCircle,
   Mail,
-  MessageCircle,
   School as SchoolIcon,
   Send,
   Terminal,
@@ -19,9 +18,6 @@ import {
 import type { FormationTrack, School, Student } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import {
-  buildContactWhatsAppUrl,
-  buildDirectTeacherWhatsAppUrl,
-  formatProfWhatsAppDisplay,
   generateContactReferenceId,
   loadContactHistory,
   saveContactSubmission,
@@ -94,8 +90,6 @@ export function ContactView({
     },
   ];
 
-  const directWhatsAppUrl = buildDirectTeacherWhatsAppUrl(lang, schoolName);
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
@@ -116,7 +110,6 @@ export function ContactView({
     try {
       let referenceId = generateContactReferenceId();
       let createdAt = new Date().toISOString();
-      let whatsappUrl = buildContactWhatsAppUrl(check.sanitized, schoolName);
 
       try {
         const res = await fetch('/api/contact', {
@@ -133,7 +126,6 @@ export function ContactView({
               ok?: boolean;
               referenceId?: string;
               receivedAt?: string;
-              whatsappUrl?: string;
               error?: string;
               errors?: ContactValidationErrors;
             }
@@ -150,9 +142,8 @@ export function ContactView({
 
         if (data?.referenceId) referenceId = data.referenceId;
         if (data?.receivedAt) createdAt = data.receivedAt;
-        if (data?.whatsappUrl) whatsappUrl = data.whatsappUrl;
       } catch {
-        // Fallback smoothly to client-generated reference + direct WhatsApp link if offline
+        // Fallback smoothly to client-generated reference if offline
       }
 
       const record: ContactSubmissionRecord = {
@@ -163,7 +154,6 @@ export function ContactView({
         subject: check.sanitized.subject,
         message: check.sanitized.message,
         createdAt,
-        whatsappUrl,
       };
 
       const nextHistory = saveContactSubmission(record);
@@ -301,18 +291,6 @@ export function ContactView({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <a
-                    href={lastSubmission.whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-testid="contact-success-whatsapp-link"
-                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0D8A65] hover:bg-[#0A7555] text-white text-sm font-bold inline-flex items-center gap-2 shadow-sm transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{t.contactSuccessWhatsAppCta}</span>
-                    <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
-                  </a>
-
                   <button
                     type="button"
                     data-testid="contact-new-message-btn"
@@ -543,16 +521,6 @@ export function ContactView({
                     <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{submitting ? t.contactSubmittingBtn : t.contactSubmitBtn}</span>
                   </button>
-
-                  <a
-                    href={directWhatsAppUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[48px] px-4 py-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-900 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                    <span>{t.contactWhatsAppFormBtn}</span>
-                  </a>
                 </div>
               </form>
             )}
@@ -573,7 +541,7 @@ export function ContactView({
               </h2>
               <ul className="divide-y divide-slate-100">
                 {history.slice(0, 4).map((item) => (
-                  <li key={item.id} className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
+                  <li key={item.id} className="py-3 first:pt-0 last:pb-0">
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-slate-900 truncate">{item.subject}</p>
                       <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{item.message}</p>
@@ -581,15 +549,6 @@ export function ContactView({
                         {item.referenceId}
                       </p>
                     </div>
-                    <a
-                      href={item.whatsappUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="shrink-0 min-h-[36px] px-3 py-1.5 rounded-lg border border-emerald-200 text-xs font-bold text-emerald-800 hover:bg-emerald-50 inline-flex items-center gap-1.5"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>WhatsApp</span>
-                    </a>
                   </li>
                 ))}
               </ul>
@@ -633,7 +592,7 @@ export function ContactView({
                 </div>
               </div>
 
-              <div className="py-3 flex items-start gap-3">
+              <div className="py-3 last:pb-0 flex items-start gap-3">
                 <GraduationCap
                   className="w-4 h-4 text-[#0B73E6] shrink-0 mt-1"
                   aria-hidden="true"
@@ -645,31 +604,7 @@ export function ContactView({
                   </dd>
                 </div>
               </div>
-
-              <div className="py-3 last:pb-0 flex items-start gap-3">
-                <MessageCircle
-                  className="w-4 h-4 text-emerald-600 shrink-0 mt-1"
-                  aria-hidden="true"
-                />
-                <div>
-                  <dt className="text-xs font-semibold text-slate-500">WhatsApp</dt>
-                  <dd className="font-bold text-slate-900 mt-0.5 tabular-nums" dir="ltr">
-                    {formatProfWhatsAppDisplay()}
-                  </dd>
-                </div>
-              </div>
             </dl>
-
-            <a
-              href={directWhatsAppUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="contact-direct-whatsapp"
-              className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#0D8A65] hover:bg-[#0A7555] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
-            >
-              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t.contactDirectWhatsAppBtn}</span>
-            </a>
           </section>
 
           {/* Quick FAQ Accordion */}

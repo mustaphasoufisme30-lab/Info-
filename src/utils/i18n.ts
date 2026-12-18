@@ -354,15 +354,12 @@ export interface UiTranslations {
   contactMessagePlaceholder: string;
   contactSubmitBtn: string;
   contactSubmittingBtn: string;
-  contactWhatsAppFormBtn: string;
   contactSuccessTitle: string;
   contactSuccessBody: string;
   contactSuccessRefLabel: string;
-  contactSuccessWhatsAppCta: string;
   contactNewMessageBtn: string;
   contactDirectCardTitle: string;
   contactDirectCardSub: string;
-  contactDirectWhatsAppBtn: string;
   contactProfRoleLabel: string;
   contactSchoolLabel: string;
   contactLevelsLabel: string;
@@ -665,7 +662,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     contactBadge: 'الدعم والتواصل المباشر',
     contactPageTitle: 'التواصل مع أستاذ المعلوميات والدعم التربوي',
     contactPageSubtitle:
-      'هل تحتاج إلى رمز المدرسة أو رمز التلميذ السري، أو لديك سؤال حول دروس Word و Excel و HTML و Python؟ أرسل رسالتك هنا أو تواصل مباشرة عبر واتساب.',
+      'هل تحتاج إلى رمز المدرسة أو رمز التلميذ السري، أو لديك سؤال حول دروس Word و Excel و HTML و Python؟ أرسل رسالتك مباشرة عبر الاستمارة أسفله.',
     contactFormTitle: 'إرسال رسالة',
     contactFormSubtitle: 'املأ الاستمارة أدناه وسنجهز رسالتك للإرسال الفوري والمباشر.',
     contactNameLabel: 'الاسم الكامل *',
@@ -685,16 +682,13 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     contactMessagePlaceholder: 'اكتب سؤالك أو طلبك بوضوح هنا…',
     contactSubmitBtn: 'إرسال الرسالة',
     contactSubmittingBtn: 'جاري الإرسال…',
-    contactWhatsAppFormBtn: 'إرسال عبر واتساب',
     contactSuccessTitle: 'تم تسجيل رسالتك بنجاح',
-    contactSuccessBody: 'يمكنك متابعة الإرسال الفوري مباشرة عبر واتساب للأستاذ من خلال الزر أسفله.',
+    contactSuccessBody: 'تم تسجيل رسالتك بنجاح. احتفظ برقم المرجع أدناه لمتابعة طلبك.',
     contactSuccessRefLabel: 'رقم المرجع:',
-    contactSuccessWhatsAppCta: 'فتح المحادثة في واتساب',
     contactNewMessageBtn: 'إرسال رسالة أخرى',
     contactDirectCardTitle: 'التواصل المباشر',
     contactDirectCardSub: 'قنوات الاتصال الرسمية لمنصة Informatique Collège.',
-    contactDirectWhatsAppBtn: 'مراسلة الأستاذ على واتساب',
-    contactProfRoleLabel: 'أستاذ المعلوميات المشرف على المنصة',
+    contactProfRoleLabel: 'أستاذ المعلوميات · المسؤول التقني',
     contactSchoolLabel: 'المؤسسة التعليمية',
     contactLevelsLabel: 'المستويات المدعومة',
     contactQuickFaqTitle: 'أسئلة متكررة',
@@ -998,7 +992,7 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     contactBadge: 'Support & Accompagnement',
     contactPageTitle: 'Contacter le Professeur & Support Informatique Collège',
     contactPageSubtitle:
-      "Besoin de votre Code École, du Code Secret Parent ou d'aide sur les cours Word, Excel, HTML et Python ? Envoyez un message ou contactez directement le professeur sur WhatsApp.",
+      "Besoin de votre Code École, du Code Secret Parent ou d'aide sur les cours Word, Excel, HTML et Python ? Envoyez votre message via le formulaire ci-dessous.",
     contactFormTitle: 'Envoyer un message',
     contactFormSubtitle: 'Remplis ce formulaire pour préparer et transmettre ta demande directement.',
     contactNameLabel: 'Nom complet *',
@@ -1018,16 +1012,13 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     contactMessagePlaceholder: 'Décris clairement ta question ou ta demande…',
     contactSubmitBtn: 'Envoyer le message',
     contactSubmittingBtn: 'Envoi en cours…',
-    contactWhatsAppFormBtn: 'Envoyer via WhatsApp',
     contactSuccessTitle: 'Message enregistré avec succès',
-    contactSuccessBody: 'Tu peux aussi transmettre instantanément ce message sur le WhatsApp du professeur via le bouton ci-dessous.',
+    contactSuccessBody: 'Votre message a bien été enregistré. Conservez le numéro de référence ci-dessous pour votre suivi.',
     contactSuccessRefLabel: 'Référence :',
-    contactSuccessWhatsAppCta: 'Ouvrir dans WhatsApp',
     contactNewMessageBtn: 'Envoyer un autre message',
     contactDirectCardTitle: 'Coordonnées directes',
     contactDirectCardSub: 'Canal officiel de la plateforme pédagogique Informatique Collège.',
-    contactDirectWhatsAppBtn: 'Écrire au Prof sur WhatsApp',
-    contactProfRoleLabel: "Professeur d'Informatique · Responsable pédagogique",
+    contactProfRoleLabel: "Professeur d'Informatique · Responsable technique",
     contactSchoolLabel: 'Établissement',
     contactLevelsLabel: 'Niveaux accompagnés',
     contactQuickFaqTitle: 'Questions fréquentes',
@@ -1331,9 +1322,9 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     contactBadge: 'Support & Direct Help',
     contactPageTitle: 'Contact the Teacher & Support — Informatique Collège',
     contactPageSubtitle:
-      'Need your School Code, Parent Secret Code, or help with Microsoft Word, Excel, HTML, and Python courses? Send your message or reach the teacher directly on WhatsApp.',
+      'Need your School Code, Parent Secret Code, or help with Microsoft Word, Excel, HTML, and Python courses? Send your message using the form below.',
     contactFormTitle: 'Send a message',
-    contactFormSubtitle: 'Complete the form below to submit your request and prepare a direct WhatsApp message.',
+    contactFormSubtitle: 'Complete the form below to submit your request.',
     contactNameLabel: 'Full name *',
     contactNamePlaceholder: 'Example: Salma Bennani',
     contactInfoLabel: 'Email or phone number *',
@@ -1351,16 +1342,13 @@ export const TRANSLATIONS: Record<AppLang, UiTranslations> = {
     contactMessagePlaceholder: 'Write your question or request clearly here…',
     contactSubmitBtn: 'Send message',
     contactSubmittingBtn: 'Sending…',
-    contactWhatsAppFormBtn: 'Send via WhatsApp',
     contactSuccessTitle: 'Message recorded successfully',
-    contactSuccessBody: 'You can also send this message directly to the teacher on WhatsApp using the button below.',
+    contactSuccessBody: 'Your message has been recorded. Keep the reference number below for follow-up.',
     contactSuccessRefLabel: 'Reference:',
-    contactSuccessWhatsAppCta: 'Open in WhatsApp',
     contactNewMessageBtn: 'Send another message',
     contactDirectCardTitle: 'Direct Contact',
     contactDirectCardSub: 'Official support channel for Informatique Collège.',
-    contactDirectWhatsAppBtn: 'Message Teacher on WhatsApp',
-    contactProfRoleLabel: 'Computer Science Teacher & Platform Lead',
+    contactProfRoleLabel: 'Computer Science Teacher · Technical Lead',
     contactSchoolLabel: 'School',
     contactLevelsLabel: 'Supported levels',
     contactQuickFaqTitle: 'Frequently Asked Questions',

@@ -27,7 +27,7 @@ export interface ContactSubmissionRecord {
   subject: string;
   message: string;
   createdAt: string;
-  whatsappUrl: string;
+  whatsappUrl?: string;
 }
 
 export const CONTACT_ROUTE = '/contact';
