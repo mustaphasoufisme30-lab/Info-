@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import {
   buildContactWhatsAppUrl,
   buildDirectTeacherWhatsAppUrl,
+  buildFormspreePayload,
+  FORMSPREE_CONTACT_ENDPOINT,
   getContactPath,
   isContactRoute,
   isValidEmailOrPhone,
   loadContactHistory,
+  parseFormspreeError,
   saveContactSubmission,
   validateContactForm,
   type ContactSubmissionRecord,
@@ -62,6 +65,36 @@ test('validateContactForm detects missing or invalid fields and normalizes valid
   assert.deepEqual(valid.errors, {});
   assert.equal(valid.sanitized.name, 'Yassine Alami');
   assert.equal(valid.sanitized.subject, 'Code élève');
+});
+
+test('FORMSPREE_CONTACT_ENDPOINT, buildFormspreePayload, and parseFormspreeError work accurately', () => {
+  assert.equal(FORMSPREE_CONTACT_ENDPOINT, 'https://formspree.io/f/mvkrbrrr');
+
+  const payload = buildFormspreePayload({
+    name: 'Salma Bennani',
+    contactInfo: 'salma@example.com',
+    role: 'student',
+    classLevel: '',
+    subject: 'Code École',
+    message: 'Bonjour, je souhaite obtenir le Code École pour les cours Word.',
+  });
+
+  assert.equal(payload['Vous êtes'], 'Élève');
+  assert.equal(payload['Nom complet'], 'Salma Bennani');
+  assert.equal(payload['Niveau scolaire'], 'Non précisé');
+  assert.equal(payload['Sujet de la demande'], 'Code École');
+  assert.equal(
+    payload['Votre message'],
+    'Bonjour, je souhaite obtenir le Code École pour les cours Word.'
+  );
+  assert.equal(payload._replyto, 'salma@example.com');
+
+  assert.equal(
+    parseFormspreeError({ errors: [{ field: 'email', message: 'should be an email' }] }, 422),
+    'email : should be an email'
+  );
+  assert.equal(parseFormspreeError({ error: 'Form not found' }, 404), 'Form not found');
+  assert.equal(parseFormspreeError(null, 500), "Échec de l'envoi (HTTP 500).");
 });
 
 test('buildContactWhatsAppUrl and buildDirectTeacherWhatsAppUrl use teacher WhatsApp number', () => {

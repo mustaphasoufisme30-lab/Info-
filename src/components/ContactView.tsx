@@ -17,9 +17,10 @@ import {
 import type { FormationTrack, School, Student } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import {
+  buildFormspreePayload,
+  FORMSPREE_CONTACT_ENDPOINT,
   generateContactReferenceId,
-  loadContactHistory,
-  saveContactSubmission,
+  parseFormspreeError,
   validateContactForm,
   type ContactRole,
   type ContactSubmissionRecord,
@@ -56,7 +57,6 @@ export function ContactView({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmission, setLastSubmission] = useState<ContactSubmissionRecord | null>(null);
-  const [history, setHistory] = useState<ContactSubmissionRecord[]>(() => loadContactHistory());
   const [openFaqIdx, setOpenFaqIdx] = useState<number>(0);
 
   const roleOptions: { id: ContactRole; label: string }[] = [
@@ -99,59 +99,47 @@ export function ContactView({
     setSubmitting(true);
 
     try {
-      let referenceId = generateContactReferenceId();
-      let createdAt = new Date().toISOString();
+      const res = await fetch(FORMSPREE_CONTACT_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(buildFormspreePayload(check.sanitized, schoolName)),
+      });
 
-      try {
-        const res = await fetch('/api/contact', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...check.sanitized,
-            lang,
-            schoolName,
-          }),
-        });
-        const data = (await res.json().catch(() => null)) as
-          | {
-              ok?: boolean;
-              referenceId?: string;
-              receivedAt?: string;
-              error?: string;
-              errors?: ContactValidationErrors;
-            }
-          | null;
-
-        if (!res.ok) {
-          if (data?.errors) {
-            setErrors(data.errors);
+      const data = (await res.json().catch(() => null)) as
+        | {
+            ok?: boolean;
+            error?: string;
+            errors?: Array<{ field?: string; message?: string }>;
           }
-          setSubmitError(data?.error || 'Impossible de valider la demande.');
-          setSubmitting(false);
-          return;
-        }
+        | null;
 
-        if (data?.referenceId) referenceId = data.referenceId;
-        if (data?.receivedAt) createdAt = data.receivedAt;
-      } catch {
-        // Fallback smoothly to client-generated reference if offline
+      if (!res.ok || data?.ok === false) {
+        setSubmitError(parseFormspreeError(data, res.status));
+        return;
       }
 
       const record: ContactSubmissionRecord = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        referenceId,
+        referenceId: generateContactReferenceId(),
         name: check.sanitized.name,
         role: check.sanitized.role,
         subject: check.sanitized.subject,
         message: check.sanitized.message,
-        createdAt,
+        createdAt: new Date().toISOString(),
       };
 
-      const nextHistory = saveContactSubmission(record);
-      setHistory(nextHistory);
       setLastSubmission(record);
       setSubject('');
       setMessage('');
+    } catch (err) {
+      const realError =
+        err instanceof Error && err.message.trim()
+          ? err.message.trim()
+          : "Erreur réseau lors de l'envoi vers Formspree. Vérifie ta connexion et réessaie.";
+      setSubmitError(realError);
     } finally {
       setSubmitting(false);
     }
@@ -516,35 +504,6 @@ export function ContactView({
               </form>
             )}
           </section>
-
-          {/* Local submission history (persisted across reloads) */}
-          {history.length > 0 && (
-            <section
-              aria-labelledby="contact-history-heading"
-              data-testid="contact-history-section"
-              className="bg-white rounded-[24px] border border-blue-100/80 shadow-[0_6px_22px_rgba(15,44,103,0.04)] p-5 sm:p-6 space-y-3"
-            >
-              <h2
-                id="contact-history-heading"
-                className="font-display text-base sm:text-lg font-extrabold text-[#112A5C]"
-              >
-                {t.contactHistoryTitle}
-              </h2>
-              <ul className="divide-y divide-slate-100">
-                {history.slice(0, 4).map((item) => (
-                  <li key={item.id} className="py-3 first:pt-0 last:pb-0">
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 truncate">{item.subject}</p>
-                      <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{item.message}</p>
-                      <p className="text-[11px] font-mono text-slate-400 mt-1 tabular-nums">
-                        {item.referenceId}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </div>
 
         {/* Right Column: Direct Channels + FAQ + Public Formations */}

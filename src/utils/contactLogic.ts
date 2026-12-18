@@ -32,6 +32,65 @@ export interface ContactSubmissionRecord {
 
 export const CONTACT_ROUTE = '/contact';
 export const CONTACT_HISTORY_STORAGE_KEY = 'informatique_college_contact_history';
+export const FORMSPREE_CONTACT_ENDPOINT = 'https://formspree.io/f/mvkrbrrr';
+
+export function buildFormspreePayload(
+  sanitized: ContactFormInput,
+  schoolName = 'Collège Allal El Fassi'
+): Record<string, string> {
+  const roleLabel =
+    sanitized.role === 'teacher'
+      ? 'Prof / École'
+      : sanitized.role === 'parent'
+        ? 'Parent'
+        : sanitized.role === 'visitor'
+          ? 'Visiteur'
+          : 'Élève';
+
+  const payload: Record<string, string> = {
+    'Vous êtes': roleLabel,
+    'Nom complet': sanitized.name,
+    'E-mail ou téléphone': sanitized.contactInfo,
+    'Niveau scolaire': sanitized.classLevel?.trim() || 'Non précisé',
+    'Sujet de la demande': sanitized.subject,
+    'Votre message': sanitized.message,
+    Établissement: schoolName,
+    _subject: `[Informatique Collège] ${sanitized.subject}`,
+  };
+
+  if (sanitized.contactInfo.includes('@')) {
+    payload._replyto = sanitized.contactInfo;
+  }
+
+  return payload;
+}
+
+export function parseFormspreeError(data: unknown, status?: number): string {
+  if (data && typeof data === 'object') {
+    const obj = data as {
+      error?: unknown;
+      errors?: Array<{ field?: unknown; message?: unknown }>;
+    };
+    if (Array.isArray(obj.errors) && obj.errors.length > 0) {
+      const msgs = obj.errors
+        .map((item) => {
+          const field =
+            typeof item?.field === 'string' && item.field.trim() ? `${item.field.trim()} : ` : '';
+          const msg = typeof item?.message === 'string' ? item.message.trim() : '';
+          return msg ? `${field}${msg}` : '';
+        })
+        .filter(Boolean);
+      if (msgs.length > 0) return msgs.join(' | ');
+    }
+    if (typeof obj.error === 'string' && obj.error.trim()) {
+      return obj.error.trim();
+    }
+  }
+  if (typeof status === 'number' && status > 0) {
+    return `Échec de l'envoi (HTTP ${status}).`;
+  }
+  return "Impossible d'envoyer le message via Formspree. Vérifie ta connexion et réessaie.";
+}
 
 export function isContactRoute(pathname: string): boolean {
   const clean = (pathname || '/').trim().replace(/\/+$/, '').toLowerCase();
