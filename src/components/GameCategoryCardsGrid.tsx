@@ -4,6 +4,7 @@ import {
   GAME_CARDS_CONFIG,
   TOTAL_GAME_MAX_XP,
   type GameCardConfig,
+  type GameCategoryOverridesMap,
   type GameCategoryStatusesMap,
   type StudentGameXpProgressSummary,
 } from '../utils/gamesCardsConfig';
@@ -60,6 +61,7 @@ interface GameCategoryCardsGridProps {
   gameXpProgress: StudentGameXpProgressSummary;
   thresholds?: Record<GameCategoryId, number>;
   unlockById?: Partial<Record<GameCategoryId, GameCategoryUnlockStatus>>;
+  teacherOverrides?: GameCategoryOverridesMap;
   officialXp?: number;
   onOpenCategory: (card: GameCardConfig) => void;
   onAttemptLocked: (card: GameCardConfig) => void;
@@ -72,6 +74,7 @@ export function GameCategoryCardsGrid({
   gameXpProgress,
   thresholds,
   unlockById,
+  teacherOverrides,
   officialXp = 0,
   onOpenCategory,
   onAttemptLocked,
@@ -238,8 +241,15 @@ export function GameCategoryCardsGrid({
                           {catProgress.earnedXp} / {cardMaxXp} XP obtenus
                         </span>
                         <span className="text-slate-600">
-                          {catProgress.remainingXp} XP restants
+                          {teacherOverrides?.[card.id] === 'open'
+                            ? 'Ouverte par le prof'
+                            : `${catProgress.remainingXp} XP restants`}
                         </span>
+                      </>
+                    ) : teacherOverrides?.[card.id] === 'locked' ? (
+                      <>
+                        <span className="text-slate-600">Verrouillée par le professeur</span>
+                        <span className="text-slate-500">Seuil : {cardMaxXp} XP</span>
                       </>
                     ) : hasStudent && unlockInfo ? (
                       <>

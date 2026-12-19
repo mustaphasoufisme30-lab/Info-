@@ -42,9 +42,9 @@ import {
 import { formatShortDate } from '../utils/robotixLogic';
 import {
   GAME_CARDS_CONFIG,
-  sanitizeGameCategoryStatuses,
-  toggleSingleCategoryStatus,
-  type GameCategoryStatusesMap,
+  sanitizeGameCategoryOverrides,
+  setSingleCategoryOverride,
+  type GameCategoryOverridesMap,
 } from '../utils/gamesCardsConfig';
 import { StudentAvatar } from './StudentAvatar';
 
@@ -60,7 +60,7 @@ interface ProfGamesManagementSectionProps {
     schoolId?: string
   ) => Promise<void>;
   onUpdateSchoolGameCategoryStatuses?: (
-    statuses: GameCategoryStatusesMap,
+    statuses: GameCategoryOverridesMap,
     schoolId?: string
   ) => Promise<void>;
   onSaveCustomGameActivity?: (activity: CustomGameActivityRecord) => Promise<void>;
@@ -119,34 +119,41 @@ export function ProfGamesManagementSection({
     );
   }, [school?.gameUnlockThresholds]);
 
-  // Independent open/locked status per category (changing one never affects others)
-  const [categoryStatuses, setCategoryStatuses] = useState<GameCategoryStatusesMap>(() =>
-    sanitizeGameCategoryStatuses(school?.gameCategoryStatuses)
+  // Independent teacher override per category ('open' | 'locked' | omitted='auto' XP)
+  const [categoryOverrides, setCategoryOverrides] = useState<GameCategoryOverridesMap>(() =>
+    sanitizeGameCategoryOverrides(school?.gameCategoryStatuses)
   );
   const [savingCategoryStatusId, setSavingCategoryStatusId] = useState<GameCategoryId | null>(null);
   const [categoryStatusFeedback, setCategoryStatusFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    setCategoryStatuses(sanitizeGameCategoryStatuses(school?.gameCategoryStatuses));
+    setCategoryOverrides(sanitizeGameCategoryOverrides(school?.gameCategoryStatuses));
   }, [school?.gameCategoryStatuses]);
 
-  const handleToggleCategoryAccess = async (categoryId: GameCategoryId) => {
+  const handleSetCategoryMode = async (
+    categoryId: GameCategoryId,
+    mode: 'auto' | 'open' | 'locked'
+  ) => {
     if (!onUpdateSchoolGameCategoryStatuses) return;
-    const prev = categoryStatuses;
-    const next = toggleSingleCategoryStatus(prev, categoryId);
+    const prev = categoryOverrides;
+    const next = setSingleCategoryOverride(prev, categoryId, mode);
     const cardCfg = GAME_CARDS_CONFIG.find((c) => c.id === categoryId);
-    setCategoryStatuses(next);
+    setCategoryOverrides(next);
     setSavingCategoryStatusId(categoryId);
     setCategoryStatusFeedback(null);
     try {
       await onUpdateSchoolGameCategoryStatuses(next, school?.id);
+      const label =
+        mode === 'open'
+          ? 'Ouverte (accessible immédiatement chez les élèves)'
+          : mode === 'locked'
+          ? 'Verrouillée (bloquée immédiatement chez les élèves)'
+          : 'Automatique (selon le seuil XP officiel)';
       setCategoryStatusFeedback(
-        `${cardCfg?.order ?? ''}. ${cardCfg?.title ?? categoryId} : statut mis à jour sur « ${
-          next[categoryId] === 'open' ? 'Commencer' : 'Verrouillé'
-        } ».`
+        `${cardCfg?.order ?? ''}. ${cardCfg?.title ?? categoryId} : ${label}.`
       );
     } catch (err) {
-      setCategoryStatuses(prev);
+      setCategoryOverrides(prev);
       setCategoryStatusFeedback(
         err instanceof Error ? err.message : 'Impossible de mettre à jour le statut.'
       );
@@ -815,12 +822,13 @@ export function ProfGamesManagementSection({
           >
             <div className="space-y-1">
               <h3 className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
-                Statuts d&apos;accès indépendants des 8 catégories
+                Contrôle immédiat d&apos;accès des 8 catégories (élèves &amp; tests)
               </h3>
               <p className="text-sm text-slate-600 max-w-2xl">
-                Chaque catégorie se verrouille ou s&apos;ouvre individuellement sans modifier les
-                autres. Les cartes ouvertes affichent le bouton vert <strong>Commencer</strong> ;
-                les cartes verrouillées affichent le badge gris <strong>Verrouillé</strong>.
+                <strong>Ouvrir</strong> rend immédiatement la catégorie accessible chez tous les
+                élèves (idéal pour tester les jeux). <strong>Verrouiller</strong> la bloque
+                immédiatement chez tous les élèves. <strong>Auto (XP)</strong> applique le
+                déverrouillage automatique selon les seuils XP officiels.
               </p>
             </div>
 
@@ -836,52 +844,98 @@ export function ProfGamesManagementSection({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {GAME_CARDS_CONFIG.map((card) => {
-                const isOpen = categoryStatuses[card.id] === 'open';
+                const mode: 'auto' | 'open' | 'locked' = categoryOverrides[card.id] ?? 'auto';
                 const busy = savingCategoryStatusId === card.id;
+                const liveThreshold = sanitizeGameUnlockThresholds(school?.gameUnlockThresholds)[
+                  card.id
+                ];
                 return (
                   <div
                     key={card.id}
                     data-testid={`prof-cat-status-${card.id}`}
-                    className={`rounded-2xl border p-4 flex items-center justify-between gap-3 ${
-                      isOpen
-                        ? 'border-emerald-200 bg-emerald-50/60'
-                        : 'border-slate-200 bg-slate-50'
+                    data-mode={mode}
+                    className={`rounded-2xl border p-4 flex flex-col gap-3 ${
+                      mode === 'open'
+                        ? 'border-emerald-300 bg-emerald-50/70'
+                        : mode === 'locked'
+                        ? 'border-slate-300 bg-slate-100'
+                        : 'border-blue-200 bg-blue-50/40'
                     }`}
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="text-sm font-extrabold text-slate-900 truncate">
-                        {card.order}. {card.title}
-                      </p>
-                      <p className="text-xs text-slate-600 tabular-nums">
-                        Jusqu&apos;à {sanitizeGameUnlockThresholds(school?.gameUnlockThresholds)[card.id]} XP · Statut :{' '}
-                        <strong className={isOpen ? 'text-emerald-700' : 'text-slate-700'}>
-                          {isOpen ? 'Accessible' : 'Verrouillé'}
-                        </strong>
-                      </p>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm font-extrabold text-slate-900 truncate">
+                          {card.order}. {card.title}
+                        </p>
+                        <p className="text-xs text-slate-600 tabular-nums">
+                          Seuil : {liveThreshold} XP · Mode :{' '}
+                          <strong
+                            className={
+                              mode === 'open'
+                                ? 'text-emerald-700'
+                                : mode === 'locked'
+                                ? 'text-slate-700'
+                                : 'text-blue-700'
+                            }
+                          >
+                            {mode === 'open'
+                              ? 'Ouverte (prof)'
+                              : mode === 'locked'
+                              ? 'Verrouillée (prof)'
+                              : 'Auto (XP)'}
+                          </strong>
+                        </p>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={busy || !onUpdateSchoolGameCategoryStatuses}
-                      data-testid={`prof-cat-toggle-${card.id}`}
-                      onClick={() => void handleToggleCategoryAccess(card.id)}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-colors whitespace-nowrap disabled:opacity-60 ${
-                        isOpen
-                          ? 'bg-slate-200 hover:bg-slate-300 text-slate-800'
-                          : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                      }`}
-                    >
-                      {isOpen ? (
-                        <>
-                          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{busy ? 'Mise à jour…' : 'Verrouiller'}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{busy ? 'Mise à jour…' : 'Ouvrir'}</span>
-                        </>
-                      )}
-                    </button>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy || !onUpdateSchoolGameCategoryStatuses}
+                        data-testid={`prof-cat-open-${card.id}`}
+                        aria-pressed={mode === 'open'}
+                        onClick={() => void handleSetCategoryMode(card.id, 'open')}
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors whitespace-nowrap disabled:opacity-60 ${
+                          mode === 'open'
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                        }`}
+                      >
+                        <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Ouvrir</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busy || !onUpdateSchoolGameCategoryStatuses}
+                        data-testid={`prof-cat-lock-${card.id}`}
+                        aria-pressed={mode === 'locked'}
+                        onClick={() => void handleSetCategoryMode(card.id, 'locked')}
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors whitespace-nowrap disabled:opacity-60 ${
+                          mode === 'locked'
+                            ? 'bg-slate-800 text-white shadow-xs'
+                            : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Verrouiller</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busy || !onUpdateSchoolGameCategoryStatuses}
+                        data-testid={`prof-cat-auto-${card.id}`}
+                        aria-pressed={mode === 'auto'}
+                        onClick={() => void handleSetCategoryMode(card.id, 'auto')}
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap disabled:opacity-60 ${
+                          mode === 'auto'
+                            ? 'bg-blue-600 text-white shadow-xs'
+                            : 'bg-white border border-blue-200 text-blue-700 hover:bg-blue-50'
+                        }`}
+                      >
+                        <span>Auto (XP)</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })}

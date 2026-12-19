@@ -61,8 +61,8 @@ import {
 import { sanitizeCustomGameActivityRecord } from '../utils/gamesAdminLogic';
 import {
   computeStudentGameXpProgress,
-  sanitizeGameCategoryStatuses,
-  type GameCategoryStatusesMap,
+  sanitizeGameCategoryOverrides,
+  type GameCategoryOverridesMap,
 } from '../utils/gamesCardsConfig';
 import {
   assertAuthenticatedProfUser,
@@ -195,7 +195,7 @@ export function useRobotixData() {
               ? sanitizeGameUnlockThresholds(d.data().gameUnlockThresholds)
               : undefined,
             gameCategoryStatuses: d.data().gameCategoryStatuses
-              ? sanitizeGameCategoryStatuses(d.data().gameCategoryStatuses)
+              ? sanitizeGameCategoryOverrides(d.data().gameCategoryStatuses)
               : undefined,
           }))
         );
@@ -2174,14 +2174,15 @@ export function useRobotixData() {
   );
 
   /**
-   * Updates centralized independent open/locked statuses for the 8 game categories on `schools/{id}`.
-   * Changing one category never mutates the others. Strictly prof-only.
+   * Updates explicit teacher overrides ('open' | 'locked') for individual game categories on `schools/{id}`.
+   * Categories omitted from the map follow automatic XP unlocking. Strictly prof-only.
+   * Uses mergeFields so removing an override ('auto') cleanly deletes that key in Firestore.
    */
   const updateSchoolGameCategoryStatuses = useCallback(
-    async (statuses: GameCategoryStatusesMap | Record<string, unknown>, schoolId?: string) => {
+    async (statuses: GameCategoryOverridesMap | Record<string, unknown>, schoolId?: string) => {
       const id = schoolId || 'ecole_principale';
       requireProfAuthForWrite('modifier le statut des catégories de jeux et défis');
-      const normalized = sanitizeGameCategoryStatuses(statuses);
+      const normalized = sanitizeGameCategoryOverrides(statuses);
       setFirestoreError(null);
       try {
         await setDoc(
@@ -2189,7 +2190,7 @@ export function useRobotixData() {
           {
             gameCategoryStatuses: normalized,
           },
-          { merge: true }
+          { mergeFields: ['gameCategoryStatuses'] }
         );
       } catch (error) {
         reportWriteError(

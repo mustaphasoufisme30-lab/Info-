@@ -56,8 +56,8 @@ import {
   GAME_CARDS_CONFIG,
   computeGameRoundXpAward,
   computeStudentGameXpProgress,
+  resolveEffectiveCategoryStatuses,
   type GameCardConfig,
-  type GameCategoryStatusesMap,
 } from '../utils/gamesCardsConfig';
 import { GameCategoryCardsGrid } from './GameCategoryCardsGrid';
 
@@ -172,13 +172,19 @@ export function GamesView({
     return map;
   }, [unlockState.categories]);
 
-  const categoryStatuses = useMemo<GameCategoryStatusesMap>(() => {
-    const out = {} as GameCategoryStatusesMap;
-    for (const st of unlockState.categories) {
-      out[st.id] = student && st.unlocked ? 'open' : 'locked';
-    }
-    return out;
-  }, [student, unlockState.categories]);
+  // Teacher overrides take immediate precedence over automatic XP unlocking:
+  // - 'open'   => accessible immediately for students & game tests (even if XP < threshold)
+  // - 'locked' => locked immediately for students (even if XP >= threshold)
+  // - unset    => automatic XP unlocking (e.g. Hiba Mahfoud with 47 XP auto-unlocks Culture 40 XP)
+  const { statuses: categoryStatuses, overrides: teacherOverrides } = useMemo(
+    () =>
+      resolveEffectiveCategoryStatuses({
+        hasStudent: Boolean(student),
+        unlockById,
+        teacherOverrides: school?.gameCategoryStatuses,
+      }),
+    [student, unlockById, school?.gameCategoryStatuses]
+  );
 
   // Dedicated gameXp progress synced dynamically with live teacher thresholds
   const gameXpProgress = useMemo(
@@ -225,7 +231,9 @@ export function GamesView({
     return evaluation.unlockedBadges.length;
   }, [student, results, ateliers, scratchProjects]);
 
-  const canPlaySelected = Boolean(student && categoryStatuses[selectedCategory] === 'open');
+  // Playable whenever effective status is 'open' (either teacher explicitly opened it for testing,
+  // or logged-in student met the XP threshold). Saving XP still strictly requires a connected student.
+  const canPlaySelected = categoryStatuses[selectedCategory] === 'open';
 
   const activeCategoryDef = useMemo(
     () => getCategoryById(selectedCategory),
@@ -602,6 +610,7 @@ export function GamesView({
           gameXpProgress={gameXpProgress}
           thresholds={unlockState.thresholds}
           unlockById={unlockById}
+          teacherOverrides={teacherOverrides}
           officialXp={officialXp}
           onOpenCategory={handleOpenCard}
           onAttemptLocked={handleAttemptLockedCard}
@@ -611,6 +620,7 @@ export function GamesView({
         {lockedCardNotice && (() => {
           const info = unlockById[lockedCardNotice.id];
           const requiredXp = info?.threshold ?? unlockState.thresholds[lockedCardNotice.id];
+          const lockedByTeacher = teacherOverrides[lockedCardNotice.id] === 'locked';
           return (
             <div
               role="status"
@@ -623,12 +633,17 @@ export function GamesView({
                   <strong>
                     {lockedCardNotice.order}. {lockedCardNotice.title} ({requiredXp} XP)
                   </strong>{' '}
-                  est encore verrouillée.{' '}
-                  {!student ? (
-                    'Connecte-toi avec ton compte élève pour vérifier tes XP officiels et débloquer automatiquement tes catégories.'
+                  {lockedByTeacher ? (
+                    <>
+                      est actuellement <strong>verrouillée par le professeur</strong>. Choisis une
+                      catégorie affichant le bouton vert <strong>Commencer</strong>.
+                    </>
+                  ) : !student ? (
+                    'est verrouillée. Connecte-toi avec ton compte élève pour vérifier tes XP officiels et débloquer automatiquement tes catégories.'
                   ) : info?.hasEnoughXpButBlocked && info.blockedByOrder !== null ? (
                     <>
-                      Même avec <strong>{officialXp} XP</strong>, débloque d&apos;abord{' '}
+                      est encore verrouillée. Même avec <strong>{officialXp} XP</strong>, débloque
+                      d&apos;abord{' '}
                       <strong>
                         {info.blockedByOrder}. {info.blockedByCategoryTitle} (
                         {info.blockedByThreshold} XP)
@@ -637,7 +652,8 @@ export function GamesView({
                     </>
                   ) : (
                     <>
-                      Tu as <strong>{officialXp} XP</strong> officiels : il te manque encore{' '}
+                      est encore verrouillée. Tu as <strong>{officialXp} XP</strong> officiels : il
+                      te manque encore{' '}
                       <strong className="tabular-nums">{info?.xpMissing ?? requiredXp} XP</strong>{' '}
                       pour la débloquer automatiquement.
                     </>

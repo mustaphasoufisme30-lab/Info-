@@ -243,6 +243,77 @@ export function sanitizeGameCategoryStatuses(raw: unknown): GameCategoryStatuses
   return out;
 }
 
+export type GameCategoryOverrideStatus = 'open' | 'locked';
+export type GameCategoryOverridesMap = Partial<Record<GameCategoryId, GameCategoryOverrideStatus>>;
+
+/**
+ * Safely reads ONLY explicit teacher overrides ('open' | 'locked') from Firestore
+ * (`schools/{id}.gameCategoryStatuses`). Categories omitted or set to 'auto' follow
+ * automatic XP unlocking (`officialXp >= threshold` sequentially 1 -> 8).
+ */
+export function sanitizeGameCategoryOverrides(raw: unknown): GameCategoryOverridesMap {
+  const out: GameCategoryOverridesMap = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return out;
+  }
+  const source = raw as Record<string, unknown>;
+  for (const cfg of GAME_CARDS_CONFIG) {
+    const val = source[cfg.id];
+    if (val === 'open' || val === 'locked') {
+      out[cfg.id] = val;
+    }
+  }
+  return out;
+}
+
+/**
+ * Resolves the effective live access status ('open' | 'locked') for all 8 categories:
+ * 1. Explicit teacher override 'open' -> ALWAYS 'open' (accessible immediately, even for testing).
+ * 2. Explicit teacher override 'locked' -> ALWAYS 'locked' (blocked immediately for students, even if XP >= threshold).
+ * 3. No override ('auto') -> follows automatic XP unlock for logged-in students (else 'locked').
+ */
+export function resolveEffectiveCategoryStatuses(input: {
+  hasStudent: boolean;
+  unlockById: Partial<Record<GameCategoryId, { unlocked: boolean }>>;
+  teacherOverrides?: unknown;
+}): {
+  statuses: GameCategoryStatusesMap;
+  overrides: GameCategoryOverridesMap;
+} {
+  const overrides = sanitizeGameCategoryOverrides(input.teacherOverrides);
+  const statuses = {} as GameCategoryStatusesMap;
+
+  for (const cfg of GAME_CARDS_CONFIG) {
+    const override = overrides[cfg.id];
+    if (override === 'open') {
+      statuses[cfg.id] = 'open';
+    } else if (override === 'locked') {
+      statuses[cfg.id] = 'locked';
+    } else {
+      statuses[cfg.id] = input.hasStudent && input.unlockById[cfg.id]?.unlocked ? 'open' : 'locked';
+    }
+  }
+
+  return { statuses, overrides };
+}
+
+/**
+ * Updates ONE category override independently ('open', 'locked', or 'auto' to remove override).
+ */
+export function setSingleCategoryOverride(
+  current: GameCategoryOverridesMap,
+  categoryId: GameCategoryId,
+  mode: 'auto' | 'open' | 'locked'
+): GameCategoryOverridesMap {
+  const next: GameCategoryOverridesMap = { ...current };
+  if (mode === 'auto') {
+    delete next[categoryId];
+  } else {
+    next[categoryId] = mode;
+  }
+  return next;
+}
+
 /**
  * Toggles ONE category status independently without altering any other category.
  */

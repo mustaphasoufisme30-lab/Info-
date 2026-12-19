@@ -7,7 +7,10 @@ import {
   TOTAL_GAME_MAX_XP,
   computeGameRoundXpAward,
   computeStudentGameXpProgress,
+  resolveEffectiveCategoryStatuses,
+  sanitizeGameCategoryOverrides,
   sanitizeGameCategoryStatuses,
+  setSingleCategoryOverride,
   toggleSingleCategoryStatus,
 } from './gamesCardsConfig';
 
@@ -138,4 +141,59 @@ test('prevents duplicate XP on replayed challenges and enforces dynamic teacher 
   assert.equal(capped.totalEarnedXp, 2000);
   assert.equal(capped.totalRemainingXp, 0);
   assert.equal(capped.overallPercent, 100);
+});
+
+test('teacher open/locked overrides take immediate effect for students while auto follows official XP', () => {
+  // Student Hiba Mahfoud with 47 XP -> only culture (40 XP) unlocked automatically
+  const unlockById = {
+    culture: { unlocked: true },
+    html_css: { unlocked: false },
+    scratch: { unlocked: false },
+    python: { unlocked: false },
+    excel: { unlocked: false },
+    robotique: { unlocked: false },
+    cybersecurite: { unlocked: false },
+    logique: { unlocked: false },
+  };
+
+  // No overrides -> auto XP applies
+  const autoRes = resolveEffectiveCategoryStatuses({
+    hasStudent: true,
+    unlockById,
+    teacherOverrides: undefined,
+  });
+  assert.equal(autoRes.statuses.culture, 'open');
+  assert.equal(autoRes.statuses.python, 'locked');
+
+  // Teacher opens Python for testing -> immediately open even for 0 XP student or visitor
+  const withPythonOpen = setSingleCategoryOverride(autoRes.overrides, 'python', 'open');
+  const openRes = resolveEffectiveCategoryStatuses({
+    hasStudent: false,
+    unlockById,
+    teacherOverrides: withPythonOpen,
+  });
+  assert.equal(openRes.statuses.python, 'open');
+  assert.equal(openRes.statuses.culture, 'locked'); // no student connected -> auto stays locked
+
+  // Teacher locks Culture -> immediately locked even for Hiba (47 XP >= 40 XP)
+  const withCultureLocked = setSingleCategoryOverride(withPythonOpen, 'culture', 'locked');
+  const lockedRes = resolveEffectiveCategoryStatuses({
+    hasStudent: true,
+    unlockById,
+    teacherOverrides: withCultureLocked,
+  });
+  assert.equal(lockedRes.statuses.culture, 'locked');
+  assert.equal(lockedRes.statuses.python, 'open');
+  assert.equal(lockedRes.statuses.html_css, 'locked');
+
+  // Teacher returns Culture back to auto -> Hiba (47 XP) gets Culture unlocked again immediately
+  const backToAuto = setSingleCategoryOverride(withCultureLocked, 'culture', 'auto');
+  assert.equal('culture' in sanitizeGameCategoryOverrides(backToAuto), false);
+  const restoredRes = resolveEffectiveCategoryStatuses({
+    hasStudent: true,
+    unlockById,
+    teacherOverrides: backToAuto,
+  });
+  assert.equal(restoredRes.statuses.culture, 'open');
+  assert.equal(restoredRes.statuses.python, 'open');
 });
