@@ -7,6 +7,7 @@ import {
   type GameCategoryStatusesMap,
   type StudentGameXpProgressSummary,
 } from '../utils/gamesCardsConfig';
+import type { GameCategoryUnlockStatus } from '../utils/gamesUnlockLogic';
 
 import imgCultureBlue from '../assets/images/card_culture_blue_1797690250893.jpg';
 import imgHtmlCssGreen from '../assets/images/card_htmlcss_green_1797690251192.jpg';
@@ -57,6 +58,9 @@ interface GameCategoryCardsGridProps {
   selectedCategory: GameCategoryId;
   hasStudent: boolean;
   gameXpProgress: StudentGameXpProgressSummary;
+  thresholds?: Record<GameCategoryId, number>;
+  unlockById?: Partial<Record<GameCategoryId, GameCategoryUnlockStatus>>;
+  officialXp?: number;
   onOpenCategory: (card: GameCardConfig) => void;
   onAttemptLocked: (card: GameCardConfig) => void;
 }
@@ -66,12 +70,17 @@ export function GameCategoryCardsGrid({
   selectedCategory,
   hasStudent,
   gameXpProgress,
+  thresholds,
+  unlockById,
+  officialXp = 0,
   onOpenCategory,
   onAttemptLocked,
 }: GameCategoryCardsGridProps) {
+  const effectiveTotalMaxXp = gameXpProgress.totalMaxXp || TOTAL_GAME_MAX_XP;
+
   return (
     <div className="space-y-5">
-      {/* Total gameXp summary bar (strictly capped at 1 200 XP) */}
+      {/* Total gameXp summary bar (synced live with teacher thresholds) */}
       <div
         data-testid="games-total-xp-banner"
         className="max-w-[1160px] mx-auto rounded-2xl bg-gradient-to-r from-[#0B73E6]/8 via-white to-emerald-500/8 border border-blue-200/80 px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
@@ -84,13 +93,13 @@ export function GameCategoryCardsGrid({
             <p className="text-xs sm:text-sm font-extrabold text-[#112A5C]">
               Total XP Jeux &amp; Défis :{' '}
               <span className="text-blue-700 tabular-nums">
-                {gameXpProgress.totalEarnedXp} / {TOTAL_GAME_MAX_XP.toLocaleString('fr-FR')} XP
+                {gameXpProgress.totalEarnedXp} / {effectiveTotalMaxXp.toLocaleString('fr-FR')} XP
               </span>
             </p>
             <p className="text-[11px] sm:text-xs text-slate-600">
               {hasStudent
-                ? `Il reste ${gameXpProgress.totalRemainingXp.toLocaleString('fr-FR')} XP à gagner sur les 8 catégories · Les notes scolaires /20 ne sont jamais modifiées.`
-                : `Jusqu'à ${TOTAL_GAME_MAX_XP.toLocaleString('fr-FR')} XP disponibles sur les 8 catégories · Connecte-toi pour enregistrer ta progression.`}
+                ? `Ton total officiel : ${officialXp} XP · Les catégories se débloquent automatiquement dès que le seuil XP est atteint.`
+                : `Seuils de 40 XP à ${Math.max(...GAME_CARDS_CONFIG.map((c) => thresholds?.[c.id] ?? c.maxXp)).toLocaleString('fr-FR')} XP · Connecte-toi pour débloquer automatiquement tes jeux.`}
             </p>
           </div>
         </div>
@@ -117,8 +126,16 @@ export function GameCategoryCardsGrid({
           const isOpen = statuses[card.id] === 'open';
           const isSelected = isOpen && selectedCategory === card.id;
           const catProgress = gameXpProgress.byCategory[card.id];
+          const cardMaxXp = thresholds?.[card.id] ?? catProgress.maxXp ?? card.maxXp;
+          const unlockInfo = unlockById?.[card.id];
           const illustration = CARD_ILLUSTRATIONS[card.id];
           const theme = card.theme;
+
+          const barPercent = isOpen
+            ? catProgress.percent
+            : hasStudent && unlockInfo
+            ? unlockInfo.progressPercent
+            : 0;
 
           return (
             <article
@@ -126,11 +143,11 @@ export function GameCategoryCardsGrid({
               data-testid={`games-cat-${card.order}-${card.id}`}
               data-status={isOpen ? 'open' : 'locked'}
               data-unlocked={isOpen ? 'true' : 'false'}
-              data-max-xp={card.maxXp}
+              data-max-xp={cardMaxXp}
               onClick={() => (isOpen ? onOpenCategory(card) : onAttemptLocked(card))}
               role="group"
-              aria-label={`${card.order}. ${card.title} — Jusqu'à ${card.maxXp} XP — ${
-                isOpen ? 'Accessible' : 'Verrouillé'
+              aria-label={`${card.order}. ${card.title} — Jusqu'à ${cardMaxXp} XP — ${
+                isOpen ? 'Débloquée' : 'Verrouillé'
               }`}
               className={`group relative rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all duration-200 cursor-pointer ${
                 isOpen
@@ -140,7 +157,7 @@ export function GameCategoryCardsGrid({
                   : 'bg-gradient-to-br from-slate-100 via-slate-50 to-slate-200/80 border-slate-300 shadow-sm opacity-90'
               }`}
             >
-              {/* Header: numbered circle in top-left + bold title + max XP pill */}
+              {/* Header: numbered circle in top-left + bold title + live max XP pill */}
               <div className="p-4 sm:p-5 pb-3 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -174,7 +191,7 @@ export function GameCategoryCardsGrid({
                     }`}
                   >
                     <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500 shrink-0" aria-hidden="true" />
-                    <span>Jusqu&apos;à {card.maxXp} XP</span>
+                    <span>Jusqu&apos;à {cardMaxXp} XP</span>
                   </span>
                 </div>
 
@@ -212,15 +229,35 @@ export function GameCategoryCardsGrid({
                   )}
                 </div>
 
-                {/* Per-category XP progress */}
+                {/* Per-category XP progress (game XP when open; official XP threshold progress when locked) */}
                 <div className="space-y-1.5 pt-1">
                   <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums">
-                    <span className={isOpen ? 'text-slate-700' : 'text-slate-500'}>
-                      {catProgress.earnedXp} / {card.maxXp} XP obtenus
-                    </span>
-                    <span className={isOpen ? 'text-slate-600' : 'text-slate-500'}>
-                      {catProgress.remainingXp} XP restants
-                    </span>
+                    {isOpen ? (
+                      <>
+                        <span className="text-slate-700">
+                          {catProgress.earnedXp} / {cardMaxXp} XP obtenus
+                        </span>
+                        <span className="text-slate-600">
+                          {catProgress.remainingXp} XP restants
+                        </span>
+                      </>
+                    ) : hasStudent && unlockInfo ? (
+                      <>
+                        <span className="text-slate-600">
+                          {Math.min(officialXp, cardMaxXp)} / {cardMaxXp} XP officiels
+                        </span>
+                        <span className="text-slate-600">
+                          {unlockInfo.hasEnoughXpButBlocked && unlockInfo.blockedByOrder !== null
+                            ? `Après l'étape ${unlockInfo.blockedByOrder}`
+                            : `Encore ${unlockInfo.xpMissing} XP`}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-slate-500">Seuil : {cardMaxXp} XP officiels</span>
+                        <span className="text-slate-500">Auto-déverrouillage</span>
+                      </>
+                    )}
                   </div>
                   <div
                     className={`h-2 rounded-full overflow-hidden ${
@@ -231,7 +268,7 @@ export function GameCategoryCardsGrid({
                       className={`h-full rounded-full transition-all duration-300 ${
                         isOpen ? theme.progressFillClass : 'bg-slate-400'
                       }`}
-                      style={{ width: `${catProgress.percent}%` }}
+                      style={{ width: `${barPercent}%` }}
                     />
                   </div>
                 </div>

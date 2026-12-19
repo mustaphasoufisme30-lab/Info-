@@ -32,7 +32,7 @@ function makeRecord(overrides: Partial<GameResultRecord> & { id: string }): Game
   };
 }
 
-test('defines exactly 8 cards in order with exact max XP totaling 1 200 XP', () => {
+test('defines exactly 8 cards in order with exact XP thresholds totaling 2 000 XP', () => {
   assert.equal(GAME_CARDS_CONFIG.length, 8);
   assert.deepEqual(
     GAME_CARDS_CONFIG.map((c) => c.order),
@@ -40,9 +40,9 @@ test('defines exactly 8 cards in order with exact max XP totaling 1 200 XP', () 
   );
   assert.deepEqual(
     GAME_CARDS_CONFIG.map((c) => c.maxXp),
-    [100, 150, 150, 200, 150, 200, 150, 100]
+    [40, 100, 160, 220, 280, 340, 400, 460]
   );
-  assert.equal(TOTAL_GAME_MAX_XP, 1200);
+  assert.equal(TOTAL_GAME_MAX_XP, 2000);
   assert.deepEqual(
     GAME_CARDS_CONFIG.map((c) => c.colorKey),
     ['bleu', 'vert', 'orange', 'violet', 'turquoise', 'violet', 'vert', 'bleu']
@@ -100,24 +100,31 @@ test('anti-cheat awards 0 XP for unfinished or 0% rounds', () => {
   );
 });
 
-test('prevents duplicate XP on replayed challenges and enforces per-category & 1 200 XP caps', () => {
-  // Repeating the exact same (culture, 1APIC, facile) 5 times MUST count only ONCE (20 XP)
+test('prevents duplicate XP on replayed challenges and enforces dynamic teacher thresholds & total cap', () => {
+  // Repeating the exact same (culture, 1APIC, facile) 4 times MUST count only ONCE (20 XP)
   const records: GameResultRecord[] = [
     makeRecord({ id: 'a1', categoryId: 'culture', level: '1APIC', difficulty: 'facile', percent: 67 }),
     makeRecord({ id: 'a2', categoryId: 'culture', level: '1APIC', difficulty: 'facile', percent: 100 }),
     makeRecord({ id: 'a3', categoryId: 'culture', level: '1APIC', difficulty: 'facile', percent: 100 }),
     makeRecord({ id: 'a4', categoryId: 'culture', level: '1APIC', difficulty: 'facile', percent: 100 }),
-    // Push culture far beyond its 100 XP cap using distinct combos / spoofed gameXpEarned
+    // Push culture far beyond its 40 XP default cap using spoofed gameXpEarned
     makeRecord({ id: 'a5', categoryId: 'culture', level: '1APIC', difficulty: 'moyen', gameXpEarned: 999 }),
   ];
 
   const summary = computeStudentGameXpProgress(records);
-  assert.equal(summary.byCategory.culture.earnedXp, 100);
+  assert.equal(summary.byCategory.culture.earnedXp, 40);
   assert.equal(summary.byCategory.culture.remainingXp, 0);
   assert.equal(summary.byCategory.culture.percent, 100);
-  assert.equal(summary.totalEarnedXp, 100);
+  assert.equal(summary.totalEarnedXp, 40);
+  assert.equal(summary.totalMaxXp, 2000);
 
-  // Even if every category reports 9999 spoofed XP, total strictly caps at 1 200 XP
+  // If teacher updates Culture informatique threshold from 40 to 80 XP, card cap & total update immediately
+  const customSummary = computeStudentGameXpProgress(records, { culture: 80 });
+  assert.equal(customSummary.byCategory.culture.maxXp, 80);
+  assert.equal(customSummary.byCategory.culture.earnedXp, 80);
+  assert.equal(customSummary.totalMaxXp, 2040);
+
+  // Even if every category reports 9999 spoofed XP, total strictly caps at 2 000 XP by default
   const massive = GAME_CARDS_CONFIG.map((cfg, idx) =>
     makeRecord({
       id: `m_${idx}`,
@@ -128,7 +135,7 @@ test('prevents duplicate XP on replayed challenges and enforces per-category & 1
     })
   );
   const capped = computeStudentGameXpProgress(massive);
-  assert.equal(capped.totalEarnedXp, 1200);
+  assert.equal(capped.totalEarnedXp, 2000);
   assert.equal(capped.totalRemainingXp, 0);
   assert.equal(capped.overallPercent, 100);
 });

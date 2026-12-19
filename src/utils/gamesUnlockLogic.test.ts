@@ -15,13 +15,13 @@ test('exact 8 categories order and default XP thresholds match specification', (
     GAME_CATEGORIES.map((c) => ({ order: c.order, id: c.id, threshold: DEFAULT_GAME_UNLOCK_THRESHOLDS[c.id] })),
     [
       { order: 1, id: 'culture', threshold: 40 },
-      { order: 2, id: 'html_css', threshold: 60 },
-      { order: 3, id: 'scratch', threshold: 80 },
-      { order: 4, id: 'python', threshold: 240 },
-      { order: 5, id: 'excel', threshold: 160 },
-      { order: 6, id: 'robotique', threshold: 120 },
+      { order: 2, id: 'html_css', threshold: 100 },
+      { order: 3, id: 'scratch', threshold: 160 },
+      { order: 4, id: 'python', threshold: 220 },
+      { order: 5, id: 'excel', threshold: 280 },
+      { order: 6, id: 'robotique', threshold: 340 },
       { order: 7, id: 'cybersecurite', threshold: 400 },
-      { order: 8, id: 'logique', threshold: 320 },
+      { order: 8, id: 'logique', threshold: 460 },
     ]
   );
 });
@@ -45,7 +45,18 @@ test('39.5 XP does not unlock Culture informatique; missing 0.5 XP', () => {
   assert.equal(result.nextLockedCategory?.progressPercent, 99);
 });
 
-test('exact user example: 200 XP unlocks 1..3 ONLY, blocks Excel (160) & Robotique (120) behind Python (240)', () => {
+test('exact user example: Hiba Mahfoud (47 XP) automatically unlocks Culture informatique (40 XP) only', () => {
+  const result = computeGameCategoryUnlocks({ officialXp: 47 });
+  assert.deepEqual(result.unlockedIds, ['culture']);
+  assert.deepEqual(result.newlyUnlockedIds, ['culture']);
+  assert.equal(result.unlockedCount, 1);
+  assert.equal(result.needsPersistenceSync, true);
+  assert.equal(result.nextLockedCategory?.id, 'html_css');
+  assert.equal(result.nextLockedCategory?.threshold, 100);
+  assert.equal(result.nextLockedCategory?.xpMissing, 53);
+});
+
+test('200 XP unlocks 1..2 ONLY (Culture 40 & HTML/CSS 100); Scratch (160) unlocked too -> 1..3 unlocked, Python (220) next', () => {
   const result = computeGameCategoryUnlocks({ officialXp: 200 });
 
   assert.deepEqual(result.unlockedIds, ['culture', 'html_css', 'scratch']);
@@ -55,35 +66,22 @@ test('exact user example: 200 XP unlocks 1..3 ONLY, blocks Excel (160) & Robotiq
 
   const byId = Object.fromEntries(result.categories.map((c) => [c.id, c]));
 
-  // Python (240) is the next category to unlock
+  // Python (220) is the next category to unlock
   assert.equal(byId.python.unlocked, false);
   assert.equal(byId.python.isNextToUnlock, true);
-  assert.equal(byId.python.xpMissing, 40);
-  assert.equal(byId.python.progressPercent, 83);
+  assert.equal(byId.python.xpMissing, 20);
+  assert.equal(byId.python.progressPercent, 91);
   assert.equal(byId.python.hasEnoughXpButBlocked, false);
 
-  // Excel (160) has enough XP (200 >= 160) but MUST remain locked behind Python!
   assert.equal(byId.excel.unlocked, false);
-  assert.equal(byId.excel.hasEnoughXpButBlocked, true);
   assert.equal(byId.excel.blockedByCategoryId, 'python');
-  assert.equal(byId.excel.blockedByOrder, 4);
-
-  // Robotique (120) has enough XP (200 >= 120) but MUST remain locked behind Python!
   assert.equal(byId.robotique.unlocked, false);
-  assert.equal(byId.robotique.hasEnoughXpButBlocked, true);
-  assert.equal(byId.robotique.blockedByCategoryId, 'python');
-  assert.equal(byId.robotique.blockedByOrder, 4);
-
-  // Cybersecurite (400) and Logique (320) are also locked
   assert.equal(byId.cybersecurite.unlocked, false);
-  assert.equal(byId.cybersecurite.hasEnoughXpButBlocked, false);
-  assert.equal(byId.cybersecurite.blockedByCategoryId, 'python');
   assert.equal(byId.logique.unlocked, false);
-  assert.equal(byId.logique.blockedByCategoryId, 'python');
 });
 
-test('240 XP automatically unlocks Python (240), Excel (160) and Robotique (120) together in order', () => {
-  const result = computeGameCategoryUnlocks({ officialXp: 240 });
+test('340 XP unlocks 1..6 in order (up to Robotique 340); Cybersécurité (400) is next', () => {
+  const result = computeGameCategoryUnlocks({ officialXp: 340 });
   assert.deepEqual(result.unlockedIds, [
     'culture',
     'html_css',
@@ -95,26 +93,27 @@ test('240 XP automatically unlocks Python (240), Excel (160) and Robotique (120)
   assert.equal(result.unlockedCount, 6);
   assert.equal(result.nextLockedCategory?.id, 'cybersecurite');
   assert.equal(result.nextLockedCategory?.threshold, 400);
-  assert.equal(result.nextLockedCategory?.xpMissing, 160);
+  assert.equal(result.nextLockedCategory?.xpMissing, 60);
 });
 
-test('400 XP unlocks all 8 categories including Logique (320)', () => {
-  const result = computeGameCategoryUnlocks({ officialXp: 400 });
+test('460 XP unlocks all 8 categories including Logique et algorithmes (460)', () => {
+  const result = computeGameCategoryUnlocks({ officialXp: 460 });
   assert.equal(result.allUnlocked, true);
   assert.equal(result.unlockedCount, 8);
   assert.equal(result.nextLockedCategory, null);
 });
 
-test('399 XP blocks Logique (320) behind Cybersécurité (400)', () => {
-  const result = computeGameCategoryUnlocks({ officialXp: 399 });
-  assert.equal(result.unlockedCount, 6);
+test('sequential rule still blocks later category if teacher lowers its threshold below an earlier locked category', () => {
+  const result = computeGameCategoryUnlocks({
+    officialXp: 180,
+    thresholds: { python: 300, excel: 150 },
+  });
   const byId = Object.fromEntries(result.categories.map((c) => [c.id, c]));
-  assert.equal(byId.cybersecurite.isNextToUnlock, true);
-  assert.equal(byId.cybersecurite.xpMissing, 1);
-  assert.equal(byId.logique.unlocked, false);
-  assert.equal(byId.logique.hasEnoughXpButBlocked, true);
-  assert.equal(byId.logique.blockedByCategoryId, 'cybersecurite');
-  assert.equal(byId.logique.blockedByOrder, 7);
+  assert.equal(byId.python.isNextToUnlock, true);
+  assert.equal(byId.excel.unlocked, false);
+  assert.equal(byId.excel.hasEnoughXpButBlocked, true);
+  assert.equal(byId.excel.blockedByCategoryId, 'python');
+  assert.equal(byId.excel.blockedByOrder, 4);
 });
 
 test('permanent unlocks are preserved even if XP drops or teacher raises thresholds', () => {
@@ -169,7 +168,7 @@ test('teacher threshold validation accepts valid integers and rejects invalid in
     assert.equal(valid.thresholds.html_css, 50);
     assert.equal(valid.thresholds.scratch, 0);
     assert.equal(valid.thresholds.python, 300);
-    assert.equal(valid.thresholds.excel, 160);
+    assert.equal(valid.thresholds.excel, 280);
   }
 
   assert.equal(validateGameUnlockThresholds({ culture: -5 }).ok, false);
@@ -187,7 +186,7 @@ test('sanitizeGameUnlockThresholds falls back to defaults for bad values', () =>
     robotique: 60000,
   });
   assert.equal(sanitized.culture, 25);
-  assert.equal(sanitized.python, 240);
+  assert.equal(sanitized.python, 220);
   assert.equal(sanitized.excel, 0);
   assert.equal(sanitized.robotique, 50000);
   assert.equal(sanitized.cybersecurite, 400);

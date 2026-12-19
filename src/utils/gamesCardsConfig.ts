@@ -1,6 +1,11 @@
 import type { GameResultRecord, NiveauClasse } from '../types';
 import type { GameCategoryId } from './gamesSessionLogic';
 import type { GameDifficulty } from './gamesLogic';
+import {
+  DEFAULT_GAME_UNLOCK_THRESHOLDS,
+  sanitizeGameUnlockThresholds,
+  type GameUnlockThresholds,
+} from './gamesUnlockLogic';
 
 export type GameCategoryAccessStatus = 'open' | 'locked';
 export type GameCategoryStatusesMap = Record<GameCategoryId, GameCategoryAccessStatus>;
@@ -96,7 +101,8 @@ const CARD_THEMES: Record<GameCardColorKey, GameCardVisualTheme> = {
 
 /**
  * Exact 8 cards configuration in required order.
- * Total maximum game XP = 100 + 150 + 150 + 200 + 150 + 200 + 150 + 100 = 1 200 XP.
+ * Default XP values match official thresholds:
+ * 40 + 100 + 160 + 220 + 280 + 340 + 400 + 460 = 2 000 XP.
  */
 export const GAME_CARDS_CONFIG: GameCardConfig[] = [
   {
@@ -105,7 +111,7 @@ export const GAME_CARDS_CONFIG: GameCardConfig[] = [
     title: 'Culture informatique',
     description: "Matériel, logiciels, système d'exploitation et réseaux.",
     colorKey: 'bleu',
-    maxXp: 100,
+    maxXp: DEFAULT_GAME_UNLOCK_THRESHOLDS.culture,
     defaultStatus: 'open',
     theme: CARD_THEMES.bleu,
   },
@@ -115,7 +121,7 @@ export const GAME_CARDS_CONFIG: GameCardConfig[] = [
     title: 'Défis HTML / CSS',
     description: 'Compléter du code et créer des pages Web.',
     colorKey: 'vert',
-    maxXp: 150,
+    maxXp: DEFAULT_GAME_UNLOCK_THRESHOLDS.html_css,
     defaultStatus: 'open',
     theme: CARD_THEMES.vert,
   },
@@ -125,7 +131,7 @@ export const GAME_CARDS_CONFIG: GameCardConfig[] = [
     title: 'Défis Scratch',
     description: 'Programmer des animations et résoudre des problèmes.',
     colorKey: 'orange',
-    maxXp: 150,
+    maxXp: DEFAULT_GAME_UNLOCK_THRESHOLDS.scratch,
     defaultStatus: 'open',
     theme: CARD_THEMES.orange,
   },
@@ -135,7 +141,7 @@ export const GAME_CARDS_CONFIG: GameCardConfig[] = [
     title: 'Défis Python',
     description: 'Variables, conditions, boucles et algorithmes.',
     colorKey: 'violet',
-    maxXp: 200,
+    maxXp: DEFAULT_GAME_UNLOCK_THRESHOLDS.python,
     defaultStatus: 'locked',
     theme: CARD_THEMES.violet,
   },
@@ -145,7 +151,7 @@ export const GAME_CARDS_CONFIG: GameCardConfig[] = [
     title: 'Défis Excel',
     description: 'Formules, calculs, tableaux et fonctions.',
     colorKey: 'turquoise',
-    maxXp: 150,
+    maxXp: DEFAULT_GAME_UNLOCK_THRESHOLDS.excel,
     defaultStatus: 'open',
     theme: CARD_THEMES.turquoise,
   },
@@ -155,7 +161,7 @@ export const GAME_CARDS_CONFIG: GameCardConfig[] = [
     title: 'Robotique',
     description: 'Programmer un robot et résoudre des missions.',
     colorKey: 'violet',
-    maxXp: 200,
+    maxXp: DEFAULT_GAME_UNLOCK_THRESHOLDS.robotique,
     defaultStatus: 'locked',
     theme: CARD_THEMES.violet,
   },
@@ -165,7 +171,7 @@ export const GAME_CARDS_CONFIG: GameCardConfig[] = [
     title: 'Cybersécurité',
     description: 'Mots de passe, phishing et sécurité Internet.',
     colorKey: 'vert',
-    maxXp: 150,
+    maxXp: DEFAULT_GAME_UNLOCK_THRESHOLDS.cybersecurite,
     defaultStatus: 'locked',
     theme: CARD_THEMES.vert,
   },
@@ -175,13 +181,28 @@ export const GAME_CARDS_CONFIG: GameCardConfig[] = [
     title: 'Logique et algorithmes',
     description: 'Énigmes, organigrammes et raisonnement.',
     colorKey: 'bleu',
-    maxXp: 100,
+    maxXp: DEFAULT_GAME_UNLOCK_THRESHOLDS.logique,
     defaultStatus: 'locked',
     theme: CARD_THEMES.bleu,
   },
 ];
 
 export const TOTAL_GAME_MAX_XP = GAME_CARDS_CONFIG.reduce((sum, c) => sum + c.maxXp, 0);
+
+/**
+ * Returns the live XP cap/threshold per category synced with teacher overrides (`schools/{id}.gameUnlockThresholds`).
+ */
+export function getEffectiveCategoryXpThresholds(rawThresholds?: unknown): GameUnlockThresholds {
+  return sanitizeGameUnlockThresholds(rawThresholds);
+}
+
+/**
+ * Computes the total XP sum across all 8 categories using live teacher-configured thresholds.
+ */
+export function getEffectiveTotalGameMaxXp(rawThresholds?: unknown): number {
+  const map = sanitizeGameUnlockThresholds(rawThresholds);
+  return GAME_CARDS_CONFIG.reduce((sum, c) => sum + map[c.id], 0);
+}
 
 export const GAME_CATEGORY_MAX_XP_MAP: Record<GameCategoryId, number> = GAME_CARDS_CONFIG.reduce(
   (acc, c) => {
@@ -266,6 +287,7 @@ export function computeGameRoundXpAward(input: {
   difficulty: GameDifficulty;
   percent: number;
   completed: boolean;
+  thresholds?: unknown;
 }): number {
   if (!input.completed) return 0;
   const pct = Number(input.percent);
@@ -273,7 +295,10 @@ export function computeGameRoundXpAward(input: {
   const clampedPct = Math.min(100, Math.max(0, pct));
   const baseMax = DIFFICULTY_MAX_REWARD[input.difficulty] ?? 20;
   const raw = Math.round((baseMax * clampedPct) / 100);
-  const catCap = GAME_CATEGORY_MAX_XP_MAP[input.categoryId] ?? 100;
+  const thresholdMap = input.thresholds
+    ? sanitizeGameUnlockThresholds(input.thresholds)
+    : GAME_CATEGORY_MAX_XP_MAP;
+  const catCap = thresholdMap[input.categoryId] ?? 40;
   return Math.max(0, Math.min(catCap, raw));
 }
 
@@ -298,13 +323,16 @@ export interface StudentGameXpProgressSummary {
 /**
  * Aggregates student `gameXp` / `game_progress` from completed `game_results`:
  * - Strictly deduplicated by unique `(categoryId, level, difficulty)` keeping only the BEST reward.
- * - Strictly capped per category (100/150/150/200/150/200/150/100).
- * - Strictly capped globally at 1 200 XP.
+ * - Uses live teacher-configured thresholds when provided (defaults: 40/100/160/220/280/340/400/460, total 2 000 XP).
  * - NEVER modifies school grades, /20 average, evaluations, workshops, or existing badges.
  */
 export function computeStudentGameXpProgress(
-  records: GameResultRecord[]
+  records: GameResultRecord[],
+  rawThresholds?: unknown
 ): StudentGameXpProgressSummary {
+  const effectiveThresholds = sanitizeGameUnlockThresholds(rawThresholds);
+  const totalMaxXp = GAME_CARDS_CONFIG.reduce((sum, c) => sum + effectiveThresholds[c.id], 0);
+
   // Best XP earned per unique challenge combo (prevents infinite replay farming)
   const bestByRewardKey = new Map<string, { categoryId: GameCategoryId; xp: number }>();
 
@@ -324,6 +352,7 @@ export function computeStudentGameXpProgress(
             difficulty,
             percent: r.percent,
             completed: true,
+            thresholds: effectiveThresholds,
           });
     if (computedXp <= 0) continue;
 
@@ -347,27 +376,28 @@ export function computeStudentGameXpProgress(
   let totalEarned = 0;
 
   for (const cfg of GAME_CARDS_CONFIG) {
-    const cappedCatXp = Math.min(cfg.maxXp, Math.max(0, rawByCat[cfg.id].xp));
-    const roomLeftGlobal = Math.max(0, TOTAL_GAME_MAX_XP - totalEarned);
+    const catMax = effectiveThresholds[cfg.id];
+    const cappedCatXp = Math.min(catMax, Math.max(0, rawByCat[cfg.id].xp));
+    const roomLeftGlobal = Math.max(0, totalMaxXp - totalEarned);
     const finalCatXp = Math.min(cappedCatXp, roomLeftGlobal);
     totalEarned += finalCatXp;
 
     byCategory[cfg.id] = {
       categoryId: cfg.id,
       earnedXp: finalCatXp,
-      maxXp: cfg.maxXp,
-      remainingXp: Math.max(0, cfg.maxXp - finalCatXp),
-      percent: cfg.maxXp > 0 ? Math.min(100, Math.round((finalCatXp / cfg.maxXp) * 100)) : 0,
+      maxXp: catMax,
+      remainingXp: Math.max(0, catMax - finalCatXp),
+      percent: catMax > 0 ? Math.min(100, Math.round((finalCatXp / catMax) * 100)) : 0,
       completedCombosCount: rawByCat[cfg.id].count,
     };
   }
 
   return {
-    totalEarnedXp: Math.min(TOTAL_GAME_MAX_XP, totalEarned),
-    totalMaxXp: TOTAL_GAME_MAX_XP,
-    totalRemainingXp: Math.max(0, TOTAL_GAME_MAX_XP - totalEarned),
+    totalEarnedXp: Math.min(totalMaxXp, totalEarned),
+    totalMaxXp,
+    totalRemainingXp: Math.max(0, totalMaxXp - totalEarned),
     overallPercent:
-      TOTAL_GAME_MAX_XP > 0 ? Math.min(100, Math.round((totalEarned / TOTAL_GAME_MAX_XP) * 100)) : 0,
+      totalMaxXp > 0 ? Math.min(100, Math.round((totalEarned / totalMaxXp) * 100)) : 0,
     rewardKeys: Array.from(bestByRewardKey.keys()).sort(),
     byCategory,
   };

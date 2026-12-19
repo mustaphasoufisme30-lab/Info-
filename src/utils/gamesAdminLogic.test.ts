@@ -102,8 +102,8 @@ test('admin overview computes official XP, sequential unlocks, and isolated game
 
   // Salma official XP = 100 (atelier) + 20 (eval) = 120 XP (NOT stale 999)
   assert.equal(salma.officialXp, 120);
-  // Sequential rule: 40 (culture), 60 (html_css), 80 (scratch) unlocked; python (240) locked; excel/robotique blocked!
-  assert.deepEqual(salma.unlockState.unlockedIds, ['culture', 'html_css', 'scratch']);
+  // Sequential rule: 40 (culture) and 100 (html_css) unlocked; scratch (160) locked
+  assert.deepEqual(salma.unlockState.unlockedIds, ['culture', 'html_css']);
   assert.equal(salma.rewardsSummary.totalChallenges, 1);
   assert.equal(salma.rewardsSummary.totalStars, 3);
   assert.equal(salma.bestPercentOverall, 100);

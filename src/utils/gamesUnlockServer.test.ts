@@ -248,7 +248,7 @@ test('allows authorized teacher to update thresholds and rejects invalid values'
   assert.equal(ok.status, 200);
   assert.equal(mock.state.schoolThresholds?.culture, 30);
   assert.equal(mock.state.schoolThresholds?.python, 200);
-  assert.equal(mock.state.schoolThresholds?.excel, 160);
+  assert.equal(mock.state.schoolThresholds?.excel, 280);
 });
 
 test('blocks students from resetting game progress', async () => {

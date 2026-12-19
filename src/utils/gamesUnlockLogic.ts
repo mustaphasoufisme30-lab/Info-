@@ -10,23 +10,23 @@ export const MAX_GAME_UNLOCK_XP = 50_000;
 /**
  * Official default XP thresholds in exact sequential unlock order:
  * 1. Culture informatique : 40 XP
- * 2. HTML/CSS : 60 XP
- * 3. Scratch : 80 XP
- * 4. Python : 240 XP
- * 5. Excel : 160 XP
- * 6. Robotique : 120 XP
+ * 2. HTML / CSS : 100 XP
+ * 3. Scratch : 160 XP
+ * 4. Python : 220 XP
+ * 5. Excel : 280 XP
+ * 6. Robotique : 340 XP
  * 7. Cybersécurité : 400 XP
- * 8. Logique et algorithmes : 320 XP
+ * 8. Logique et algorithmes : 460 XP
  */
 export const DEFAULT_GAME_UNLOCK_THRESHOLDS: Record<GameCategoryId, number> = {
   culture: 40,
-  html_css: 60,
-  scratch: 80,
-  python: 240,
-  excel: 160,
-  robotique: 120,
+  html_css: 100,
+  scratch: 160,
+  python: 220,
+  excel: 280,
+  robotique: 340,
   cybersecurite: 400,
-  logique: 320,
+  logique: 460,
 };
 
 export const VALID_GAME_CATEGORY_IDS: GameCategoryId[] = GAME_CATEGORIES.map((c) => c.id);

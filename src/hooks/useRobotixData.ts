@@ -144,6 +144,7 @@ export function useRobotixData() {
   const recherchesRef = useRef<StudentRechercheWork[]>([]);
   const scratchProjectsRef = useRef<ScratchProject[]>([]);
   const gameResultsRef = useRef<GameResultRecord[]>([]);
+  const schoolsRef = useRef<School[]>([]);
   studentsRef.current = students;
   resultsRef.current = results;
   ateliersRef.current = ateliers;
@@ -151,6 +152,7 @@ export function useRobotixData() {
   recherchesRef.current = recherches;
   scratchProjectsRef.current = scratchProjects;
   gameResultsRef.current = gameResults;
+  schoolsRef.current = schools;
 
   useEffect(() => {
     let active = true;
@@ -2260,7 +2262,10 @@ export function useRobotixData() {
               r.studentId === record.studentId ||
               Boolean(record.studentUid && r.studentUid && r.studentUid === record.studentUid)
           );
-          const progress = computeStudentGameXpProgress(studentRecords);
+          const progress = computeStudentGameXpProgress(
+            studentRecords,
+            schoolsRef.current[0]?.gameUnlockThresholds
+          );
           const byCategoryPayload: Record<string, number> = {};
           for (const [k, v] of Object.entries(progress.byCategory)) {
             byCategoryPayload[k] = v.earnedXp;

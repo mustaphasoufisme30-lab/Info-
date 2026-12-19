@@ -853,7 +853,7 @@ export function ProfGamesManagementSection({
                         {card.order}. {card.title}
                       </p>
                       <p className="text-xs text-slate-600 tabular-nums">
-                        Jusqu&apos;à {card.maxXp} XP · Statut :{' '}
+                        Jusqu&apos;à {sanitizeGameUnlockThresholds(school?.gameUnlockThresholds)[card.id]} XP · Statut :{' '}
                         <strong className={isOpen ? 'text-emerald-700' : 'text-slate-700'}>
                           {isOpen ? 'Accessible' : 'Verrouillé'}
                         </strong>

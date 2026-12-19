@@ -54,11 +54,10 @@ import {
 } from '../utils/gamesRewardsLogic';
 import {
   GAME_CARDS_CONFIG,
-  TOTAL_GAME_MAX_XP,
   computeGameRoundXpAward,
   computeStudentGameXpProgress,
-  sanitizeGameCategoryStatuses,
   type GameCardConfig,
+  type GameCategoryStatusesMap,
 } from '../utils/gamesCardsConfig';
 import { GameCategoryCardsGrid } from './GameCategoryCardsGrid';
 
@@ -134,18 +133,6 @@ export function GamesView({
     [studentGameResults]
   );
 
-  // Independent centralized open/locked status per category
-  const categoryStatuses = useMemo(
-    () => sanitizeGameCategoryStatuses(school?.gameCategoryStatuses),
-    [school?.gameCategoryStatuses]
-  );
-
-  // Dedicated isolated gameXp progress (strictly capped at 1 200 XP)
-  const gameXpProgress = useMemo(
-    () => computeStudentGameXpProgress(studentGameResults),
-    [studentGameResults]
-  );
-
   // Automatically sync level selector to the connected student's class
   useEffect(() => {
     if (student?.classe && GAME_LEVELS.includes(student.classe)) {
@@ -173,6 +160,30 @@ export function GamesView({
         persistedUnlockedIds: student?.unlockedGameCategories,
       }),
     [officialXp, school?.gameUnlockThresholds, student?.unlockedGameCategories]
+  );
+
+  // Automatic unlock status per category: unlocks as soon as the student earns the official XP threshold
+  // (e.g. Hiba Mahfoud with 47 XP automatically unlocks Culture informatique at 40 XP)
+  const unlockById = useMemo(() => {
+    const map = {} as Record<GameCategoryId, GameCategoryUnlockStatus>;
+    for (const st of unlockState.categories) {
+      map[st.id] = st;
+    }
+    return map;
+  }, [unlockState.categories]);
+
+  const categoryStatuses = useMemo<GameCategoryStatusesMap>(() => {
+    const out = {} as GameCategoryStatusesMap;
+    for (const st of unlockState.categories) {
+      out[st.id] = student && st.unlocked ? 'open' : 'locked';
+    }
+    return out;
+  }, [student, unlockState.categories]);
+
+  // Dedicated gameXp progress synced dynamically with live teacher thresholds
+  const gameXpProgress = useMemo(
+    () => computeStudentGameXpProgress(studentGameResults, school?.gameUnlockThresholds),
+    [studentGameResults, school?.gameUnlockThresholds]
   );
 
   // Silently ask the server to verify official Firestore XP & permanently persist newly unlocked categories
@@ -580,7 +591,7 @@ export function GamesView({
             Les 8 catégories dans l&apos;ordre
           </h2>
           <p className="text-xs text-slate-600 font-medium tabular-nums">
-            Jusqu&apos;à {TOTAL_GAME_MAX_XP.toLocaleString('fr-FR')} XP Jeux &amp; Défis · Statuts indépendants
+            Jusqu&apos;à {gameXpProgress.totalMaxXp.toLocaleString('fr-FR')} XP · Déverrouillage automatique selon tes XP
           </p>
         </div>
 
@@ -589,37 +600,60 @@ export function GamesView({
           selectedCategory={selectedCategory}
           hasStudent={Boolean(student)}
           gameXpProgress={gameXpProgress}
+          thresholds={unlockState.thresholds}
+          unlockById={unlockById}
+          officialXp={officialXp}
           onOpenCategory={handleOpenCard}
           onAttemptLocked={handleAttemptLockedCard}
         />
 
         {/* Clear explanatory feedback when clicking a locked category (never grants access) */}
-        {lockedCardNotice && (
-          <div
-            role="status"
-            data-testid="games-locked-notice"
-            className="max-w-[1160px] mx-auto rounded-2xl border border-slate-300 bg-slate-100 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-800"
-          >
-            <div className="flex items-start gap-2.5 min-w-0">
-              <Lock className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" aria-hidden="true" />
-              <p className="leading-snug">
-                <strong>
-                  {lockedCardNotice.order}. {lockedCardNotice.title}
-                </strong>{' '}
-                est actuellement <strong>verrouillée</strong> par le professeur. Choisis une
-                catégorie affichant le bouton vert <strong>Commencer</strong> pour jouer dès
-                maintenant.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setLockedCardNotice(null)}
-              className="text-xs font-bold text-slate-600 hover:text-slate-900 underline whitespace-nowrap"
+        {lockedCardNotice && (() => {
+          const info = unlockById[lockedCardNotice.id];
+          const requiredXp = info?.threshold ?? unlockState.thresholds[lockedCardNotice.id];
+          return (
+            <div
+              role="status"
+              data-testid="games-locked-notice"
+              className="max-w-[1160px] mx-auto rounded-2xl border border-slate-300 bg-slate-100 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-800"
             >
-              Fermer
-            </button>
-          </div>
-        )}
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Lock className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="leading-snug">
+                  <strong>
+                    {lockedCardNotice.order}. {lockedCardNotice.title} ({requiredXp} XP)
+                  </strong>{' '}
+                  est encore verrouillée.{' '}
+                  {!student ? (
+                    'Connecte-toi avec ton compte élève pour vérifier tes XP officiels et débloquer automatiquement tes catégories.'
+                  ) : info?.hasEnoughXpButBlocked && info.blockedByOrder !== null ? (
+                    <>
+                      Même avec <strong>{officialXp} XP</strong>, débloque d&apos;abord{' '}
+                      <strong>
+                        {info.blockedByOrder}. {info.blockedByCategoryTitle} (
+                        {info.blockedByThreshold} XP)
+                      </strong>
+                      .
+                    </>
+                  ) : (
+                    <>
+                      Tu as <strong>{officialXp} XP</strong> officiels : il te manque encore{' '}
+                      <strong className="tabular-nums">{info?.xpMissing ?? requiredXp} XP</strong>{' '}
+                      pour la débloquer automatiquement.
+                    </>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLockedCardNotice(null)}
+                className="text-xs font-bold text-slate-600 hover:text-slate-900 underline whitespace-nowrap"
+              >
+                Fermer
+              </button>
+            </div>
+          );
+        })()}
 
         {/* Legacy notice safeguard if triggered */}
         {lockedNotice && !lockedCardNotice && (
@@ -677,6 +711,7 @@ export function GamesView({
                 difficulty: selectedDifficulty,
                 percent: tempRecord.percent,
                 completed: true,
+                thresholds: school?.gameUnlockThresholds,
               });
               const finalRecord: GameResultRecord = {
                 ...buildGameResultRecord({
