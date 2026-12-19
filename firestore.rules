@@ -20,7 +20,9 @@ service cloud.firestore {
         && (!('assistantDailyLimit' in request.resource.data)
             || isValidDailyLimit(request.resource.data.assistantDailyLimit))
         && (!('gameUnlockThresholds' in request.resource.data)
-            || request.resource.data.gameUnlockThresholds is map);
+            || request.resource.data.gameUnlockThresholds is map)
+        && (!('gameCategoryStatuses' in request.resource.data)
+            || request.resource.data.gameCategoryStatuses is map);
       allow delete: if isProf();
     }
 
@@ -115,6 +117,22 @@ service cloud.firestore {
         && request.resource.data.stars >= 0
         && request.resource.data.stars <= 3;
       allow update: if false;
+      allow delete: if isProf();
+    }
+
+    // Activités et questions personnalisées des jeux (lecture publique, écriture professeur uniquement)
+    match /custom_game_activities/{activityId} {
+      allow read: if true;
+      allow create, update, delete: if isProf();
+    }
+
+    // Progression XP des jeux (plafonnée à 1 200 XP, strictement séparée des notes scolaires /20)
+    match /game_progress/{studentId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.studentId is string
+        && request.resource.data.totalGameXp is number
+        && request.resource.data.totalGameXp >= 0
+        && request.resource.data.totalGameXp <= 1200;
       allow delete: if isProf();
     }
 

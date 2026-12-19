@@ -250,3 +250,78 @@ test('allows authorized teacher to update thresholds and rejects invalid values'
   assert.equal(mock.state.schoolThresholds?.python, 200);
   assert.equal(mock.state.schoolThresholds?.excel, 160);
 });
+
+test('blocks students from resetting game progress', async () => {
+  const mock = makeMockFirestore({});
+  const res = await handleGamesUnlockRequest(
+    { action: 'reset_game_progress', studentId: 'stu_1' },
+    baseEnv,
+    { authorization: 'Bearer student-token' },
+    {
+      fetchFn: mock.fetchFn,
+      verifyIdTokenFn: async () => ({ uid: STUDENT_UID, email: 'eleve@example.com' }),
+      getServiceAccountTokenFn: async () => 'sa-token',
+    }
+  );
+  assert.equal(res.status, 403);
+  assert.equal(mock.state.commits.length, 0);
+});
+
+test('allows authorized teacher to reset ONLY game_results docs for a student', async () => {
+  const deletedDocs: string[] = [];
+  const fetchFn: typeof fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input.toString();
+    if (url.endsWith(':runQuery')) {
+      const parsed = JSON.parse(String(init?.body ?? '{}'));
+      assert.equal(parsed?.structuredQuery?.from?.[0]?.collectionId, 'game_results');
+      return new Response(
+        JSON.stringify([
+          {
+            document: {
+              name: 'projects/info-f6979/databases/(default)/documents/game_results/gr_1',
+            },
+          },
+          {
+            document: {
+              name: 'projects/info-f6979/databases/(default)/documents/game_results/gr_2',
+            },
+          },
+          {
+            // Defensive check: server ignores anything outside game_results
+            document: {
+              name: 'projects/info-f6979/databases/(default)/documents/students/stu_1',
+            },
+          },
+        ]),
+        { status: 200 }
+      );
+    }
+    if (url.endsWith(':commit')) {
+      const parsed = JSON.parse(String(init?.body ?? '{}'));
+      for (const write of parsed.writes as Array<{ delete?: string }>) {
+        if (write.delete) deletedDocs.push(write.delete);
+      }
+      return new Response(JSON.stringify({ writeResults: [{}, {}] }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const res = await handleGamesUnlockRequest(
+    { action: 'reset_game_progress', studentId: 'stu_1' },
+    baseEnv,
+    { authorization: 'Bearer prof-token' },
+    {
+      fetchFn,
+      verifyIdTokenFn: async () => ({ uid: 'prof-uid', email: PROF_EMAIL }),
+      getServiceAccountTokenFn: async () => 'sa-token',
+    }
+  );
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.deletedCount, 2);
+  assert.deepEqual(deletedDocs, [
+    'projects/info-f6979/databases/(default)/documents/game_results/gr_1',
+    'projects/info-f6979/databases/(default)/documents/game_results/gr_2',
+  ]);
+});
+

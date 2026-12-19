@@ -25,6 +25,7 @@ export interface School {
   codeEcole: string;
   assistantDailyLimit?: number;
   gameUnlockThresholds?: Record<string, number>;
+  gameCategoryStatuses?: Record<string, 'open' | 'locked'>;
 }
 
 export interface StudentRequest {
@@ -280,5 +281,45 @@ export interface GameResultRecord {
   details: GameAttemptDetail[];
   attemptKey: string;
   completedAt: string;
+  gameXpEarned?: number;
 }
 
+export interface GameProgressRecord {
+  studentId: string;
+  studentUid?: string;
+  totalGameXp: number;
+  byCategory: Record<string, { earnedXp: number; maxXp: number; remainingXp: number; completedCombosCount: number }>;
+  rewardKeys: string[];
+  updatedAt: string;
+}
+
+export interface CustomGameActivityRecord {
+  id: string;
+  category:
+    | 'culture'
+    | 'html_css'
+    | 'scratch'
+    | 'python'
+    | 'excel'
+    | 'robotique'
+    | 'cybersecurite'
+    | 'logique';
+  level: NiveauClasse;
+  difficulty: 'facile' | 'moyen' | 'difficile';
+  kind: 'mcq' | 'fill_code';
+  title: string;
+  instruction: string;
+  explanation: string;
+  prompt?: string;
+  codeSnippet?: string;
+  options?: string[];
+  correctIndex?: number;
+  codeBefore?: string;
+  codeAfter?: string;
+  placeholder?: string;
+  canonicalAnswer?: string;
+  acceptedAnswers?: string[];
+  inputLabel?: string;
+  updatedAt: string;
+  updatedBy?: string;
+}

@@ -26,10 +26,13 @@ import {
   Bot,
   RotateCcw,
   Trophy,
+  Gamepad2,
 } from 'lucide-react';
 import type {
   Atelier,
+  CustomGameActivityRecord,
   ExerciseTeacherAppreciation,
+  GameResultRecord,
   GroupeClasse,
   Lesson,
   NiveauClasse,
@@ -43,6 +46,7 @@ import type {
   StudentRechercheWork,
   StudentRequest,
 } from '../types';
+import { ProfGamesManagementSection } from './ProfGamesManagementSection';
 import { GAME_CATEGORIES } from '../utils/gamesSessionLogic';
 import {
   DEFAULT_GAME_UNLOCK_THRESHOLDS,
@@ -168,10 +172,21 @@ interface ProfDashboardViewProps {
     thresholds: Record<string, number | string>,
     schoolId?: string
   ) => Promise<void>;
+  onUpdateSchoolGameCategoryStatuses?: (
+    statuses: Record<string, 'open' | 'locked'>,
+    schoolId?: string
+  ) => Promise<void>;
   onUpdateStudentAiQuota?: (
     studentId: string,
     params: { aiQuotaLimit?: number | null; resetToday?: boolean }
   ) => Promise<void>;
+  gameResults?: GameResultRecord[];
+  customGameActivities?: CustomGameActivityRecord[];
+  onSaveCustomGameActivity?: (activity: CustomGameActivityRecord) => Promise<void>;
+  onDeleteCustomGameActivity?: (activityId: string) => Promise<void>;
+  onResetStudentGameProgress?: (
+    studentId: string
+  ) => Promise<{ ok: boolean; deletedCount: number; viaServer: boolean }>;
   profEmail: string | null;
   onLogoutProf: () => Promise<void> | void;
 }
@@ -183,6 +198,7 @@ type ProfSection =
   | 'requests'
   | 'ateliers'
   | 'exercices'
+  | 'games'
   | 'ai-quotas'
   | 'settings';
 
@@ -197,6 +213,8 @@ export function ProfDashboardView({
   exerciseSubmissions,
   recherches,
   scratchProjects = [],
+  gameResults = [],
+  customGameActivities = [],
   onSaveSchool,
   onAcceptRequest,
   onRefuseRequest,
@@ -216,7 +234,11 @@ export function ProfDashboardView({
   onDeleteScratchProject,
   onUpdateSchoolAssistantLimit,
   onUpdateSchoolGameThresholds,
+  onUpdateSchoolGameCategoryStatuses,
   onUpdateStudentAiQuota,
+  onSaveCustomGameActivity,
+  onDeleteCustomGameActivity,
+  onResetStudentGameProgress,
   profEmail,
   onLogoutProf,
 }: ProfDashboardViewProps) {
@@ -834,6 +856,21 @@ export function ProfDashboardView({
         >
           <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
           <span>Exercices à valider ({pendingExerciseSubmissions.length})</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-testid="prof-tab-games"
+          aria-selected={section === 'games'}
+          onClick={() => setSection('games')}
+          className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-colors ${
+            section === 'games'
+              ? 'bg-blue-600 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Gamepad2 className="w-4 h-4" aria-hidden="true" />
+          <span>Jeux et défis ({gameResults.length})</span>
         </button>
         <button
           type="button"
@@ -2238,6 +2275,23 @@ export function ProfDashboardView({
             )}
           </section>
         </div>
+      )}
+
+      {/* SECTION GESTION DES JEUX ET DÉFIS INFORMATIQUES */}
+      {section === 'games' && (
+        <ProfGamesManagementSection
+          students={students}
+          results={results}
+          school={currentSchool}
+          gameResults={gameResults}
+          customGameActivities={customGameActivities}
+          profEmail={profEmail}
+          onUpdateSchoolGameThresholds={onUpdateSchoolGameThresholds}
+          onUpdateSchoolGameCategoryStatuses={onUpdateSchoolGameCategoryStatuses}
+          onSaveCustomGameActivity={onSaveCustomGameActivity}
+          onDeleteCustomGameActivity={onDeleteCustomGameActivity}
+          onResetStudentGameProgress={onResetStudentGameProgress}
+        />
       )}
 
       {/* SECTION ASSISTANT IA : QUOTAS JOURNALIERS PAR ÉLÈVE */}

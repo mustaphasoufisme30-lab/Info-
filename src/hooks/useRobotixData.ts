@@ -20,6 +20,7 @@ import {
 import type {
   Atelier,
   AvatarKey,
+  CustomGameActivityRecord,
   Exercise,
   GameResultRecord,
   ExerciseFileNature,
@@ -57,6 +58,12 @@ import {
   deduplicateGameResults,
   sanitizeGameResultRecord,
 } from '../utils/gamesRewardsLogic';
+import { sanitizeCustomGameActivityRecord } from '../utils/gamesAdminLogic';
+import {
+  computeStudentGameXpProgress,
+  sanitizeGameCategoryStatuses,
+  type GameCategoryStatusesMap,
+} from '../utils/gamesCardsConfig';
 import {
   assertAuthenticatedProfUser,
   buildRechercheRecordFields,
@@ -101,6 +108,7 @@ export interface RobotixDataState {
   recherches: StudentRechercheWork[];
   scratchProjects: ScratchProject[];
   gameResults: GameResultRecord[];
+  customGameActivities: CustomGameActivityRecord[];
   loading: boolean;
   firestoreWarning: string | null;
   firestoreError: string | null;
@@ -119,6 +127,7 @@ export function useRobotixData() {
   const [recherches, setRecherches] = useState<StudentRechercheWork[]>([]);
   const [scratchProjects, setScratchProjects] = useState<ScratchProject[]>([]);
   const [gameResults, setGameResults] = useState<GameResultRecord[]>([]);
+  const [customGameActivities, setCustomGameActivities] = useState<CustomGameActivityRecord[]>([]);
   const [loadedFlags, setLoadedFlags] = useState({
     schools: false,
     students: false,
@@ -182,6 +191,9 @@ export function useRobotixData() {
             assistantDailyLimit: parseOptionalDailyQuotaLimit(d.data().assistantDailyLimit),
             gameUnlockThresholds: d.data().gameUnlockThresholds
               ? sanitizeGameUnlockThresholds(d.data().gameUnlockThresholds)
+              : undefined,
+            gameCategoryStatuses: d.data().gameCategoryStatuses
+              ? sanitizeGameCategoryStatuses(d.data().gameCategoryStatuses)
               : undefined,
           }))
         );
@@ -583,6 +595,25 @@ export function useRobotixData() {
       }
     );
 
+    const unsubCustomGameActivities = onSnapshot(
+      collection(db, 'custom_game_activities'),
+      (snap) => {
+        const list: CustomGameActivityRecord[] = [];
+        for (const d of snap.docs) {
+          const parsed = sanitizeCustomGameActivityRecord(
+            d.id,
+            d.data() as Record<string, unknown>
+          );
+          if (parsed) list.push(parsed);
+        }
+        list.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+        setCustomGameActivities(list);
+      },
+      () => {
+        // Non-blocking fallback when live Firestore rules for custom_game_activities are not deployed yet
+      }
+    );
+
     return () => {
       active = false;
       window.clearTimeout(loadingFallbackTimer);
@@ -598,6 +629,7 @@ export function useRobotixData() {
       unsubRecherches();
       unsubScratchProjects();
       unsubGameResults();
+      unsubCustomGameActivities();
     };
   }, []);
 
@@ -2139,6 +2171,36 @@ export function useRobotixData() {
     [requireProfAuthForWrite, reportWriteError]
   );
 
+  /**
+   * Updates centralized independent open/locked statuses for the 8 game categories on `schools/{id}`.
+   * Changing one category never mutates the others. Strictly prof-only.
+   */
+  const updateSchoolGameCategoryStatuses = useCallback(
+    async (statuses: GameCategoryStatusesMap | Record<string, unknown>, schoolId?: string) => {
+      const id = schoolId || 'ecole_principale';
+      requireProfAuthForWrite('modifier le statut des catégories de jeux et défis');
+      const normalized = sanitizeGameCategoryStatuses(statuses);
+      setFirestoreError(null);
+      try {
+        await setDoc(
+          doc(db, 'schools', id),
+          {
+            gameCategoryStatuses: normalized,
+          },
+          { merge: true }
+        );
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.WRITE,
+          `schools/${id}`,
+          'mettre à jour les statuts des catégories de jeux'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
   const syncStudentUnlockedGameCategories = useCallback(async (studentId: string) => {
     const cleanId = studentId.trim();
     if (!cleanId || !auth?.currentUser) return null;
@@ -2184,10 +2246,41 @@ export function useRobotixData() {
       }
 
       // Immediately update local in-memory state (deduplicated) for responsive UI
-      setGameResults((prev) => deduplicateGameResults([record, ...prev]));
+      const nextAllResults = deduplicateGameResults([record, ...gameResultsRef.current]);
+      setGameResults(nextAllResults);
 
       try {
         await setDoc(doc(db, 'game_results', record.id), record);
+
+        // Best-effort save of isolated `game_progress/{studentId}` summary (capped at 1 200 XP)
+        // NEVER modifies school grades (`results`), /20 average, evaluations, or `students.points`.
+        try {
+          const studentRecords = nextAllResults.filter(
+            (r) =>
+              r.studentId === record.studentId ||
+              Boolean(record.studentUid && r.studentUid && r.studentUid === record.studentUid)
+          );
+          const progress = computeStudentGameXpProgress(studentRecords);
+          const byCategoryPayload: Record<string, number> = {};
+          for (const [k, v] of Object.entries(progress.byCategory)) {
+            byCategoryPayload[k] = v.earnedXp;
+          }
+          await setDoc(
+            doc(db, 'game_progress', record.studentId),
+            {
+              studentId: record.studentId,
+              ...(record.studentUid ? { studentUid: record.studentUid } : {}),
+              totalGameXp: progress.totalEarnedXp,
+              byCategory: byCategoryPayload,
+              rewardKeys: progress.rewardKeys,
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true }
+          );
+        } catch {
+          // Non-blocking: game_results remains the source of truth if game_progress write is blocked
+        }
+
         return { ok: true, savedToFirestore: true };
       } catch (err) {
         const message =
@@ -2196,6 +2289,113 @@ export function useRobotixData() {
       }
     },
     []
+  );
+
+  const saveCustomGameActivity = useCallback(
+    async (activity: CustomGameActivityRecord) => {
+      requireProfAuthForWrite('gérer les activités et questions des jeux');
+      setFirestoreError(null);
+      try {
+        await setDoc(doc(db, 'custom_game_activities', activity.id), activity);
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.WRITE,
+          `custom_game_activities/${activity.id}`,
+          "enregistrer l'activité personnalisée"
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
+  const deleteCustomGameActivity = useCallback(
+    async (activityId: string) => {
+      requireProfAuthForWrite('supprimer une activité personnalisée');
+      setFirestoreError(null);
+      try {
+        await deleteDoc(doc(db, 'custom_game_activities', activityId));
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          `custom_game_activities/${activityId}`,
+          "supprimer l'activité personnalisée"
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
+  /**
+   * Resets ONLY isolated game results (`game_results`) for a single student.
+   * STRICT SEPARATION: NEVER modifies students.points, xpActivities, badges, results, or unlockedGameCategories.
+   */
+  const resetStudentGameProgress = useCallback(
+    async (
+      studentId: string
+    ): Promise<{ ok: boolean; deletedCount: number; viaServer: boolean }> => {
+      requireProfAuthForWrite('réinitialiser la progression de jeu');
+      const cleanId = studentId.trim();
+      if (!cleanId) throw new Error('Élève invalide.');
+
+      const matchingDocs = gameResultsRef.current.filter((r) => r.studentId === cleanId);
+      let viaServer = false;
+      let deletedCount = matchingDocs.length;
+
+      // Prefer authoritative server endpoint when configured
+      if (auth?.currentUser) {
+        try {
+          const token = await auth.currentUser.getIdToken();
+          if (token) {
+            const resp = await fetch('/api/games-unlock', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              credentials: 'same-origin',
+              body: JSON.stringify({
+                action: 'reset_game_progress',
+                studentId: cleanId,
+              }),
+            });
+            if (resp.ok) {
+              const json = (await resp.json().catch(() => ({}))) as { deletedCount?: number };
+              deletedCount = Number(json.deletedCount ?? matchingDocs.length);
+              viaServer = true;
+            } else if (resp.status === 403 || resp.status === 401) {
+              const json = (await resp.json().catch(() => ({}))) as { error?: string };
+              throw new Error(json.error || 'Action réservée au professeur autorisé.');
+            }
+          }
+        } catch (err) {
+          if (err instanceof Error && err.message.includes('professeur autorisé')) {
+            throw err;
+          }
+          // Fall back to authenticated prof Firestore delete below when server service account is unconfigured
+        }
+      }
+
+      if (!viaServer) {
+        try {
+          await Promise.all(
+            matchingDocs.map((r) => deleteDoc(doc(db, 'game_results', r.id)))
+          );
+        } catch (error) {
+          reportWriteError(
+            error,
+            OperationType.DELETE,
+            'game_results',
+            'réinitialiser la progression de jeu'
+          );
+        }
+      }
+
+      setGameResults((prev) => prev.filter((r) => r.studentId !== cleanId));
+      return { ok: true, deletedCount, viaServer };
+    },
+    [requireProfAuthForWrite, reportWriteError]
   );
 
   const updateStudentAiQuotaSettings = useCallback(
@@ -2264,6 +2464,7 @@ export function useRobotixData() {
     recherches,
     scratchProjects,
     gameResults,
+    customGameActivities,
     loading,
     firestoreWarning,
     firestoreError,
@@ -2306,8 +2507,12 @@ export function useRobotixData() {
     deleteScratchProject,
     updateSchoolAssistantDailyLimit,
     updateSchoolGameThresholds,
+    updateSchoolGameCategoryStatuses,
     syncStudentUnlockedGameCategories,
     recordGameResult,
+    saveCustomGameActivity,
+    deleteCustomGameActivity,
+    resetStudentGameProgress,
     updateStudentAiQuotaSettings,
   };
 }

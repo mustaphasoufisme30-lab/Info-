@@ -318,6 +318,11 @@ export function sanitizeGameResultRecord(
         : computeGameEncouragement({ percent, total }),
     details,
     attemptKey,
+    ...(typeof raw.gameXpEarned === 'number' &&
+    Number.isFinite(raw.gameXpEarned) &&
+    raw.gameXpEarned >= 0
+      ? { gameXpEarned: Math.round(raw.gameXpEarned) }
+      : {}),
     completedAt:
       typeof raw.completedAt === 'string' && raw.completedAt.trim()
         ? raw.completedAt.trim()

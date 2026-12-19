@@ -473,6 +473,74 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
       return;
     }
 
+    if (action === 'reset_game_progress') {
+      if (!isAllowedProf(caller, '', '')) {
+        sendJson(res, 403, {
+          error:
+            'Seul un professeur autorisé peut réinitialiser la progression de jeu d’un élève.',
+        });
+        return;
+      }
+      const targetStudentId = typeof body.studentId === 'string' ? body.studentId.trim() : '';
+      if (!targetStudentId || !/^[a-zA-Z0-9_-]{1,128}$/.test(targetStudentId)) {
+        sendJson(res, 400, { error: 'studentId invalide.' });
+        return;
+      }
+      const queryRes = await fetch(`${firestoreDocBase(projectId)}:runQuery`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${saToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          structuredQuery: {
+            from: [{ collectionId: 'game_results' }],
+            where: {
+              fieldFilter: {
+                field: { fieldPath: 'studentId' },
+                op: 'EQUAL',
+                value: { stringValue: targetStudentId },
+              },
+            },
+          },
+        }),
+      });
+      if (!queryRes.ok) {
+        sendJson(res, 502, {
+          error: 'Impossible de lire les résultats de jeu à réinitialiser.',
+        });
+        return;
+      }
+      const rows = (await queryRes.json().catch(() => [])) as Array<{ document?: FirestoreDocRaw }>;
+      const docNames = rows
+        .map((row) => row.document?.name)
+        .filter(
+          (name): name is string =>
+            typeof name === 'string' && name.includes('/documents/game_results/')
+        );
+
+      if (docNames.length > 0) {
+        const BATCH_SIZE = 400;
+        for (let i = 0; i < docNames.length; i += BATCH_SIZE) {
+          const chunk = docNames.slice(i, i + BATCH_SIZE);
+          const delRes = await fetch(`${firestoreDocBase(projectId)}:commit`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${saToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ writes: chunk.map((docName) => ({ delete: docName })) }),
+          });
+          if (!delRes.ok) {
+            sendJson(res, 502, {
+              error: 'Échec lors de la réinitialisation des résultats de jeu.',
+            });
+            return;
+          }
+        }
+      }
+      sendJson(res, 200, {
+        ok: true,
+        studentId: targetStudentId,
+        deletedCount: docNames.length,
+      });
+      return;
+    }
+
     const studentId = typeof body.studentId === 'string' ? body.studentId.trim() : '';
     if (!studentId || !/^[a-zA-Z0-9_-]{1,128}$/.test(studentId)) {
       sendJson(res, 400, { error: 'studentId invalide.' });

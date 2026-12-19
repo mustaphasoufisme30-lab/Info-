@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { GameResultRecord } from '../types';
+import {
+  DEFAULT_GAME_CATEGORY_STATUSES,
+  GAME_CARDS_CONFIG,
+  TOTAL_GAME_MAX_XP,
+  computeGameRoundXpAward,
+  computeStudentGameXpProgress,
+  sanitizeGameCategoryStatuses,
+  toggleSingleCategoryStatus,
+} from './gamesCardsConfig';
+
+function makeRecord(overrides: Partial<GameResultRecord> & { id: string }): GameResultRecord {
+  return {
+    studentId: 'stu_1',
+    categoryId: 'culture',
+    level: '1APIC',
+    difficulty: 'facile',
+    score: 3,
+    correctCount: 3,
+    wrongCount: 0,
+    total: 3,
+    percent: 100,
+    stars: 3,
+    durationSeconds: 30,
+    encouragement: 'Bravo',
+    details: [],
+    attemptKey: overrides.id,
+    completedAt: '2026-12-19T12:00:00.000Z',
+    ...overrides,
+  };
+}
+
+test('defines exactly 8 cards in order with exact max XP totaling 1 200 XP', () => {
+  assert.equal(GAME_CARDS_CONFIG.length, 8);
+  assert.deepEqual(
+    GAME_CARDS_CONFIG.map((c) => c.order),
+    [1, 2, 3, 4, 5, 6, 7, 8]
+  );
+  assert.deepEqual(
+    GAME_CARDS_CONFIG.map((c) => c.maxXp),
+    [100, 150, 150, 200, 150, 200, 150, 100]
+  );
+  assert.equal(TOTAL_GAME_MAX_XP, 1200);
+  assert.deepEqual(
+    GAME_CARDS_CONFIG.map((c) => c.colorKey),
+    ['bleu', 'vert', 'orange', 'violet', 'turquoise', 'violet', 'vert', 'bleu']
+  );
+});
+
+test('category statuses are independent and toggling one never affects the others', () => {
+  const initial = sanitizeGameCategoryStatuses(undefined);
+  assert.deepEqual(initial, DEFAULT_GAME_CATEGORY_STATUSES);
+
+  // Must NOT lock all categories arbitrarily by default
+  const openCount = Object.values(initial).filter((s) => s === 'open').length;
+  assert.ok(openCount >= 1 && openCount < 8);
+
+  const toggledPython = toggleSingleCategoryStatus(initial, 'python', 'open');
+  assert.equal(toggledPython.python, 'open');
+  assert.equal(toggledPython.robotique, initial.robotique);
+  assert.equal(toggledPython.culture, initial.culture);
+  assert.equal(toggledPython.cybersecurite, initial.cybersecurite);
+  assert.equal(toggledPython.logique, initial.logique);
+
+  const lockedCulture = toggleSingleCategoryStatus(toggledPython, 'culture', 'locked');
+  assert.equal(lockedCulture.culture, 'locked');
+  assert.equal(lockedCulture.html_css, initial.html_css);
+  assert.equal(lockedCulture.python, 'open');
+});
+
+test('anti-cheat awards 0 XP for unfinished or 0% rounds', () => {
+  assert.equal(
+    computeGameRoundXpAward({
+      categoryId: 'culture',
+      difficulty: 'difficile',
+      percent: 100,
+      completed: false,
+    }),
+    0
+  );
+  assert.equal(
+    computeGameRoundXpAward({
+      categoryId: 'culture',
+      difficulty: 'facile',
+      percent: 0,
+      completed: true,
+    }),
+    0
+  );
+  assert.equal(
+    computeGameRoundXpAward({
+      categoryId: 'python',
+      difficulty: 'difficile',
+      percent: 100,
+      completed: true,
+    }),
+    50
+  );
+});
+
+test('prevents duplicate XP on replayed challenges and enforces per-category & 1 200 XP caps', () => {
+  // Repeating the exact same (culture, 1APIC, facile) 5 times MUST count only ONCE (20 XP)
+  const records: GameResultRecord[] = [
+    makeRecord({ id: 'a1', categoryId: 'culture', level: '1APIC', difficulty: 'facile', percent: 67 }),
+    makeRecord({ id: 'a2', categoryId: 'culture', level: '1APIC', difficulty: 'facile', percent: 100 }),
+    makeRecord({ id: 'a3', categoryId: 'culture', level: '1APIC', difficulty: 'facile', percent: 100 }),
+    makeRecord({ id: 'a4', categoryId: 'culture', level: '1APIC', difficulty: 'facile', percent: 100 }),
+    // Push culture far beyond its 100 XP cap using distinct combos / spoofed gameXpEarned
+    makeRecord({ id: 'a5', categoryId: 'culture', level: '1APIC', difficulty: 'moyen', gameXpEarned: 999 }),
+  ];
+
+  const summary = computeStudentGameXpProgress(records);
+  assert.equal(summary.byCategory.culture.earnedXp, 100);
+  assert.equal(summary.byCategory.culture.remainingXp, 0);
+  assert.equal(summary.byCategory.culture.percent, 100);
+  assert.equal(summary.totalEarnedXp, 100);
+
+  // Even if every category reports 9999 spoofed XP, total strictly caps at 1 200 XP
+  const massive = GAME_CARDS_CONFIG.map((cfg, idx) =>
+    makeRecord({
+      id: `m_${idx}`,
+      categoryId: cfg.id,
+      level: '3APIC',
+      difficulty: 'difficile',
+      gameXpEarned: 9999,
+    })
+  );
+  const capped = computeStudentGameXpProgress(massive);
+  assert.equal(capped.totalEarnedXp, 1200);
+  assert.equal(capped.totalRemainingXp, 0);
+  assert.equal(capped.overallPercent, 100);
+});

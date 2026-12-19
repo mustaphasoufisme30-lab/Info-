@@ -752,6 +752,7 @@ export default function App() {
               ateliers={data.ateliers}
               scratchProjects={data.scratchProjects}
               gameResults={data.gameResults}
+              customGameActivities={data.customGameActivities}
               answers={gamesAnswers}
               onSelectAnswer={(questionId, optionIndex) => {
                 setGamesAnswers((prev) => ({
@@ -843,6 +844,8 @@ export default function App() {
               exerciseSubmissions={data.exerciseSubmissions}
               recherches={data.recherches}
               scratchProjects={data.scratchProjects}
+              gameResults={data.gameResults}
+              customGameActivities={data.customGameActivities}
               onSaveSchool={data.saveSchool}
               onAcceptRequest={(req) => data.acceptStudentRequest(req, existingStudentCodes)}
               onRefuseRequest={data.refuseStudentRequest}
@@ -868,7 +871,11 @@ export default function App() {
               onDeleteScratchProject={data.deleteScratchProject}
               onUpdateSchoolAssistantLimit={data.updateSchoolAssistantDailyLimit}
               onUpdateSchoolGameThresholds={data.updateSchoolGameThresholds}
+              onUpdateSchoolGameCategoryStatuses={data.updateSchoolGameCategoryStatuses}
               onUpdateStudentAiQuota={data.updateStudentAiQuotaSettings}
+              onSaveCustomGameActivity={data.saveCustomGameActivity}
+              onDeleteCustomGameActivity={data.deleteCustomGameActivity}
+              onResetStudentGameProgress={data.resetStudentGameProgress}
               profEmail={profUser?.email ?? null}
               onLogoutProf={handleLogoutProf}
             />

@@ -3,25 +3,17 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
-  Bot,
-  Brain,
   CheckCircle2,
-  Code2,
-  FileSpreadsheet,
   Gamepad2,
   Lock,
   LogIn,
-  Monitor,
-  Puzzle,
-  Shield,
   ShieldCheck,
-  Terminal,
   Trophy,
   User,
-  type LucideIcon,
 } from 'lucide-react';
 import type {
   Atelier,
+  CustomGameActivityRecord,
   GameResultRecord,
   NiveauClasse,
   Result,
@@ -43,6 +35,7 @@ import {
   type GameCategoryUnlockStatus,
 } from '../utils/gamesUnlockLogic';
 import { ALL_GAME_ACTIVITIES } from '../utils/gamesCatalog';
+import { mergeGameActivitiesWithCustom } from '../utils/gamesAdminLogic';
 import {
   GAME_DIFFICULTIES,
   buildGameRound,
@@ -59,18 +52,17 @@ import {
   computeStudentGameRewardsSummary,
   evaluateNewGameResult,
 } from '../utils/gamesRewardsLogic';
-const JEUX_DEFIS_IMAGE_SRC = '/assets/aistudio/file_00000000d1ac82109a9a0b596717bcf9_eb305d30.png';
+import {
+  GAME_CARDS_CONFIG,
+  TOTAL_GAME_MAX_XP,
+  computeGameRoundXpAward,
+  computeStudentGameXpProgress,
+  sanitizeGameCategoryStatuses,
+  type GameCardConfig,
+} from '../utils/gamesCardsConfig';
+import { GameCategoryCardsGrid } from './GameCategoryCardsGrid';
 
-const CATEGORY_ICONS: Record<GameCategoryId, LucideIcon> = {
-  culture: Monitor,
-  html_css: Code2,
-  scratch: Puzzle,
-  python: Terminal,
-  excel: FileSpreadsheet,
-  robotique: Bot,
-  cybersecurite: Shield,
-  logique: Brain,
-};
+const JEUX_DEFIS_IMAGE_SRC = '/assets/aistudio/file_00000000d1ac82109a9a0b596717bcf9_eb305d30.png';
 
 interface GamesViewProps {
   student: Student | null;
@@ -81,6 +73,7 @@ interface GamesViewProps {
   ateliers: Atelier[];
   scratchProjects: ScratchProject[];
   gameResults?: GameResultRecord[];
+  customGameActivities?: CustomGameActivityRecord[];
   answers: Record<string, number>;
   onSelectAnswer: (questionId: string, optionIndex: number) => void;
   onResetPractice: () => void;
@@ -102,6 +95,7 @@ export function GamesView({
   ateliers,
   scratchProjects,
   gameResults = [],
+  customGameActivities = [],
   onRecordGameResult,
   onSyncGameUnlocks,
   onOpenExistingLogin,
@@ -115,6 +109,7 @@ export function GamesView({
   const [selectedDifficulty, setSelectedDifficulty] = useState<GameDifficulty>('facile');
   const [selectedCategory, setSelectedCategory] = useState<GameCategoryId>('culture');
   const [lockedNotice, setLockedNotice] = useState<GameCategoryUnlockStatus | null>(null);
+  const [lockedCardNotice, setLockedCardNotice] = useState<GameCardConfig | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const lastSyncKeyRef = useRef<string>('');
   const playerSectionRef = useRef<HTMLDivElement>(null);
@@ -136,6 +131,18 @@ export function GamesView({
 
   const gameRewardsSummary = useMemo(
     () => computeStudentGameRewardsSummary(studentGameResults),
+    [studentGameResults]
+  );
+
+  // Independent centralized open/locked status per category
+  const categoryStatuses = useMemo(
+    () => sanitizeGameCategoryStatuses(school?.gameCategoryStatuses),
+    [school?.gameCategoryStatuses]
+  );
+
+  // Dedicated isolated gameXp progress (strictly capped at 1 200 XP)
+  const gameXpProgress = useMemo(
+    () => computeStudentGameXpProgress(studentGameResults),
     [studentGameResults]
   );
 
@@ -184,20 +191,15 @@ export function GamesView({
     unlockState.unlockedIds,
   ]);
 
-  // Keep selectedCategory pointing to an unlocked category whenever student or unlocks change
+  // Keep selectedCategory pointing to an open category whenever statuses change
   useEffect(() => {
-    if (!student) {
-      setLockedNotice(null);
-      return;
-    }
-    const currentStatus = unlockState.categories.find((c) => c.id === selectedCategory);
-    if (!currentStatus?.unlocked) {
-      const firstUnlocked = unlockState.categories.find((c) => c.unlocked);
-      if (firstUnlocked) {
-        setSelectedCategory(firstUnlocked.id);
+    if (categoryStatuses[selectedCategory] !== 'open') {
+      const firstOpen = GAME_CARDS_CONFIG.find((c) => categoryStatuses[c.id] === 'open');
+      if (firstOpen) {
+        setSelectedCategory(firstOpen.id);
       }
     }
-  }, [student, selectedCategory, unlockState.categories]);
+  }, [selectedCategory, categoryStatuses]);
 
   const unlockedBadgesCount = useMemo(() => {
     if (!student) return 0;
@@ -212,41 +214,40 @@ export function GamesView({
     return evaluation.unlockedBadges.length;
   }, [student, results, ateliers, scratchProjects]);
 
-  const selectedCategoryStatus = useMemo(
-    () => unlockState.categories.find((c) => c.id === selectedCategory) ?? unlockState.categories[0],
-    [unlockState.categories, selectedCategory]
-  );
-
-  const canPlaySelected = Boolean(student && selectedCategoryStatus?.unlocked);
+  const canPlaySelected = Boolean(student && categoryStatuses[selectedCategory] === 'open');
 
   const activeCategoryDef = useMemo(
     () => getCategoryById(selectedCategory),
     [selectedCategory]
   );
 
+  const mergedActivities = useMemo(
+    () => mergeGameActivitiesWithCustom(ALL_GAME_ACTIVITIES, customGameActivities),
+    [customGameActivities]
+  );
+
   const activeRoundActivities = useMemo(
     () =>
-      buildGameRound(ALL_GAME_ACTIVITIES, {
+      buildGameRound(mergedActivities, {
         category: selectedCategory,
         level: selectedLevel,
         difficulty: selectedDifficulty,
       }),
-    [selectedCategory, selectedLevel, selectedDifficulty]
+    [mergedActivities, selectedCategory, selectedLevel, selectedDifficulty]
   );
 
-  const handleChooseCategory = (status: GameCategoryUnlockStatus) => {
-    if (!student || !status.unlocked) {
-      setLockedNotice(status);
-      if (typeof window !== 'undefined' && playerSectionRef.current) {
-        playerSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
-      return;
-    }
+  const handleOpenCard = (card: GameCardConfig) => {
+    setLockedCardNotice(null);
     setLockedNotice(null);
-    setSelectedCategory(status.id);
+    setSelectedCategory(card.id);
     if (typeof window !== 'undefined' && playerSectionRef.current) {
       playerSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  };
+
+  const handleAttemptLockedCard = (card: GameCardConfig) => {
+    setLockedCardNotice(card);
+    setLockedNotice(null);
   };
 
   const handleNextDifficulty = () => {
@@ -256,16 +257,16 @@ export function GamesView({
     }
   };
 
-  const nextUnlockedCategory = useMemo(() => {
-    const unlockedList = unlockState.categories.filter((c) => c.unlocked);
-    if (unlockedList.length <= 1) return null;
-    const idx = unlockedList.findIndex((c) => c.id === selectedCategory);
-    return unlockedList[(idx + 1) % unlockedList.length] ?? null;
-  }, [unlockState.categories, selectedCategory]);
+  const nextOpenCard = useMemo(() => {
+    const openCards = GAME_CARDS_CONFIG.filter((c) => categoryStatuses[c.id] === 'open');
+    if (openCards.length <= 1) return null;
+    const idx = openCards.findIndex((c) => c.id === selectedCategory);
+    return openCards[(idx + 1) % openCards.length] ?? null;
+  }, [categoryStatuses, selectedCategory]);
 
   const handleNextCategory = () => {
-    if (nextUnlockedCategory) {
-      handleChooseCategory(nextUnlockedCategory);
+    if (nextOpenCard) {
+      handleOpenCard(nextOpenCard);
     }
   };
 
@@ -572,194 +573,64 @@ export function GamesView({
         </div>
       </section>
 
-      {/* The 8 required categories in exact sequential order with padlocks & thresholds */}
-      <section aria-label="Les 8 catégories de défis" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
+      {/* The 8 required categories in exact order — 2 columns desktop/tablet, 1 column mobile */}
+      <section aria-label="Les 8 catégories de défis" className="space-y-4">
+        <div className="max-w-[1160px] mx-auto flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#112A5C]">
             Les 8 catégories dans l&apos;ordre
           </h2>
-          <p className="text-xs text-slate-500">
-            Progression séquentielle · 72 activités interactives · Sans gain de XP
+          <p className="text-xs text-slate-600 font-medium tabular-nums">
+            Jusqu&apos;à {TOTAL_GAME_MAX_XP.toLocaleString('fr-FR')} XP Jeux &amp; Défis · Statuts indépendants
           </p>
         </div>
 
-        <div
-          data-testid="games-categories-grid"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
-        >
-          {unlockState.categories.map((status) => {
-            const cat = status.category;
-            const Icon = CATEGORY_ICONS[cat.id];
-            const isUnlocked = Boolean(student && status.unlocked);
-            const isSelected = isUnlocked && selectedCategory === cat.id;
-            const bestForCombo =
-              gameRewardsSummary.bestScoresByCombo[
-                buildGameComboKey(cat.id, selectedLevel, selectedDifficulty)
-              ];
+        <GameCategoryCardsGrid
+          statuses={categoryStatuses}
+          selectedCategory={selectedCategory}
+          hasStudent={Boolean(student)}
+          gameXpProgress={gameXpProgress}
+          onOpenCategory={handleOpenCard}
+          onAttemptLocked={handleAttemptLockedCard}
+        />
 
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                data-testid={`games-cat-${cat.order}-${cat.id}`}
-                data-unlocked={isUnlocked ? 'true' : 'false'}
-                data-threshold={status.threshold}
-                aria-pressed={isSelected}
-                aria-label={`${cat.order}. ${cat.title} — ${status.threshold} XP — ${
-                  isUnlocked ? 'Débloquée' : 'Verrouillée'
-                }`}
-                onClick={() => handleChooseCategory(status)}
-                className={`text-start rounded-2xl border p-4 transition-all duration-200 flex flex-col justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                  !isUnlocked
-                    ? 'bg-slate-50 border-slate-200 hover:border-slate-300 cursor-pointer'
-                    : isSelected
-                    ? `${cat.activeBorderClass} ${cat.activeBgClass} shadow-sm hover:-translate-y-0.5 active:translate-y-0`
-                    : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-xs hover:-translate-y-0.5 active:translate-y-0'
-                }`}
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                        isUnlocked ? cat.iconBgClass : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {isUnlocked ? (
-                        <Icon className="w-5 h-5" aria-hidden="true" />
-                      ) : (
-                        <Lock
-                          className="w-5 h-5"
-                          aria-hidden="true"
-                          data-testid={`games-lock-${cat.id}`}
-                        />
-                      )}
-                    </span>
-                    <span
-                      className={`text-xs font-extrabold tabular-nums ${
-                        isUnlocked ? 'text-emerald-700' : 'text-slate-700'
-                      }`}
-                    >
-                      {status.threshold} XP
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3
-                      className={`font-display text-[15px] font-extrabold leading-snug ${
-                        isUnlocked ? 'text-[#112A5C]' : 'text-slate-700'
-                      }`}
-                    >
-                      {cat.order}. {cat.title}
-                    </h3>
-                    <p className="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">
-                      {!student
-                        ? `Seuil requis : ${status.threshold} XP. Connecte-toi pour vérifier ton accès.`
-                        : isUnlocked
-                        ? cat.description
-                        : status.hasEnoughXpButBlocked && status.blockedByOrder !== null
-                        ? `Débloque d’abord ${status.blockedByOrder}. ${status.blockedByCategoryTitle} (${status.blockedByThreshold} XP).`
-                        : status.isNextToUnlock
-                        ? `Encore ${status.xpMissing} XP officiels pour débloquer cette catégorie.`
-                        : `Verrouillée : débloque d’abord ${status.blockedByOrder}. ${status.blockedByCategoryTitle}.`}
-                    </p>
-                  </div>
-
-                  {student && !isUnlocked && status.isNextToUnlock && (
-                    <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-blue-600 transition-all duration-300"
-                        style={{ width: `${status.progressPercent}%` }}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between gap-2 text-xs font-semibold pt-1.5 border-t border-slate-200/80">
-                  {isUnlocked ? (
-                    <>
-                      <span className="text-slate-600 tabular-nums">
-                        {bestForCombo
-                          ? `Record : ${bestForCombo.correctCount}/${bestForCombo.total} · ${bestForCombo.stars}★`
-                          : status.permanentlyUnlocked
-                          ? 'Acquise définitivement'
-                          : 'Débloquée'}
-                      </span>
-                      <span className={cat.accentTextClass}>
-                        {isSelected ? 'Sélectionné' : 'Jouer'}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="inline-flex items-center gap-1 text-slate-600">
-                        <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>Verrouillée</span>
-                      </span>
-                      <span className="text-slate-600 tabular-nums">
-                        {!student
-                          ? `Étape ${cat.order}/8`
-                          : status.hasEnoughXpButBlocked
-                          ? `Après #${status.blockedByOrder}`
-                          : `-${status.xpMissing} XP`}
-                      </span>
-                    </>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Non-blocking feedback when a user clicks a locked category */}
-        {lockedNotice && (
+        {/* Clear explanatory feedback when clicking a locked category (never grants access) */}
+        {lockedCardNotice && (
           <div
             role="status"
             data-testid="games-locked-notice"
-            className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-amber-950"
+            className="max-w-[1160px] mx-auto rounded-2xl border border-slate-300 bg-slate-100 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-800"
           >
             <div className="flex items-start gap-2.5 min-w-0">
-              <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+              <Lock className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" aria-hidden="true" />
               <p className="leading-snug">
                 <strong>
-                  {lockedNotice.order}. {lockedNotice.category.title} ({lockedNotice.threshold} XP)
+                  {lockedCardNotice.order}. {lockedCardNotice.title}
                 </strong>{' '}
-                est verrouillée.{' '}
-                {!student ? (
-                  'Connecte-toi avec ton compte élève existant pour vérifier tes XP officiels.'
-                ) : lockedNotice.hasEnoughXpButBlocked ? (
-                  <>
-                    Même si tu as déjà {officialXp} XP, tu dois d&apos;abord débloquer{' '}
-                    <strong>
-                      {lockedNotice.blockedByOrder}. {lockedNotice.blockedByCategoryTitle} (
-                      {lockedNotice.blockedByThreshold} XP)
-                    </strong>
-                    .
-                  </>
-                ) : lockedNotice.isNextToUnlock ? (
-                  <>
-                    Il te manque encore <strong className="tabular-nums">{lockedNotice.xpMissing} XP</strong>{' '}
-                    pédagogiques officiels.
-                  </>
-                ) : (
-                  <>
-                    Débloque d&apos;abord{' '}
-                    <strong>
-                      {lockedNotice.blockedByOrder}. {lockedNotice.blockedByCategoryTitle}
-                    </strong>{' '}
-                    dans l&apos;ordre.
-                  </>
-                )}
+                est actuellement <strong>verrouillée</strong> par le professeur. Choisis une
+                catégorie affichant le bouton vert <strong>Commencer</strong> pour jouer dès
+                maintenant.
               </p>
             </div>
-            {!student && (
-              <button
-                type="button"
-                onClick={onOpenExistingLogin}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold whitespace-nowrap"
-              >
-                <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Se connecter</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setLockedCardNotice(null)}
+              className="text-xs font-bold text-slate-600 hover:text-slate-900 underline whitespace-nowrap"
+            >
+              Fermer
+            </button>
+          </div>
+        )}
+
+        {/* Legacy notice safeguard if triggered */}
+        {lockedNotice && !lockedCardNotice && (
+          <div
+            role="status"
+            className="max-w-[1160px] mx-auto rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-950"
+          >
+            <strong>
+              {lockedNotice.order}. {lockedNotice.category.title}
+            </strong>{' '}
+            est actuellement verrouillée.
           </div>
         )}
       </section>
@@ -780,7 +651,7 @@ export function GamesView({
             onNextDifficulty={
               selectedDifficulty !== 'difficile' ? handleNextDifficulty : undefined
             }
-            onNextCategory={nextUnlockedCategory ? handleNextCategory : undefined}
+            onNextCategory={nextOpenCard ? handleNextCategory : undefined}
             onRoundComplete={async (summary) => {
               if (!student) return;
               const effectiveUid =
@@ -801,17 +672,26 @@ export function GamesView({
                 details: summary.details,
               });
               const evalFeedback = evaluateNewGameResult(studentGameResults, tempRecord);
-              const finalRecord = buildGameResultRecord({
-                studentId: student.id,
-                studentUid: effectiveUid,
-                roundId: summary.roundId,
+              const earnedGameXp = computeGameRoundXpAward({
                 categoryId: summary.categoryId as GameCategoryId,
-                level: selectedLevel,
                 difficulty: selectedDifficulty,
-                durationSeconds: summary.durationSeconds,
-                details: summary.details,
-                isNewBest: evalFeedback.isNewPersonalBest,
+                percent: tempRecord.percent,
+                completed: true,
               });
+              const finalRecord: GameResultRecord = {
+                ...buildGameResultRecord({
+                  studentId: student.id,
+                  studentUid: effectiveUid,
+                  roundId: summary.roundId,
+                  categoryId: summary.categoryId as GameCategoryId,
+                  level: selectedLevel,
+                  difficulty: selectedDifficulty,
+                  durationSeconds: summary.durationSeconds,
+                  details: summary.details,
+                  isNewBest: evalFeedback.isNewPersonalBest,
+                }),
+                gameXpEarned: earnedGameXp,
+              };
 
               let savedToFirestore = false;
               if (onRecordGameResult) {
