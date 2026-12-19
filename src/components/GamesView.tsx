@@ -84,6 +84,8 @@ interface GamesViewProps {
   onOpenProfile: () => void;
   onBackHome: () => void;
   onLaunchGame1?: () => void;
+  onLaunchGame2?: () => void;
+  onLaunchGame3?: () => void;
 }
 
 export function GamesView({
@@ -102,6 +104,8 @@ export function GamesView({
   onOpenProfile,
   onBackHome,
   onLaunchGame1,
+  onLaunchGame2,
+  onLaunchGame3,
 }: GamesViewProps) {
   const { lang } = useLanguage();
   const [selectedLevel, setSelectedLevel] = useState<NiveauClasse>(
@@ -262,6 +266,14 @@ export function GamesView({
     setLockedNotice(null);
     if (card.id === 'culture' && onLaunchGame1) {
       onLaunchGame1();
+      return;
+    }
+    if (card.id === 'html_css' && onLaunchGame2) {
+      onLaunchGame2();
+      return;
+    }
+    if (card.id === 'scratch' && onLaunchGame3) {
+      onLaunchGame3();
       return;
     }
     setSelectedCategory(card.id);

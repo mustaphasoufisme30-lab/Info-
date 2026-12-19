@@ -22,8 +22,12 @@ import {
 import { getContactPath, isContactRoute } from './utils/contactLogic';
 import {
   getGame1Path,
+  getGame2Path,
+  getGame3Path,
   getGamesPath,
   isGame1Route,
+  isGame2Route,
+  isGame3Route,
   isGamesRoute,
   resolveConnectedStudent,
 } from './utils/gamesSessionLogic';
@@ -85,6 +89,12 @@ const GamesView = lazy(() =>
 const Game1View = lazy(() =>
   import('./components/Game1View').then((m) => ({ default: m.Game1View }))
 );
+const Game2View = lazy(() =>
+  import('./components/Game2View').then((m) => ({ default: m.Game2View }))
+);
+const Game3View = lazy(() =>
+  import('./components/Game3View').then((m) => ({ default: m.Game3View }))
+);
 const StudentIdentificationModal = lazy(() =>
   import('./components/StudentIdentificationModal').then((m) => ({
     default: m.StudentIdentificationModal,
@@ -130,6 +140,8 @@ export default function App() {
     if (typeof window === 'undefined') return 'accueil';
     if (isContactRoute(window.location.pathname)) return 'contact';
     if (isGame1Route(window.location.pathname)) return 'game1';
+    if (isGame2Route(window.location.pathname)) return 'game2';
+    if (isGame3Route(window.location.pathname)) return 'game3';
     if (isGamesRoute(window.location.pathname)) return 'jeux';
     const track = parseFormationRoute(window.location.pathname);
     if (track === 'word') return 'formation-word';
@@ -196,6 +208,14 @@ export default function App() {
         setActiveTab('game1');
         return;
       }
+      if (isGame2Route(window.location.pathname)) {
+        setActiveTab('game2');
+        return;
+      }
+      if (isGame3Route(window.location.pathname)) {
+        setActiveTab('game3');
+        return;
+      }
       if (isGamesRoute(window.location.pathname)) {
         setActiveTab('jeux');
         return;
@@ -214,6 +234,8 @@ export default function App() {
           prev === 'contact' ||
           prev === 'jeux' ||
           prev === 'game1' ||
+          prev === 'game2' ||
+          prev === 'game3' ||
           prev === 'formation-word' ||
           prev === 'formation-excel' ||
           prev === 'formation-web' ||
@@ -367,7 +389,10 @@ export default function App() {
     setActiveTab('accueil');
     if (
       typeof window !== 'undefined' &&
-      (isGamesRoute(window.location.pathname) || isGame1Route(window.location.pathname))
+      (isGamesRoute(window.location.pathname) ||
+        isGame1Route(window.location.pathname) ||
+        isGame2Route(window.location.pathname) ||
+        isGame3Route(window.location.pathname))
     ) {
       window.history.pushState(null, '', '/');
     }
@@ -435,6 +460,30 @@ export default function App() {
     }
   };
 
+  const handleOpenGame2 = () => {
+    setHomeLessonId(null);
+    setActiveTab('game2');
+    if (typeof window !== 'undefined') {
+      const targetPath = getGame2Path();
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleOpenGame3 = () => {
+    setHomeLessonId(null);
+    setActiveTab('game3');
+    if (typeof window !== 'undefined') {
+      const targetPath = getGame3Path();
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   // Navigation interne uniquement : ne appelle jamais signOut(), ne réinitialise jamais les XP ni la progression
   const handleSelectMainTab = (tab: ActiveTab) => {
     if (tab === 'contact') {
@@ -447,6 +496,14 @@ export default function App() {
     }
     if (tab === 'game1') {
       handleOpenGame1();
+      return;
+    }
+    if (tab === 'game2') {
+      handleOpenGame2();
+      return;
+    }
+    if (tab === 'game3') {
+      handleOpenGame3();
       return;
     }
     if (tab === 'formation-word') {
@@ -472,7 +529,9 @@ export default function App() {
       (parseFormationRoute(window.location.pathname) !== null ||
         isContactRoute(window.location.pathname) ||
         isGamesRoute(window.location.pathname) ||
-        isGame1Route(window.location.pathname))
+        isGame1Route(window.location.pathname) ||
+        isGame2Route(window.location.pathname) ||
+        isGame3Route(window.location.pathname))
     ) {
       window.history.pushState(null, '', '/');
     }
@@ -530,7 +589,11 @@ export default function App() {
 
   const isAuthenticated = Boolean(activeStudent) || isProfMode || isAutostartPreview;
   const isContactTab = activeTab === 'contact';
-  const isGamesTab = activeTab === 'jeux' || activeTab === 'game1';
+  const isGamesTab =
+    activeTab === 'jeux' ||
+    activeTab === 'game1' ||
+    activeTab === 'game2' ||
+    activeTab === 'game3';
   const isFormationTab =
     activeTab === 'formation-word' ||
     activeTab === 'formation-excel' ||
@@ -798,11 +861,35 @@ export default function App() {
               onOpenProfile={() => handleSelectMainTab('profil')}
               onBackHome={() => handleSelectMainTab('accueil')}
               onLaunchGame1={handleOpenGame1}
+              onLaunchGame2={handleOpenGame2}
+              onLaunchGame3={handleOpenGame3}
             />
           )}
 
           {activeTab === 'game1' && (
             <Game1View
+              student={activeStudent}
+              school={primarySchool}
+              firebaseUserUid={firebaseAuthUser?.uid ?? null}
+              onRecordGameResult={data.recordGameResult}
+              onBackToGames={handleOpenGames}
+              onBackHome={() => handleSelectMainTab('accueil')}
+            />
+          )}
+
+          {activeTab === 'game2' && (
+            <Game2View
+              student={activeStudent}
+              school={primarySchool}
+              firebaseUserUid={firebaseAuthUser?.uid ?? null}
+              onRecordGameResult={data.recordGameResult}
+              onBackToGames={handleOpenGames}
+              onBackHome={() => handleSelectMainTab('accueil')}
+            />
+          )}
+
+          {activeTab === 'game3' && (
+            <Game3View
               student={activeStudent}
               school={primarySchool}
               firebaseUserUid={firebaseAuthUser?.uid ?? null}
