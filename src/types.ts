@@ -9,6 +9,7 @@ export type ActiveTab =
   | 'accueil'
   | 'lecons'
   | 'ateliers'
+  | 'jeux'
   | 'profil'
   | 'prof'
   | 'contact'
@@ -23,6 +24,7 @@ export interface School {
   nomEcole: string;
   codeEcole: string;
   assistantDailyLimit?: number;
+  gameUnlockThresholds?: Record<string, number>;
 }
 
 export interface StudentRequest {
@@ -38,6 +40,29 @@ export interface StudentRequest {
   codeEcole: string;
   codeEleve?: string;
   createdAt: string;
+}
+
+export type XpActivityType =
+  | 'lesson'
+  | 'exercice'
+  | 'evaluation'
+  | 'submission_bravo'
+  | 'recherche'
+  | 'atelier'
+  | 'atelier_semaine'
+  | 'scratch'
+  | 'prof_activity';
+
+export interface XpActivityEntry {
+  key: string;
+  type: XpActivityType;
+  title: string;
+  xp: number;
+  sourceId: string;
+  lessonId?: string;
+  awardedAt: string;
+  awardedBy: 'server' | 'prof' | 'legacy';
+  uid?: string;
 }
 
 export interface Student {
@@ -56,6 +81,7 @@ export interface Student {
   avatar: AvatarKey;
   photo_URL?: string;
   points: number;
+  xpActivities?: Record<string, XpActivityEntry>;
   badges: string[];
   badgeEarnedDates?: Record<string, string>;
   derniereActivite: string;
@@ -64,6 +90,7 @@ export interface Student {
   aiQuotaUsed?: number;
   aiQuotaLimit?: number;
   aiLastUsedAt?: string;
+  unlockedGameCategories?: string[];
 }
 
 export interface ParentAccount {
@@ -225,5 +252,33 @@ export interface ScratchProject {
   commentaireProf?: string;
   createdAt: string;
   validatedAt?: string;
+}
+
+export interface GameAttemptDetail {
+  activityId: string;
+  title: string;
+  correct: boolean;
+  explanation: string;
+  feedbackSummary: string;
+}
+
+export interface GameResultRecord {
+  id: string;
+  studentId: string;
+  studentUid?: string;
+  categoryId: string;
+  level: NiveauClasse;
+  difficulty: 'facile' | 'moyen' | 'difficile';
+  score: number;
+  correctCount: number;
+  wrongCount: number;
+  total: number;
+  percent: number;
+  stars: 0 | 1 | 2 | 3;
+  durationSeconds: number;
+  encouragement: string;
+  details: GameAttemptDetail[];
+  attemptKey: string;
+  completedAt: string;
 }
 

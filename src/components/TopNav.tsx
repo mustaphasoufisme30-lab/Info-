@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  Gamepad2,
   Globe,
   GraduationCap,
   Home,
@@ -226,6 +227,7 @@ export function TopNav({
     { id: 'lecons', label: t.navLecons, Icon: BookOpen },
   ];
 
+  const jeuxNavLabel = lang === 'ar' ? 'الألعاب' : lang === 'en' ? 'Games' : 'Jeux';
   const afterFormationNavItems: {
     id: Exclude<
       ActiveTab,
@@ -236,6 +238,7 @@ export function TopNav({
     Icon: LucideIcon;
   }[] = [
     { id: 'ateliers', label: t.navAteliers, Icon: Wrench },
+    { id: 'jeux', label: jeuxNavLabel, mobileLabel: jeuxNavLabel, Icon: Gamepad2 },
     { id: 'profil', label: t.navProfil, mobileLabel: t.navProfilMobile, Icon: User },
   ];
 
@@ -547,7 +550,7 @@ export function TopNav({
           aria-label="Navigation principale"
           className="hidden md:block border-t border-blue-100/70 bg-white/90"
         >
-          <div className="max-w-6xl mx-auto px-3 sm:px-6 grid grid-cols-[repeat(5,minmax(0,1fr))_auto] items-stretch">
+          <div className="max-w-6xl mx-auto px-3 sm:px-6 grid grid-cols-[repeat(6,minmax(0,1fr))_auto] items-stretch">
             {beforeFormationNavItems.map((item) => {
               const isActive = activeTab === item.id;
               const NavIcon = item.Icon;
@@ -1067,7 +1070,7 @@ export function TopNav({
           </div>
         )}
 
-        <div className="grid grid-cols-6 items-stretch gap-0.5">
+        <div className="grid grid-cols-7 items-stretch gap-0.5">
           {beforeFormationNavItems.map((item) => {
             const isActive = activeTab === item.id;
             const NavIcon = item.Icon;

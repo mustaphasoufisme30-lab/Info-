@@ -77,6 +77,7 @@ export function ParentDashboardView({
     results: scoped.results,
     ateliers: scoped.ateliers,
     scratchProjects,
+    xpActivities: child.xpActivities,
     existingEarnedDates: child.badgeEarnedDates,
   });
   const realPoints = evaluation.realPoints;

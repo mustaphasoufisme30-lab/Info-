@@ -6,6 +6,7 @@ import {
   Bot,
   FileSpreadsheet,
   FileText,
+  Gamepad2,
   Globe,
   GraduationCap,
   Heart,
@@ -15,6 +16,7 @@ import {
   Star,
   Terminal,
   TrendingUp,
+  Trophy,
   Wrench,
   Zap,
 } from 'lucide-react';
@@ -33,6 +35,7 @@ import {
   translateRobotixLevelName,
 } from '../utils/i18n';
 import { getFormationPath } from '../utils/formationLogic';
+const JEUX_DEFIS_IMAGE_SRC = '/assets/aistudio/file_00000000d1ac82109a9a0b596717bcf9_eb305d30.png';
 
 interface HomeViewProps {
   student: Student | null;
@@ -86,6 +89,7 @@ export function HomeView({
         results,
         ateliers,
         scratchProjects,
+        xpActivities: student.xpActivities,
         existingEarnedDates: student.badgeEarnedDates,
       })
     : null;
@@ -175,6 +179,15 @@ export function HomeView({
               >
                 <Wrench className="w-4 h-4" aria-hidden="true" />
                 <span>{t.homeBtnAteliers}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="home-hero-games-btn"
+                onClick={() => onNavigate('jeux')}
+                className="px-5 py-2.5 rounded-xl bg-amber-300/20 hover:bg-amber-300/30 border border-amber-200/40 text-white font-bold text-sm transition-colors flex items-center gap-2 whitespace-nowrap"
+              >
+                <Gamepad2 className="w-4 h-4" aria-hidden="true" />
+                <span>Jeux et défis</span>
               </button>
               {onOpenChatbot && (
                 <button
@@ -552,6 +565,51 @@ export function HomeView({
             </div>
             <ArrowRight className="w-4 h-4 text-[#306998] shrink-0 rtl:rotate-180" aria-hidden="true" />
           </a>
+        </div>
+
+        <div className="mt-4 pt-4 border-t border-slate-100">
+          <button
+            type="button"
+            data-testid="home-games-card"
+            onClick={() => onNavigate('jeux')}
+            className="w-full text-start rounded-2xl border border-blue-200/90 bg-gradient-to-r from-blue-50/75 via-white to-amber-50/40 hover:border-blue-300 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.996] p-4 sm:p-5 transition-all duration-200 grid grid-cols-1 md:grid-cols-12 items-center gap-4 group"
+          >
+            <div className="md:col-span-7 flex items-start gap-3.5 min-w-0">
+              <span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#0B73E6] to-[#0E3F8A] text-amber-300 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform duration-200">
+                <Trophy className="w-6 h-6" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-bold text-[#0B73E6]">
+                  1APIC · 2APIC · 3APIC · 8 catégories
+                </p>
+                <p className="font-display text-base sm:text-lg font-extrabold text-[#112A5C] group-hover:text-blue-700 truncate">
+                  Jeux et défis informatiques
+                </p>
+                <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                  Culture informatique, HTML/CSS, Scratch, Python, Excel, Robotique, Cybersécurité et Logique.
+                </p>
+                <div className="pt-1.5">
+                  <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-blue-600 text-white text-xs font-bold whitespace-nowrap group-hover:bg-blue-700 transition-colors">
+                    <Gamepad2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Ouvrir les défis</span>
+                    <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="md:col-span-5 flex items-center justify-center md:justify-end">
+              <img
+                src={JEUX_DEFIS_IMAGE_SRC}
+                alt="Jeux et défis informatiques : 1APIC, 2APIC et 3APIC — les 8 catégories de défis"
+                width={1536}
+                height={1024}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="w-full max-w-[300px] aspect-[3/2] rounded-xl object-cover border border-blue-200/80 shadow-xs group-hover:scale-[1.03] transition-transform duration-200"
+              />
+            </div>
+          </button>
         </div>
 
         {onOpenChatbot && (

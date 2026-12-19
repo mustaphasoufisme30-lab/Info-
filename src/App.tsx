@@ -21,6 +21,12 @@ import {
 } from './utils/robotixLogic';
 import { getContactPath, isContactRoute } from './utils/contactLogic';
 import {
+  getGamesPath,
+  isGamesRoute,
+  resolveConnectedStudent,
+} from './utils/gamesSessionLogic';
+import { isRealFirebaseAuthUid } from './utils/xpLogic';
+import {
   getFormationPath,
   loadFormationProgress,
   mergeFormationProgress,
@@ -71,6 +77,14 @@ const FormationView = lazy(() =>
 const ContactView = lazy(() =>
   import('./components/ContactView').then((m) => ({ default: m.ContactView }))
 );
+const GamesView = lazy(() =>
+  import('./components/GamesView').then((m) => ({ default: m.GamesView }))
+);
+const StudentIdentificationModal = lazy(() =>
+  import('./components/StudentIdentificationModal').then((m) => ({
+    default: m.StudentIdentificationModal,
+  }))
+);
 const EducationalChatbotModal = lazy(() =>
   import('./components/EducationalChatbotModal').then((m) => ({
     default: m.EducationalChatbotModal,
@@ -97,14 +111,20 @@ export default function App() {
   );
   const [wasRefused, setWasRefused] = useState(false);
 
+  const [firebaseAuthUser, setFirebaseAuthUser] = useState<User | null>(
+    () => auth?.currentUser ?? null
+  );
   const [profUser, setProfUser] = useState<User | null>(() => auth?.currentUser ?? null);
   const [showProfAuthModal, setShowProfAuthModal] = useState(false);
   const [profAuthError, setProfAuthError] = useState<string | null>(null);
   const [showParentModal, setShowParentModal] = useState(false);
+  const [showGamesLoginModal, setShowGamesLoginModal] = useState(false);
   const [showChatbotModal, setShowChatbotModal] = useState(false);
+  const [gamesAnswers, setGamesAnswers] = useState<Record<string, number>>({});
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     if (typeof window === 'undefined') return 'accueil';
     if (isContactRoute(window.location.pathname)) return 'contact';
+    if (isGamesRoute(window.location.pathname)) return 'jeux';
     const track = parseFormationRoute(window.location.pathname);
     if (track === 'word') return 'formation-word';
     if (track === 'excel') return 'formation-excel';
@@ -117,12 +137,25 @@ export default function App() {
   const pendingProfNavRef = useRef(false);
   const formationSyncTimerRef = useRef<number | null>(null);
 
-  const isProfMode = Boolean(profUser);
+  const resolvedStudentConnection = resolveConnectedStudent({
+    authUid: firebaseAuthUser?.uid ?? null,
+    cookieStudentId: studentId,
+    students: data.students,
+  });
+  const activeStudent = resolvedStudentConnection.student;
+  const matchedUidStudent =
+    Boolean(firebaseAuthUser?.uid) &&
+    data.students.some(
+      (s) =>
+        isRealFirebaseAuthUid(s.firebaseUid, s.id) &&
+        s.firebaseUid === firebaseAuthUser?.uid
+    );
+  const isProfMode = Boolean(
+    profUser && (!matchedUidStudent || pendingProfNavRef.current || activeTab === 'prof')
+  );
   const isAutostartPreview =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
-
-  const activeStudent = data.students.find((s) => s.id === studentId) ?? null;
   const formationOwnerKey = activeStudent?.id ?? (isProfMode ? 'prof' : 'guest');
   const [formationProgressMap, setFormationProgressMap] = useState<FormationProgressMap>(() =>
     loadFormationProgress('guest')
@@ -153,6 +186,10 @@ export default function App() {
         setActiveTab('contact');
         return;
       }
+      if (isGamesRoute(window.location.pathname)) {
+        setActiveTab('jeux');
+        return;
+      }
       const track = parseFormationRoute(window.location.pathname);
       if (track === 'word') {
         setActiveTab('formation-word');
@@ -165,6 +202,7 @@ export default function App() {
       } else {
         setActiveTab((prev) =>
           prev === 'contact' ||
+          prev === 'jeux' ||
           prev === 'formation-word' ||
           prev === 'formation-excel' ||
           prev === 'formation-web' ||
@@ -254,11 +292,13 @@ export default function App() {
     });
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setFirebaseAuthUser(user);
       setProfUser(user);
       if (user) {
         setProfAuthError(null);
         setShowProfAuthModal(false);
         setShowParentModal(false);
+        setShowGamesLoginModal(false);
         if (pendingProfNavRef.current) {
           pendingProfNavRef.current = false;
           setActiveTab('prof');
@@ -297,6 +337,7 @@ export default function App() {
     setActiveTab('lecons');
   };
 
+  // Déconnexion explicite élève uniquement (ne jamais appeler lors d'un simple retour à l'accueil)
   const handleStudentLogout = () => {
     fetch('/api/assistant-chat', {
       method: 'POST',
@@ -304,12 +345,18 @@ export default function App() {
       credentials: 'same-origin',
       body: JSON.stringify({ action: 'logout' }),
     }).catch(() => {});
+    if (auth && matchedUidStudent) {
+      void signOut(auth).catch(() => {});
+    }
     clearStudentSession();
     setStudentId(null);
     setPendingRequestId(null);
     setWasRefused(false);
     setHomeLessonId(null);
     setActiveTab('accueil');
+    if (typeof window !== 'undefined' && isGamesRoute(window.location.pathname)) {
+      window.history.pushState(null, '', '/');
+    }
   };
 
   const handleParentLogout = () => {
@@ -350,9 +397,26 @@ export default function App() {
     }
   };
 
+  const handleOpenGames = () => {
+    setHomeLessonId(null);
+    setActiveTab('jeux');
+    if (typeof window !== 'undefined') {
+      const targetPath = getGamesPath();
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  // Navigation interne uniquement : ne appelle jamais signOut(), ne réinitialise jamais les XP ni la progression
   const handleSelectMainTab = (tab: ActiveTab) => {
     if (tab === 'contact') {
       handleOpenContact();
+      return;
+    }
+    if (tab === 'jeux') {
+      handleOpenGames();
       return;
     }
     if (tab === 'formation-word') {
@@ -376,7 +440,8 @@ export default function App() {
     if (
       typeof window !== 'undefined' &&
       (parseFormationRoute(window.location.pathname) !== null ||
-        isContactRoute(window.location.pathname))
+        isContactRoute(window.location.pathname) ||
+        isGamesRoute(window.location.pathname))
     ) {
       window.history.pushState(null, '', '/');
     }
@@ -434,6 +499,7 @@ export default function App() {
 
   const isAuthenticated = Boolean(activeStudent) || isProfMode || isAutostartPreview;
   const isContactTab = activeTab === 'contact';
+  const isGamesTab = activeTab === 'jeux';
   const isFormationTab =
     activeTab === 'formation-word' ||
     activeTab === 'formation-excel' ||
@@ -471,7 +537,7 @@ export default function App() {
   }
 
   // 0. ESPACE PARENT (Strictement limité à son unique enfant lié)
-  if (activeParent && !isProfMode && !isFormationTab && !isContactTab) {
+  if (activeParent && !isProfMode && !isFormationTab && !isContactTab && !isGamesTab) {
     return (
       <Suspense fallback={<ViewLoadingFallback label={t.loadingSchool} />}>
         <ParentDashboardView
@@ -488,8 +554,8 @@ export default function App() {
     );
   }
 
-  // 1. IDENTIFICATION OBLIGATOIRE AU DÉBUT (hors rubriques publiques Formation & Contact)
-  if (!isAuthenticated && !isFormationTab && !isContactTab) {
+  // 1. IDENTIFICATION OBLIGATOIRE AU DÉBUT (hors rubriques publiques Formation, Contact & Jeux)
+  if (!isAuthenticated && !isFormationTab && !isContactTab && !isGamesTab) {
     return (
       <>
         <IdentificationView
@@ -530,6 +596,7 @@ export default function App() {
           onOpenParentModal={() => setShowParentModal(true)}
           onOpenFormation={handleOpenFormation}
           onOpenContact={handleOpenContact}
+          onOpenGames={handleOpenGames}
         />
         <Suspense fallback={null}>
           {showProfAuthModal && (
@@ -675,6 +742,32 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'jeux' && (
+            <GamesView
+              student={activeStudent}
+              school={primarySchool}
+              connectionSource={resolvedStudentConnection.source}
+              firebaseUserUid={firebaseAuthUser?.uid ?? null}
+              results={data.results}
+              ateliers={data.ateliers}
+              scratchProjects={data.scratchProjects}
+              gameResults={data.gameResults}
+              answers={gamesAnswers}
+              onSelectAnswer={(questionId, optionIndex) => {
+                setGamesAnswers((prev) => ({
+                  ...prev,
+                  [questionId]: optionIndex,
+                }));
+              }}
+              onResetPractice={() => setGamesAnswers({})}
+              onRecordGameResult={data.recordGameResult}
+              onSyncGameUnlocks={data.syncStudentUnlockedGameCategories}
+              onOpenExistingLogin={() => setShowGamesLoginModal(true)}
+              onOpenProfile={() => handleSelectMainTab('profil')}
+              onBackHome={() => handleSelectMainTab('accueil')}
+            />
+          )}
+
           {activeTab === 'lecons' && (
             <LessonsView
               lessons={data.lessons}
@@ -729,8 +822,10 @@ export default function App() {
               ateliers={data.ateliers}
               scratchProjects={data.scratchProjects}
               exerciseSubmissions={data.exerciseSubmissions}
+              gameResults={data.gameResults}
               formationProgress={formationProgressMap}
               onOpenFormation={handleOpenFormation}
+              onOpenGames={() => handleSelectMainTab('jeux')}
               onSwitchStudent={handleStudentLogout}
               onUpdateAppearance={data.updateStudentProfileAppearance}
             />
@@ -772,6 +867,7 @@ export default function App() {
               onValidateScratchProject={data.validateScratchProject}
               onDeleteScratchProject={data.deleteScratchProject}
               onUpdateSchoolAssistantLimit={data.updateSchoolAssistantDailyLimit}
+              onUpdateSchoolGameThresholds={data.updateSchoolGameThresholds}
               onUpdateStudentAiQuota={data.updateStudentAiQuotaSettings}
               profEmail={profUser?.email ?? null}
               onLogoutProf={handleLogoutProf}
@@ -814,6 +910,49 @@ export default function App() {
               setProfAuthError(null);
               setShowProfAuthModal(false);
             }}
+          />
+        )}
+
+        {showGamesLoginModal && (
+          <StudentIdentificationModal
+            schools={data.schools}
+            students={data.students}
+            pendingRequest={pendingRequest}
+            wasRefused={wasRefused}
+            initialAuthTab="connexion"
+            onSubmitRequest={async (payload) => {
+              setWasRefused(false);
+              const reqId = await data.createStudentRequest(payload);
+              savePendingRequestId(reqId);
+              setPendingRequestId(reqId);
+            }}
+            onReconnectValidatedStudent={(existingId) => {
+              clearParentSession();
+              setParentId(null);
+              saveStudentId(existingId);
+              setStudentId(existingId);
+              setPendingRequestId(null);
+              setWasRefused(false);
+              setShowGamesLoginModal(false);
+              setActiveTab('jeux');
+              const matched = data.students.find((s) => s.id === existingId);
+              if (matched && !matched.codeEleve && !generatedCodeGuardRef.current.has(matched.id)) {
+                generatedCodeGuardRef.current.add(matched.id);
+                data.ensureStudentCode(matched, existingStudentCodes).catch(() => {
+                  generatedCodeGuardRef.current.delete(matched.id);
+                });
+              }
+            }}
+            onResetPending={() => {
+              clearStudentSession();
+              setPendingRequestId(null);
+              setWasRefused(false);
+            }}
+            onOpenProfModal={() => {
+              setShowGamesLoginModal(false);
+              handleOpenModeProf();
+            }}
+            onClose={() => setShowGamesLoginModal(false)}
           />
         )}
 

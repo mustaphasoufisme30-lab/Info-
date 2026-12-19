@@ -4,6 +4,7 @@ import type { AppLang } from './i18n';
 export type SeoRouteKey =
   | 'landing'
   | 'contact'
+  | 'jeux'
   | 'formation-word'
   | 'formation-excel'
   | 'formation-web'
@@ -52,6 +53,7 @@ export function resolveSeoRouteKey(input: ResolveSeoRouteInput): SeoRouteKey {
   }
 
   if (input.activeTab === 'contact') return 'contact';
+  if (input.activeTab === 'jeux') return 'jeux';
   if (input.activeTab === 'formation-word') return 'formation-word';
   if (input.activeTab === 'formation-excel') return 'formation-excel';
   if (input.activeTab === 'formation-web') return 'formation-web';
@@ -80,6 +82,8 @@ const KEYWORDS_BY_ROUTE: Record<SeoRouteKey, string> = {
     "informatique collège, cours informatique collège, formation informatique pour élèves, formation informatique en ligne, ressources pédagogiques numériques, intelligence artificielle éducative, apprendre l'informatique pour débutants",
   contact:
     'contact informatique collège, support élève, code école, Prof Mahfoud Mustapha, aide cours Word Excel',
+  jeux:
+    'jeux informatiques collège, défis Word Excel HTML Python, quiz logique informatique, entraînement élève',
   'formation-word':
     'cours Microsoft Word, formation Word collège, exercices informatiques corrigés, traitement de texte élèves, formation informatique en ligne',
   'formation-excel':
@@ -127,6 +131,35 @@ export function buildPageSeoConfig(
       ogType: 'website',
       ogImageUrl: `${origin}/assets/aistudio/infra-informatique_ed9d3827.jpg`,
       ogImageAlt: 'Contacter le professeur de la plateforme Informatique Collège',
+      ogLocale,
+      siteName,
+    };
+  }
+
+  if (routeKey === 'jeux') {
+    const title =
+      lang === 'ar'
+        ? 'ألعاب وتحديات المعلوميات — منصة المعلوميات للإعدادي'
+        : lang === 'en'
+          ? 'Computer Science Games & Challenges — Informatique Collège'
+          : 'Jeux et défis informatiques — Informatique Collège';
+    const description =
+      lang === 'ar'
+        ? 'تدرّب عبر تحديات تفاعلية في Word و Excel و HTML و Python والمنطق مع ربط تلقائي بحسابك ونقاط XP الرسمية.'
+        : lang === 'en'
+          ? 'Practice with interactive Word, Excel, HTML, Python, and logic challenges linked to your official student XP account.'
+          : 'Entraînez-vous avec des défis interactifs Word, Excel, HTML, Python et logique liés automatiquement à votre compte élève et vos XP officiels.';
+    return {
+      routeKey,
+      title,
+      description,
+      keywords: KEYWORDS_BY_ROUTE[routeKey],
+      robots: 'index, follow',
+      canonicalPath: '/jeux',
+      canonicalUrl: `${origin}/jeux`,
+      ogType: 'website',
+      ogImageUrl: `${origin}/assets/aistudio/infra-informatique_ed9d3827.jpg`,
+      ogImageAlt: 'Jeux et défis informatiques sur Informatique Collège',
       ogLocale,
       siteName,
     };

@@ -21,6 +21,7 @@ import type {
   Atelier,
   AvatarKey,
   Exercise,
+  GameResultRecord,
   ExerciseFileNature,
   ExerciseQuestion,
   ExerciseSubmissionValidationStatus,
@@ -39,7 +40,23 @@ import type {
   StudentRechercheWork,
   StudentRequest,
   TargetGroupe,
+  XpActivityEntry,
+  XpActivityType,
 } from '../types';
+import {
+  applyXpActivityAward,
+  revokeXpActivity,
+  sanitizeXpActivitiesMap,
+} from '../utils/xpLogic';
+import {
+  sanitizeGameUnlockThresholds,
+  sanitizeUnlockedGameCategories,
+  validateGameUnlockThresholds,
+} from '../utils/gamesUnlockLogic';
+import {
+  deduplicateGameResults,
+  sanitizeGameResultRecord,
+} from '../utils/gamesRewardsLogic';
 import {
   assertAuthenticatedProfUser,
   buildRechercheRecordFields,
@@ -83,6 +100,7 @@ export interface RobotixDataState {
   exerciseSubmissions: StudentExerciseSubmission[];
   recherches: StudentRechercheWork[];
   scratchProjects: ScratchProject[];
+  gameResults: GameResultRecord[];
   loading: boolean;
   firestoreWarning: string | null;
   firestoreError: string | null;
@@ -100,6 +118,7 @@ export function useRobotixData() {
   const [exerciseSubmissions, setExerciseSubmissions] = useState<StudentExerciseSubmission[]>([]);
   const [recherches, setRecherches] = useState<StudentRechercheWork[]>([]);
   const [scratchProjects, setScratchProjects] = useState<ScratchProject[]>([]);
+  const [gameResults, setGameResults] = useState<GameResultRecord[]>([]);
   const [loadedFlags, setLoadedFlags] = useState({
     schools: false,
     students: false,
@@ -112,11 +131,17 @@ export function useRobotixData() {
   const studentsRef = useRef<Student[]>([]);
   const resultsRef = useRef<Result[]>([]);
   const ateliersRef = useRef<Atelier[]>([]);
+  const exerciseSubmissionsRef = useRef<StudentExerciseSubmission[]>([]);
+  const recherchesRef = useRef<StudentRechercheWork[]>([]);
   const scratchProjectsRef = useRef<ScratchProject[]>([]);
+  const gameResultsRef = useRef<GameResultRecord[]>([]);
   studentsRef.current = students;
   resultsRef.current = results;
   ateliersRef.current = ateliers;
+  exerciseSubmissionsRef.current = exerciseSubmissions;
+  recherchesRef.current = recherches;
   scratchProjectsRef.current = scratchProjects;
+  gameResultsRef.current = gameResults;
 
   useEffect(() => {
     let active = true;
@@ -155,6 +180,9 @@ export function useRobotixData() {
             nomEcole: String(d.data().nomEcole ?? ''),
             codeEcole: String(d.data().codeEcole ?? ''),
             assistantDailyLimit: parseOptionalDailyQuotaLimit(d.data().assistantDailyLimit),
+            gameUnlockThresholds: d.data().gameUnlockThresholds
+              ? sanitizeGameUnlockThresholds(d.data().gameUnlockThresholds)
+              : undefined,
           }))
         );
         setLoadedFlags((prev) => ({ ...prev, schools: true }));
@@ -233,6 +261,7 @@ export function useRobotixData() {
                 ? data.photo_URL.trim()
                 : undefined,
             points: Number(data.points ?? 0),
+            xpActivities: sanitizeXpActivitiesMap(data.xpActivities),
             badges: Array.isArray(data.badges) ? data.badges.map(String) : [],
             badgeEarnedDates:
               data.badgeEarnedDates && typeof data.badgeEarnedDates === 'object'
@@ -261,6 +290,7 @@ export function useRobotixData() {
               typeof data.aiLastUsedAt === 'string' && data.aiLastUsedAt.trim()
                 ? data.aiLastUsedAt.trim()
                 : undefined,
+            unlockedGameCategories: sanitizeUnlockedGameCategories(data.unlockedGameCategories),
           };
         });
         list.sort((a, b) => b.points - a.points);
@@ -537,6 +567,22 @@ export function useRobotixData() {
       handleSnapError('scratch_projects')
     );
 
+    // Isolated game results collection (never affects students.points, XP, grades, or unlocks)
+    const unsubGameResults = onSnapshot(
+      collection(db, 'game_results'),
+      (snap) => {
+        const list: GameResultRecord[] = [];
+        for (const d of snap.docs) {
+          const parsed = sanitizeGameResultRecord(d.id, d.data() as Record<string, unknown>);
+          if (parsed) list.push(parsed);
+        }
+        setGameResults(deduplicateGameResults(list));
+      },
+      () => {
+        // Non-blocking fallback when live Firestore rules for game_results are not deployed yet
+      }
+    );
+
     return () => {
       active = false;
       window.clearTimeout(loadingFallbackTimer);
@@ -551,6 +597,7 @@ export function useRobotixData() {
       unsubExerciseSubmissions();
       unsubRecherches();
       unsubScratchProjects();
+      unsubGameResults();
     };
   }, []);
 
@@ -563,6 +610,7 @@ export function useRobotixData() {
         results?: Result[];
         ateliers?: Atelier[];
         scratchProjects?: ScratchProject[];
+        xpActivities?: Record<string, XpActivityEntry>;
       }
     ) => {
       if (!studentId) return;
@@ -570,23 +618,186 @@ export function useRobotixData() {
       const effectiveResults = overrides?.results ?? resultsRef.current;
       const effectiveAteliers = overrides?.ateliers ?? ateliersRef.current;
       const effectiveScratch = overrides?.scratchProjects ?? scratchProjectsRef.current;
+      const effectiveXpActivities =
+        overrides?.xpActivities ?? existingStudent?.xpActivities ?? {};
 
       const synced = buildStudentSyncedStats({
         studentId,
         results: effectiveResults,
         ateliers: effectiveAteliers,
         scratchProjects: effectiveScratch,
+        xpActivities: effectiveXpActivities,
         existingEarnedDates: existingStudent?.badgeEarnedDates,
       });
 
-      await updateDoc(doc(db, 'students', studentId), {
+      const patch: Record<string, unknown> = {
         points: synced.points,
         badges: synced.badges,
         badgeEarnedDates: synced.badgeEarnedDates,
         derniereActivite: new Date().toISOString(),
-      });
+      };
+      if (overrides?.xpActivities !== undefined) {
+        patch.xpActivities = effectiveXpActivities;
+      }
+
+      await updateDoc(doc(db, 'students', studentId), patch);
     },
     []
+  );
+
+  const awardValidatedActivityXp = useCallback(
+    async (params: {
+      studentId: string;
+      type: XpActivityType;
+      sourceId: string;
+      title: string;
+      lessonId?: string;
+      appreciationProf?: '' | 'bravo' | 'a_refaire';
+      customXp?: number;
+      overrides?: {
+        ateliers?: Atelier[];
+        scratchProjects?: ScratchProject[];
+      };
+    }) => {
+      const { studentId, type, sourceId, title, lessonId, appreciationProf, customXp, overrides } =
+        params;
+      if (!studentId || !sourceId) return;
+      const existingStudent = studentsRef.current.find((s) => s.id === studentId);
+      const currentUser = auth?.currentUser;
+
+      // 1. Voie sécurisée serveur (prioritaire dès que FIREBASE_SERVICE_ACCOUNT_JSON est configuré)
+      if (currentUser) {
+        try {
+          const idToken = await currentUser.getIdToken();
+          const resp = await fetch('/api/xp-award', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              action: 'award',
+              studentId,
+              type,
+              sourceId,
+              title,
+              ...(customXp !== undefined ? { customXp } : {}),
+            }),
+          });
+          if (resp.ok) {
+            // Resynchronise uniquement les badges selon le total officiel enregistré côté serveur
+            const data = (await resp.json().catch(() => null)) as {
+              entry?: XpActivityEntry;
+            } | null;
+            const nextMap = {
+              ...(existingStudent?.xpActivities ?? {}),
+              ...(data?.entry ? { [data.entry.key]: data.entry } : {}),
+            };
+            await syncStudentComputedStats(studentId, {
+              ...overrides,
+              xpActivities: nextMap,
+            });
+            return;
+          }
+          // Si le serveur renvoie un refus métier explicite (ex: 400/403), ne pas contourner
+          if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+            return;
+          }
+        } catch {
+          // Fallback prof authentifié ci-dessous uniquement si la route serveur n'est pas joignable
+        }
+      }
+
+      // 2. Fallback rétrocompatible strictement réservé au professeur authentifié Firebase
+      if (!currentUser) return;
+      const decision = applyXpActivityAward({
+        studentId,
+        results: resultsRef.current,
+        existingXpActivities: existingStudent?.xpActivities,
+        type,
+        sourceId,
+        title,
+        lessonId,
+        appreciationProf,
+        customXp,
+        validated: true,
+        awardedBy: 'prof',
+      });
+      await syncStudentComputedStats(studentId, {
+        ...overrides,
+        xpActivities: decision.nextXpActivities,
+      });
+    },
+    [syncStudentComputedStats]
+  );
+
+  const revokeValidatedActivityXp = useCallback(
+    async (params: {
+      studentId: string;
+      type: XpActivityType;
+      sourceId: string;
+      overrides?: {
+        ateliers?: Atelier[];
+        scratchProjects?: ScratchProject[];
+      };
+    }) => {
+      const { studentId, type, sourceId, overrides } = params;
+      if (!studentId || !sourceId) return;
+      const existingStudent = studentsRef.current.find((s) => s.id === studentId);
+      const currentUser = auth?.currentUser;
+
+      if (currentUser) {
+        try {
+          const idToken = await currentUser.getIdToken();
+          const resp = await fetch('/api/xp-award', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              action: 'revoke',
+              studentId,
+              type,
+              sourceId,
+            }),
+          });
+          if (resp.ok) {
+            const rev = revokeXpActivity({
+              studentId,
+              results: resultsRef.current,
+              existingXpActivities: existingStudent?.xpActivities,
+              type,
+              sourceId,
+            });
+            await syncStudentComputedStats(studentId, {
+              ...overrides,
+              xpActivities: rev.nextXpActivities,
+            });
+            return;
+          }
+          if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+            return;
+          }
+        } catch {
+          // Fallback prof authentifié ci-dessous
+        }
+      }
+
+      if (!currentUser) return;
+      const rev = revokeXpActivity({
+        studentId,
+        results: resultsRef.current,
+        existingXpActivities: existingStudent?.xpActivities,
+        type,
+        sourceId,
+      });
+      await syncStudentComputedStats(studentId, {
+        ...overrides,
+        xpActivities: rev.nextXpActivities,
+      });
+    },
+    [syncStudentComputedStats]
   );
 
   const reportWriteError = useCallback(
@@ -1115,7 +1326,13 @@ export function useRobotixData() {
           a.id === atelier.id ? { ...a, statut: 'publie' as const } : a
         );
         if (atelier.studentId) {
-          await syncStudentComputedStats(atelier.studentId, { ateliers: nextAteliers });
+          await awardValidatedActivityXp({
+            studentId: atelier.studentId,
+            type: 'atelier',
+            sourceId: atelier.id,
+            title: atelier.titre,
+            overrides: { ateliers: nextAteliers },
+          });
         }
       } catch (error) {
         reportWriteError(
@@ -1126,7 +1343,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
+    [requireProfAuthForWrite, reportWriteError, awardValidatedActivityXp]
   );
 
   const deleteAtelier = useCallback(
@@ -1144,7 +1361,18 @@ export function useRobotixData() {
         await deleteDoc(doc(db, 'ateliers', atelierId));
         if (ownerId) {
           const remainingAteliers = ateliersRef.current.filter((a) => a.id !== atelierId);
-          await syncStudentComputedStats(ownerId, { ateliers: remainingAteliers });
+          await revokeValidatedActivityXp({
+            studentId: ownerId,
+            type: 'atelier_semaine',
+            sourceId: atelierId,
+            overrides: { ateliers: remainingAteliers },
+          });
+          await revokeValidatedActivityXp({
+            studentId: ownerId,
+            type: 'atelier',
+            sourceId: atelierId,
+            overrides: { ateliers: remainingAteliers },
+          });
         }
       } catch (error) {
         reportWriteError(
@@ -1155,7 +1383,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
+    [requireProfAuthForWrite, reportWriteError, revokeValidatedActivityXp]
   );
 
   const toggleAtelierLike = useCallback(
@@ -1197,7 +1425,22 @@ export function useRobotixData() {
           const nextAteliers = ateliersRef.current.map((a) =>
             a.id === atelier.id ? { ...a, projetSemaine: nextValue } : a
           );
-          await syncStudentComputedStats(atelier.studentId, { ateliers: nextAteliers });
+          if (nextValue) {
+            await awardValidatedActivityXp({
+              studentId: atelier.studentId,
+              type: 'atelier_semaine',
+              sourceId: atelier.id,
+              title: `Projet de la semaine : ${atelier.titre}`,
+              overrides: { ateliers: nextAteliers },
+            });
+          } else {
+            await revokeValidatedActivityXp({
+              studentId: atelier.studentId,
+              type: 'atelier_semaine',
+              sourceId: atelier.id,
+              overrides: { ateliers: nextAteliers },
+            });
+          }
         }
       } catch (error) {
         reportWriteError(
@@ -1208,7 +1451,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
+    [requireProfAuthForWrite, reportWriteError, awardValidatedActivityXp, revokeValidatedActivityXp]
   );
 
   const submitStudentExerciseFile = useCallback(
@@ -1300,6 +1543,25 @@ export function useRobotixData() {
           remarqueProf,
           validatedAt: new Date().toISOString(),
         });
+        const sub = exerciseSubmissionsRef.current.find((s) => s.id === submissionId);
+        if (sub?.studentId) {
+          if (statutValidation === 'valide' && appreciationProf === 'bravo') {
+            await awardValidatedActivityXp({
+              studentId: sub.studentId,
+              type: 'submission_bravo',
+              sourceId: submissionId,
+              title: sub.lessonTitre || sub.fichier_nom,
+              lessonId: sub.lessonId,
+              appreciationProf: 'bravo',
+            });
+          } else {
+            await revokeValidatedActivityXp({
+              studentId: sub.studentId,
+              type: 'submission_bravo',
+              sourceId: submissionId,
+            });
+          }
+        }
       } catch (error) {
         reportWriteError(
           error,
@@ -1309,7 +1571,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError]
+    [requireProfAuthForWrite, reportWriteError, awardValidatedActivityXp, revokeValidatedActivityXp]
   );
 
   const deleteOwnExerciseSubmission = useCallback(
@@ -1610,6 +1872,24 @@ export function useRobotixData() {
       setFirestoreError(null);
       try {
         await updateDoc(doc(db, 'recherches', workId), { statut });
+        const work = recherchesRef.current.find((w) => w.id === workId);
+        if (work?.eleveId) {
+          if (statut === 'valide') {
+            await awardValidatedActivityXp({
+              studentId: work.eleveId,
+              type: 'recherche',
+              sourceId: workId,
+              title: work.lessonTitre || 'Recherche pédagogique validée',
+              lessonId: work.lessonId,
+            });
+          } else {
+            await revokeValidatedActivityXp({
+              studentId: work.eleveId,
+              type: 'recherche',
+              sourceId: workId,
+            });
+          }
+        }
       } catch (error) {
         reportWriteError(
           error,
@@ -1619,7 +1899,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError]
+    [requireProfAuthForWrite, reportWriteError, awardValidatedActivityXp, revokeValidatedActivityXp]
   );
 
   const deleteRechercheWork = useCallback(
@@ -1627,7 +1907,15 @@ export function useRobotixData() {
       requireProfAuthForWrite('supprimer un travail de recherche');
       setFirestoreError(null);
       try {
+        const work = recherchesRef.current.find((w) => w.id === workId);
         await deleteDoc(doc(db, 'recherches', workId));
+        if (work?.eleveId) {
+          await revokeValidatedActivityXp({
+            studentId: work.eleveId,
+            type: 'recherche',
+            sourceId: workId,
+          });
+        }
       } catch (error) {
         reportWriteError(
           error,
@@ -1637,7 +1925,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError]
+    [requireProfAuthForWrite, reportWriteError, revokeValidatedActivityXp]
   );
 
   const saveStudentFormationProgress = useCallback(
@@ -1733,7 +2021,23 @@ export function useRobotixData() {
                 }
               : p
           );
-          await syncStudentComputedStats(ownerId, { scratchProjects: nextProjects });
+          if (statut === 'valide') {
+            const proj = scratchProjectsRef.current.find((p) => p.id === projectId);
+            await awardValidatedActivityXp({
+              studentId: ownerId,
+              type: 'scratch',
+              sourceId: projectId,
+              title: proj?.titre || 'Projet Scratch validé',
+              overrides: { scratchProjects: nextProjects },
+            });
+          } else {
+            await revokeValidatedActivityXp({
+              studentId: ownerId,
+              type: 'scratch',
+              sourceId: projectId,
+              overrides: { scratchProjects: nextProjects },
+            });
+          }
         }
       } catch (error) {
         reportWriteError(
@@ -1744,7 +2048,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
+    [requireProfAuthForWrite, reportWriteError, awardValidatedActivityXp, revokeValidatedActivityXp]
   );
 
   const deleteScratchProject = useCallback(
@@ -1762,7 +2066,12 @@ export function useRobotixData() {
         await deleteDoc(doc(db, 'scratch_projects', projectId));
         if (ownerId) {
           const remaining = scratchProjectsRef.current.filter((p) => p.id !== projectId);
-          await syncStudentComputedStats(ownerId, { scratchProjects: remaining });
+          await revokeValidatedActivityXp({
+            studentId: ownerId,
+            type: 'scratch',
+            sourceId: projectId,
+            overrides: { scratchProjects: remaining },
+          });
         }
       } catch (error) {
         reportWriteError(
@@ -1773,7 +2082,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError, syncStudentComputedStats]
+    [requireProfAuthForWrite, reportWriteError, revokeValidatedActivityXp]
   );
 
   const updateSchoolAssistantDailyLimit = useCallback(
@@ -1799,6 +2108,94 @@ export function useRobotixData() {
       }
     },
     [requireProfAuthForWrite, reportWriteError]
+  );
+
+  const updateSchoolGameThresholds = useCallback(
+    async (thresholds: Record<string, number | string>, schoolId?: string) => {
+      const id = schoolId || 'ecole_principale';
+      requireProfAuthForWrite('configurer les seuils XP des jeux et défis');
+      const validation = validateGameUnlockThresholds(thresholds);
+      if (!validation.ok) {
+        throw new Error(validation.error);
+      }
+      setFirestoreError(null);
+      try {
+        await setDoc(
+          doc(db, 'schools', id),
+          {
+            gameUnlockThresholds: validation.thresholds,
+          },
+          { merge: true }
+        );
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.WRITE,
+          `schools/${id}`,
+          'mettre à jour les seuils XP des jeux et défis'
+        );
+      }
+    },
+    [requireProfAuthForWrite, reportWriteError]
+  );
+
+  const syncStudentUnlockedGameCategories = useCallback(async (studentId: string) => {
+    const cleanId = studentId.trim();
+    if (!cleanId || !auth?.currentUser) return null;
+    try {
+      const token = await auth.currentUser.getIdToken();
+      if (!token) return null;
+      // Server computes official XP directly from Firestore and never trusts client XP.
+      const res = await fetch('/api/games-unlock', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action: 'sync',
+          studentId: cleanId,
+        }),
+      });
+      if (!res.ok) return null;
+      return (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        unlockedIds?: string[];
+        newlyUnlockedIds?: string[];
+      } | null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  /**
+   * Saves a completed game round in the isolated `game_results` collection.
+   * Uses a deterministic doc ID (`attemptKey`) to prevent duplicates.
+   * STRICT SEPARATION: NEVER modifies students.points, xpActivities, badges, results, or unlocks.
+   */
+  const recordGameResult = useCallback(
+    async (record: GameResultRecord): Promise<{ ok: boolean; savedToFirestore: boolean; error?: string }> => {
+      const existing = gameResultsRef.current.some(
+        (r) => r.attemptKey === record.attemptKey || r.id === record.id
+      );
+      if (existing) {
+        return { ok: true, savedToFirestore: true };
+      }
+
+      // Immediately update local in-memory state (deduplicated) for responsive UI
+      setGameResults((prev) => deduplicateGameResults([record, ...prev]));
+
+      try {
+        await setDoc(doc(db, 'game_results', record.id), record);
+        return { ok: true, savedToFirestore: true };
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Enregistrement Firestore indisponible.';
+        return { ok: false, savedToFirestore: false, error: message };
+      }
+    },
+    []
   );
 
   const updateStudentAiQuotaSettings = useCallback(
@@ -1866,6 +2263,7 @@ export function useRobotixData() {
     exerciseSubmissions,
     recherches,
     scratchProjects,
+    gameResults,
     loading,
     firestoreWarning,
     firestoreError,
@@ -1907,6 +2305,9 @@ export function useRobotixData() {
     validateScratchProject,
     deleteScratchProject,
     updateSchoolAssistantDailyLimit,
+    updateSchoolGameThresholds,
+    syncStudentUnlockedGameCategories,
+    recordGameResult,
     updateStudentAiQuotaSettings,
   };
 }

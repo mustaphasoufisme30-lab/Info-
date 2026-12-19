@@ -4,6 +4,8 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { handleAssistantChatRequest } from './src/utils/assistantServer';
 import { handleContactPostRequest } from './src/utils/contactServer';
+import { handleXpAwardRequest } from './src/utils/xpServer';
+import { handleGamesUnlockRequest } from './src/utils/gamesUnlockServer';
 import type { AppLang } from './src/utils/i18n';
 
 dotenv.config();
@@ -99,6 +101,16 @@ async function startServer() {
       process.env,
       resolveServerOrigin(req)
     );
+    res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/xp-award', async (req, res) => {
+    const result = await handleXpAwardRequest(req.body, process.env, req.headers);
+    res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/games-unlock', async (req, res) => {
+    const result = await handleGamesUnlockRequest(req.body, process.env, req.headers);
     res.status(result.status).json(result.body);
   });
 

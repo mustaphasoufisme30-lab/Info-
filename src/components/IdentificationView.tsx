@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  Gamepad2,
   Globe,
   GraduationCap,
   Home,
@@ -16,6 +17,7 @@ import {
   Presentation,
   School as SchoolIcon,
   Terminal,
+  Trophy,
   User,
   Users,
   X,
@@ -32,6 +34,8 @@ import type {
 import { ONLINE_SOFTWARE_LINKS } from '../utils/robotixLogic';
 import { getContactPath } from '../utils/contactLogic';
 import { getFormationPath } from '../utils/formationLogic';
+import { getGamesPath } from '../utils/gamesSessionLogic';
+const JEUX_DEFIS_IMAGE_SRC = '/assets/aistudio/file_00000000d1ac82109a9a0b596717bcf9_eb305d30.png';
 import { useLanguage } from '../context/LanguageContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { StudentIdentificationModal } from './StudentIdentificationModal';
@@ -58,6 +62,7 @@ interface IdentificationViewProps {
   onOpenParentModal: () => void;
   onOpenFormation: (track: FormationTrack) => void;
   onOpenContact: () => void;
+  onOpenGames: () => void;
 }
 
 function AcademicCapBrandMark() {
@@ -116,6 +121,7 @@ export function IdentificationView({
   onOpenParentModal,
   onOpenFormation,
   onOpenContact,
+  onOpenGames,
 }: IdentificationViewProps) {
   const { t } = useLanguage();
 
@@ -135,6 +141,7 @@ export function IdentificationView({
   const [studentImgFailed, setStudentImgFailed] = useState(false);
   const [parentImgFailed, setParentImgFailed] = useState(false);
   const [teacherImgFailed, setTeacherImgFailed] = useState(false);
+  const [gamesImgFailed, setGamesImgFailed] = useState(false);
 
   const formationMenuRef = useRef<HTMLDivElement>(null);
   const softwareMenuRef = useRef<HTMLDivElement>(null);
@@ -499,7 +506,26 @@ export function IdentificationView({
 
             <span aria-hidden="true" className="h-6 w-px bg-slate-200 mx-1" />
 
-            {/* 4. Contact */}
+            {/* 4. Jeux et défis */}
+            <a
+              href={getGamesPath()}
+              data-testid="landing-nav-games"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  closeAllNavMenus();
+                  onOpenGames();
+                }
+              }}
+              className="px-3 xl:px-4 py-2.5 text-sm font-bold text-[#112A5C] hover:text-[#0B73E6] hover:bg-blue-50/60 rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              <Gamepad2 className="w-[17px] h-[17px] shrink-0" aria-hidden="true" />
+              <span>Jeux</span>
+            </a>
+
+            <span aria-hidden="true" className="h-6 w-px bg-slate-200 mx-1" />
+
+            {/* 5. Contact */}
             <a
               href={getContactPath()}
               data-testid="landing-nav-contact"
@@ -656,6 +682,22 @@ export function IdentificationView({
                 </div>
               )}
             </div>
+
+            <a
+              href={getGamesPath()}
+              data-testid="landing-mobile-games"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  closeAllNavMenus();
+                  onOpenGames();
+                }
+              }}
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-100 hover:bg-blue-50/70 text-[#112A5C] hover:text-[#0B73E6] font-bold text-sm flex items-center gap-2.5 text-start transition-colors"
+            >
+              <Gamepad2 className="w-4 h-4 text-[#0B73E6] shrink-0" aria-hidden="true" />
+              <span>Jeux et défis informatiques</span>
+            </a>
 
             <a
               href={getContactPath()}
@@ -1013,6 +1055,99 @@ export function IdentificationView({
               <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
             </button>
           </article>
+        </section>
+
+        {/* 3. Nouvelle carte : Jeux et défis informatiques (ajoutée sans remplacer les 3 cartes existantes) */}
+        <section aria-label="Jeux et défis informatiques" className="pt-1">
+          <a
+            href={getGamesPath()}
+            data-testid="landing-card-games"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                closeAllNavMenus();
+                onOpenGames();
+              }
+            }}
+            className="group relative overflow-hidden bg-white rounded-[24px] border border-blue-100/90 shadow-[0_10px_30px_rgba(15,44,103,0.07)] hover:shadow-[0_18px_42px_rgba(11,115,230,0.15)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.996] transition-all duration-200 grid grid-cols-1 md:grid-cols-12 items-stretch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          >
+            {/* Soft blue/amber atmospheric corner accent matching the site palette */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-10 -end-10 w-[44%] h-[115%] rounded-bl-[140px] bg-gradient-to-br from-[#EFF6FF] via-[#DCEEFF] to-[#FEF3C7]/45"
+            />
+
+            {/* Left Zone: Icon, Title, Description, 8 categories inline metadata, CTA */}
+            <div className="relative z-10 md:col-span-6 p-6 sm:p-8 flex flex-col justify-between gap-5">
+              <div className="space-y-3.5">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-b from-[#0B73E6] to-[#0E3F8A] text-amber-300 flex items-center justify-center shadow-[0_8px_20px_rgba(11,115,230,0.28)] shrink-0 group-hover:scale-105 transition-transform duration-200">
+                    <Trophy className="w-7 h-7 sm:w-8 sm:h-8" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#0B73E6]">
+                      1APIC · 2APIC · 3APIC
+                    </p>
+                    <h2 className="font-display text-2xl sm:text-[26px] font-extrabold text-[#112A5C] leading-tight text-balance">
+                      Jeux et défis informatiques
+                    </h2>
+                  </div>
+                </div>
+
+                <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed max-w-2xl">
+                  Relevez des défis ludiques et interactifs adaptés à votre niveau scolaire pour renforcer vos compétences numériques tout en vous amusant.
+                </p>
+
+                <p className="text-xs text-slate-500 leading-relaxed max-w-2xl">
+                  1. Culture informatique <span aria-hidden="true">·</span> 2. Défis HTML/CSS{' '}
+                  <span aria-hidden="true">·</span> 3. Défis Scratch{' '}
+                  <span aria-hidden="true">·</span> 4. Défis Python{' '}
+                  <span aria-hidden="true">·</span> 5. Défis Excel{' '}
+                  <span aria-hidden="true">·</span> 6. Robotique{' '}
+                  <span aria-hidden="true">·</span> 7. Cybersécurité{' '}
+                  <span aria-hidden="true">·</span> 8. Logique et algorithmes
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                <span className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full bg-gradient-to-r from-[#0A84FA] to-[#005DD6] group-hover:from-[#0674E3] group-hover:to-[#004EB8] text-white font-bold text-sm sm:text-[15px] shadow-[0_8px_18px_rgba(0,93,214,0.28)] transition-all whitespace-nowrap">
+                  <Gamepad2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Explorer les défis</span>
+                  <ArrowRight
+                    className="w-4 h-4 shrink-0 rtl:rotate-180 group-hover:translate-x-0.5 transition-transform duration-200"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span className="text-xs font-semibold text-slate-500">
+                  8 catégories · 72 activités interactives
+                </span>
+              </div>
+            </div>
+
+            {/* Right Zone: Attached full-color 3:2 poster of Jeux et défis informatiques */}
+            <div className="relative z-10 md:col-span-6 flex items-center justify-center p-4 sm:p-6 md:ps-2 md:pe-6">
+              {!gamesImgFailed ? (
+                <img
+                  src={JEUX_DEFIS_IMAGE_SRC}
+                  alt="Jeux et défis informatiques : 1APIC, 2APIC et 3APIC — les 8 catégories de défis"
+                  width={1536}
+                  height={1024}
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={() => setGamesImgFailed(true)}
+                  className="w-full aspect-[3/2] rounded-2xl object-cover border border-blue-200/80 shadow-[0_10px_28px_rgba(15,44,103,0.12)] group-hover:scale-[1.02] transition-transform duration-200"
+                />
+              ) : (
+                <div className="w-full min-h-[180px] rounded-2xl bg-gradient-to-br from-blue-50 to-amber-50 flex flex-col items-center justify-center gap-2 text-[#0B73E6] p-6">
+                  <Gamepad2 className="w-12 h-12" aria-hidden="true" />
+                  <span className="text-sm font-bold text-[#112A5C]">
+                    Jeux et défis informatiques
+                  </span>
+                </div>
+              )}
+            </div>
+          </a>
         </section>
       </main>
 

@@ -19,6 +19,7 @@ import type {
   Atelier,
   AvatarKey,
   FormationTrack,
+  GameResultRecord,
   Lesson,
   Result,
   ScratchProject,
@@ -40,6 +41,10 @@ import {
   computeTrackStats,
   type FormationProgressMap,
 } from '../utils/formationLogic';
+import {
+  XP_ACTIVITY_LABELS,
+  computeOfficialXpBreakdown,
+} from '../utils/xpLogic';
 import { EXCEL_CHAPTERS } from '../data/excelFormationData';
 import { HTML_CHAPTERS } from '../data/htmlFormationData';
 import { PYTHON_CHAPTERS } from '../data/pythonChaptersData';
@@ -53,6 +58,7 @@ import {
   translateRobotixLevelName,
 } from '../utils/i18n';
 import { StudentAvatar } from './StudentAvatar';
+import { GameRewardsPanel } from './GameRewardsPanel';
 
 interface ProfileViewProps {
   student: Student | null;
@@ -61,8 +67,10 @@ interface ProfileViewProps {
   ateliers?: Atelier[];
   scratchProjects?: ScratchProject[];
   exerciseSubmissions?: StudentExerciseSubmission[];
+  gameResults?: GameResultRecord[];
   formationProgress?: FormationProgressMap;
   onOpenFormation?: (track: FormationTrack) => void;
+  onOpenGames?: () => void;
   onUpdateAppearance?: (studentId: string, avatar: AvatarKey, photoUrl: string) => Promise<void>;
   onSwitchStudent: () => void;
 }
@@ -106,8 +114,10 @@ export function ProfileView({
   ateliers = [],
   scratchProjects = [],
   exerciseSubmissions = [],
+  gameResults = [],
   formationProgress,
   onOpenFormation,
+  onOpenGames,
   onUpdateAppearance,
   onSwitchStudent,
 }: ProfileViewProps) {
@@ -142,11 +152,17 @@ export function ProfileView({
     );
   }
 
+  const xpBreakdown = computeOfficialXpBreakdown({
+    studentId: student.id,
+    results,
+    xpActivities: student.xpActivities,
+  });
   const evaluation = evaluateStudentBadges({
     studentId: student.id,
     results,
     ateliers,
     scratchProjects,
+    xpActivities: student.xpActivities,
     existingEarnedDates: student.badgeEarnedDates,
   });
   const realPoints = evaluation.realPoints;
@@ -251,7 +267,7 @@ export function ProfileView({
 
           <div className="grid grid-cols-3 gap-3 text-center">
             <div className="px-4 py-3 rounded-2xl bg-blue-50 border border-blue-100">
-              <p className="text-[11px] font-semibold text-blue-700">Points</p>
+              <p className="text-[11px] font-semibold text-blue-700">Points XP</p>
               <p className="font-display text-2xl sm:text-3xl font-extrabold text-blue-600 tabular-nums">
                 {realPoints}
               </p>
@@ -923,6 +939,69 @@ export function ProfileView({
           </div>
         )}
       </section>
+
+      {/* Historique des XP pédagogiques validés (même compteur officiel unique) */}
+      <section className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              Activités XP validées ({xpBreakdown.activityCount})
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Chaque activité validée est comptabilisée une seule fois dans ton total officiel de{' '}
+              <strong>{xpBreakdown.totalXp} XP</strong>.
+            </p>
+          </div>
+        </div>
+
+        {xpBreakdown.entries.length === 0 ? (
+          <p className="text-sm text-slate-500 py-2">
+            Aucune activité XP validée pour le moment. Termine un exercice ou fais valider ton
+            travail par le professeur pour gagner tes premiers XP.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs font-bold text-slate-500">
+                  <th className="py-2.5 pr-4">Activité</th>
+                  <th className="py-2.5 px-4">Catégorie</th>
+                  <th className="py-2.5 px-4">XP gagnés</th>
+                  <th className="py-2.5 pl-4">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {xpBreakdown.entries.slice(0, 25).map((entry) => (
+                  <tr key={entry.key}>
+                    <td className="py-3 pr-4 font-semibold text-slate-900">{entry.title}</td>
+                    <td className="py-3 px-4 text-xs font-semibold text-slate-600">
+                      {XP_ACTIVITY_LABELS[entry.type]}
+                    </td>
+                    <td className="py-3 px-4 font-mono font-bold text-emerald-700 tabular-nums">
+                      +{entry.xp} XP
+                    </td>
+                    <td className="py-3 pl-4 text-xs text-slate-500">
+                      {entry.awardedAt ? formatShortDate(entry.awardedAt) : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Suivi dédié aux Jeux et défis informatiques (SÉPARATION ABSOLUE : hors XP et hors notes) */}
+      <GameRewardsPanel
+        records={gameResults.filter(
+          (r) =>
+            r.studentId === student.id ||
+            Boolean(student.firebaseUid && r.studentUid && r.studentUid === student.firebaseUid)
+        )}
+        title="Jeux et défis informatiques — Suivi ludique (hors XP)"
+        compact
+        onOpenGames={onOpenGames}
+      />
     </div>
   );
 }

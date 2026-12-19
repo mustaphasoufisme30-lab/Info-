@@ -54,6 +54,7 @@ interface StudentIdentificationModalProps {
   onResetPending: () => void;
   onOpenProfModal: () => void;
   onClose: () => void;
+  initialAuthTab?: 'inscrire' | 'connexion';
 }
 
 export function StudentIdentificationModal({
@@ -66,6 +67,7 @@ export function StudentIdentificationModal({
   onResetPending,
   onOpenProfModal,
   onClose,
+  initialAuthTab = 'inscrire',
 }: StudentIdentificationModalProps) {
   const { lang, t } = useLanguage();
   const [codeEcole, setCodeEcole] = useState('');
@@ -85,7 +87,11 @@ export function StudentIdentificationModal({
   const [loginPrenom, setLoginPrenom] = useState('');
   const [connexionError, setConnexionError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
-  const [activeAuthTab, setActiveAuthTab] = useState<'inscrire' | 'connexion'>('inscrire');
+  const [activeAuthTab, setActiveAuthTab] = useState<'inscrire' | 'connexion'>(initialAuthTab);
+
+  useEffect(() => {
+    setActiveAuthTab(initialAuthTab);
+  }, [initialAuthTab]);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {

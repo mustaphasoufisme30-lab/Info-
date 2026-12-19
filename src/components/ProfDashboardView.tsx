@@ -25,6 +25,7 @@ import {
   Lock,
   Bot,
   RotateCcw,
+  Trophy,
 } from 'lucide-react';
 import type {
   Atelier,
@@ -42,12 +43,19 @@ import type {
   StudentRechercheWork,
   StudentRequest,
 } from '../types';
+import { GAME_CATEGORIES } from '../utils/gamesSessionLogic';
+import {
+  DEFAULT_GAME_UNLOCK_THRESHOLDS,
+  MAX_GAME_UNLOCK_XP,
+  MIN_GAME_UNLOCK_XP,
+  sanitizeGameUnlockThresholds,
+  validateGameUnlockThresholds,
+} from '../utils/gamesUnlockLogic';
 import {
   CLASSES,
   GROUPES,
   buildParentShareMessage,
   computeDashboardStats,
-  computeStudentRealPoints,
   evaluateStudentBadges,
   filterExerciseSubmissionsForProf,
   filterRecherchesForProf,
@@ -60,6 +68,7 @@ import {
   splitExerciseSubmissionsByValidation,
   validateProfExerciseReviewInput,
 } from '../utils/robotixLogic';
+import { computeOfficialXpBreakdown } from '../utils/xpLogic';
 import {
   downloadStudentRecherchePdf,
   extractDocxTextFromBase64,
@@ -155,6 +164,10 @@ interface ProfDashboardViewProps {
   ) => Promise<void>;
   onDeleteScratchProject?: (projectId: string) => Promise<void>;
   onUpdateSchoolAssistantLimit?: (dailyLimit: number, schoolId?: string) => Promise<void>;
+  onUpdateSchoolGameThresholds?: (
+    thresholds: Record<string, number | string>,
+    schoolId?: string
+  ) => Promise<void>;
   onUpdateStudentAiQuota?: (
     studentId: string,
     params: { aiQuotaLimit?: number | null; resetToday?: boolean }
@@ -202,6 +215,7 @@ export function ProfDashboardView({
   onValidateScratchProject,
   onDeleteScratchProject,
   onUpdateSchoolAssistantLimit,
+  onUpdateSchoolGameThresholds,
   onUpdateStudentAiQuota,
   profEmail,
   onLogoutProf,
@@ -264,7 +278,20 @@ export function ProfDashboardView({
   );
   const [savingAiLimit, setSavingAiLimit] = useState(false);
   const [aiLimitFeedback, setAiLimitFeedback] = useState<string | null>(null);
+  const [gameThresholdDrafts, setGameThresholdDrafts] = useState<Record<string, string>>(() => {
+    const initial = sanitizeGameUnlockThresholds(currentSchool?.gameUnlockThresholds);
+    return Object.fromEntries(Object.entries(initial).map(([k, v]) => [k, String(v)]));
+  });
+  const [savingGameThresholds, setSavingGameThresholds] = useState(false);
+  const [gameThresholdsFeedback, setGameThresholdsFeedback] = useState<string | null>(null);
   const [studentLimitDrafts, setStudentLimitDrafts] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const synced = sanitizeGameUnlockThresholds(currentSchool?.gameUnlockThresholds);
+    setGameThresholdDrafts(
+      Object.fromEntries(Object.entries(synced).map(([k, v]) => [k, String(v)]))
+    );
+  }, [currentSchool?.gameUnlockThresholds]);
   const [aiStudentBusyId, setAiStudentBusyId] = useState<string | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -1006,7 +1033,12 @@ export function ProfDashboardView({
                           </div>
                           <div className="text-xs text-slate-500">
                             {formatLevelForLang(st.classe, lang)} ·{' '}
-                            {computeStudentRealPoints(st.id, results)} pts
+                            {computeOfficialXpBreakdown({
+                              studentId: st.id,
+                              results,
+                              xpActivities: st.xpActivities,
+                            }).totalXp}{' '}
+                            XP
                             {st.derniereActivite ? ` · ${formatShortDate(st.derniereActivite)}` : ''}
                           </div>
                         </td>
@@ -2666,6 +2698,138 @@ export function ProfDashboardView({
               </p>
             </div>
           </aside>
+
+          {/* Seuils de déverrouillage progressif : Jeux et défis informatiques */}
+          <section
+            data-testid="prof-game-thresholds-section"
+            className="lg:col-span-12 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="font-display text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-blue-600 shrink-0" aria-hidden="true" />
+                  <span>Seuils de déverrouillage — Jeux et défis informatiques</span>
+                </h3>
+                <p className="text-sm text-slate-600 max-w-3xl">
+                  Les 8 catégories se débloquent obligatoirement dans l&apos;ordre (1 → 8) à partir du total
+                  officiel de XP pédagogiques. Une catégorie déjà débloquée le reste définitivement.
+                  Les jeux ne donnent jamais de XP.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="prof-game-thresholds-reset-btn"
+                onClick={() => {
+                  setGameThresholdsFeedback(null);
+                  setGameThresholdDrafts(
+                    Object.fromEntries(
+                      Object.entries(DEFAULT_GAME_UNLOCK_THRESHOLDS).map(([k, v]) => [k, String(v)])
+                    )
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Valeurs par défaut</span>
+              </button>
+            </div>
+
+            {gameThresholdsFeedback && (
+              <div
+                role="status"
+                data-testid="prof-game-thresholds-feedback"
+                className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-sm font-semibold text-slate-800"
+              >
+                {gameThresholdsFeedback}
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!onUpdateSchoolGameThresholds) return;
+                setGameThresholdsFeedback(null);
+                const validation = validateGameUnlockThresholds(gameThresholdDrafts);
+                if (!validation.ok) {
+                  setGameThresholdsFeedback(`⚠️ ${validation.error}`);
+                  return;
+                }
+                setSavingGameThresholds(true);
+                try {
+                  await onUpdateSchoolGameThresholds(validation.thresholds, currentSchool?.id);
+                  setGameThresholdsFeedback(
+                    '✅ Seuils de déverrouillage enregistrés dans Firestore.'
+                  );
+                } catch (err) {
+                  setGameThresholdsFeedback(
+                    `⚠️ ${
+                      err instanceof Error
+                        ? err.message
+                        : 'Impossible de sauvegarder les seuils XP.'
+                    }`
+                  );
+                } finally {
+                  setSavingGameThresholds(false);
+                }
+              }}
+              className="space-y-5"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {GAME_CATEGORIES.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2"
+                  >
+                    <label
+                      htmlFor={`prof-game-threshold-${cat.id}`}
+                      className="block text-xs font-extrabold text-slate-800 leading-snug"
+                    >
+                      {cat.order}. {cat.title}
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        id={`prof-game-threshold-${cat.id}`}
+                        data-testid={`prof-game-threshold-input-${cat.id}`}
+                        type="number"
+                        min={MIN_GAME_UNLOCK_XP}
+                        max={MAX_GAME_UNLOCK_XP}
+                        step={1}
+                        required
+                        value={gameThresholdDrafts[cat.id] ?? String(DEFAULT_GAME_UNLOCK_THRESHOLDS[cat.id])}
+                        onChange={(e) => {
+                          setGameThresholdDrafts((prev) => ({
+                            ...prev,
+                            [cat.id]: e.target.value,
+                          }));
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:border-blue-500 outline-none text-sm font-extrabold tabular-nums text-slate-900"
+                      />
+                      <span className="text-xs font-bold text-slate-600 shrink-0">XP</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Défaut : {DEFAULT_GAME_UNLOCK_THRESHOLDS[cat.id]} XP
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <button
+                  type="submit"
+                  data-testid="prof-game-thresholds-save-btn"
+                  disabled={savingGameThresholds || !onUpdateSchoolGameThresholds}
+                  className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold inline-flex items-center gap-2 shadow-sm transition-colors"
+                >
+                  <Save className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {savingGameThresholds
+                      ? 'Sauvegarde…'
+                      : 'Enregistrer les seuils XP'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </section>
         </div>
       )}
 
@@ -2679,6 +2843,7 @@ export function ProfDashboardView({
             results,
             ateliers,
             scratchProjects,
+            xpActivities: liveStudent.xpActivities,
             existingEarnedDates: liveStudent.badgeEarnedDates,
           });
           const modalLevel = getRobotixLevel(modalEval.realPoints);

@@ -16,7 +16,9 @@ import type {
   StudentRechercheWork,
   StudentRequest,
   TargetGroupe,
+  XpActivityEntry,
 } from '../types';
+import { computeOfficialXpBreakdown } from './xpLogic';
 
 export const CLASSES: NiveauClasse[] = ['1APIC', '2APIC', '3APIC'];
 export const GROUPES: GroupeClasse[] = ['Groupe A', 'Groupe B'];
@@ -389,6 +391,7 @@ export function evaluateStudentBadges(params: {
   results: Result[];
   ateliers?: Atelier[];
   scratchProjects?: ScratchProject[];
+  xpActivities?: Record<string, XpActivityEntry> | null;
   existingEarnedDates?: Record<string, string>;
   fallbackDate?: string;
 }): StudentEvaluationSummary {
@@ -397,11 +400,16 @@ export function evaluateStudentBadges(params: {
     results,
     ateliers = [],
     scratchProjects = [],
+    xpActivities,
     existingEarnedDates = {},
     fallbackDate,
   } = params;
 
-  const realPoints = computeStudentRealPoints(studentId, results);
+  const realPoints = computeOfficialXpBreakdown({
+    studentId,
+    results,
+    xpActivities,
+  }).totalXp;
   const average = computeStudentAverage(studentId, results);
 
   const studentResults = results
@@ -568,6 +576,7 @@ export function buildStudentSyncedStats(params: {
   results: Result[];
   ateliers: Atelier[];
   scratchProjects: ScratchProject[];
+  xpActivities?: Record<string, XpActivityEntry> | null;
   existingEarnedDates?: Record<string, string>;
   fallbackDate?: string;
 }): {
