@@ -2,14 +2,24 @@ import type { ActiveTab, NiveauClasse, Student } from '../types';
 import { isRealFirebaseAuthUid } from './xpLogic';
 
 export const GAMES_PATH = '/jeux';
+export const GAME1_PATH = '/game1';
 
 export function getGamesPath(): string {
   return GAMES_PATH;
 }
 
+export function getGame1Path(): string {
+  return GAME1_PATH;
+}
+
 export function isGamesRoute(pathname: string): boolean {
   const clean = (pathname || '/').trim().toLowerCase().replace(/\/+$/, '') || '/';
   return clean === '/jeux' || clean === '/jeux-defis';
+}
+
+export function isGame1Route(pathname: string): boolean {
+  const clean = (pathname || '/').trim().toLowerCase().replace(/\/+$/, '') || '/';
+  return clean === '/game1';
 }
 
 export type StudentConnectionSource = 'firebase_uid' | 'session_cookie' | 'none';

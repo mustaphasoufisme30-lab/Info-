@@ -21,7 +21,9 @@ import {
 } from './utils/robotixLogic';
 import { getContactPath, isContactRoute } from './utils/contactLogic';
 import {
+  getGame1Path,
   getGamesPath,
+  isGame1Route,
   isGamesRoute,
   resolveConnectedStudent,
 } from './utils/gamesSessionLogic';
@@ -80,6 +82,9 @@ const ContactView = lazy(() =>
 const GamesView = lazy(() =>
   import('./components/GamesView').then((m) => ({ default: m.GamesView }))
 );
+const Game1View = lazy(() =>
+  import('./components/Game1View').then((m) => ({ default: m.Game1View }))
+);
 const StudentIdentificationModal = lazy(() =>
   import('./components/StudentIdentificationModal').then((m) => ({
     default: m.StudentIdentificationModal,
@@ -124,6 +129,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     if (typeof window === 'undefined') return 'accueil';
     if (isContactRoute(window.location.pathname)) return 'contact';
+    if (isGame1Route(window.location.pathname)) return 'game1';
     if (isGamesRoute(window.location.pathname)) return 'jeux';
     const track = parseFormationRoute(window.location.pathname);
     if (track === 'word') return 'formation-word';
@@ -186,6 +192,10 @@ export default function App() {
         setActiveTab('contact');
         return;
       }
+      if (isGame1Route(window.location.pathname)) {
+        setActiveTab('game1');
+        return;
+      }
       if (isGamesRoute(window.location.pathname)) {
         setActiveTab('jeux');
         return;
@@ -203,6 +213,7 @@ export default function App() {
         setActiveTab((prev) =>
           prev === 'contact' ||
           prev === 'jeux' ||
+          prev === 'game1' ||
           prev === 'formation-word' ||
           prev === 'formation-excel' ||
           prev === 'formation-web' ||
@@ -354,7 +365,10 @@ export default function App() {
     setWasRefused(false);
     setHomeLessonId(null);
     setActiveTab('accueil');
-    if (typeof window !== 'undefined' && isGamesRoute(window.location.pathname)) {
+    if (
+      typeof window !== 'undefined' &&
+      (isGamesRoute(window.location.pathname) || isGame1Route(window.location.pathname))
+    ) {
       window.history.pushState(null, '', '/');
     }
   };
@@ -409,6 +423,18 @@ export default function App() {
     }
   };
 
+  const handleOpenGame1 = () => {
+    setHomeLessonId(null);
+    setActiveTab('game1');
+    if (typeof window !== 'undefined') {
+      const targetPath = getGame1Path();
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   // Navigation interne uniquement : ne appelle jamais signOut(), ne réinitialise jamais les XP ni la progression
   const handleSelectMainTab = (tab: ActiveTab) => {
     if (tab === 'contact') {
@@ -417,6 +443,10 @@ export default function App() {
     }
     if (tab === 'jeux') {
       handleOpenGames();
+      return;
+    }
+    if (tab === 'game1') {
+      handleOpenGame1();
       return;
     }
     if (tab === 'formation-word') {
@@ -441,7 +471,8 @@ export default function App() {
       typeof window !== 'undefined' &&
       (parseFormationRoute(window.location.pathname) !== null ||
         isContactRoute(window.location.pathname) ||
-        isGamesRoute(window.location.pathname))
+        isGamesRoute(window.location.pathname) ||
+        isGame1Route(window.location.pathname))
     ) {
       window.history.pushState(null, '', '/');
     }
@@ -499,7 +530,7 @@ export default function App() {
 
   const isAuthenticated = Boolean(activeStudent) || isProfMode || isAutostartPreview;
   const isContactTab = activeTab === 'contact';
-  const isGamesTab = activeTab === 'jeux';
+  const isGamesTab = activeTab === 'jeux' || activeTab === 'game1';
   const isFormationTab =
     activeTab === 'formation-word' ||
     activeTab === 'formation-excel' ||
@@ -765,6 +796,18 @@ export default function App() {
               onSyncGameUnlocks={data.syncStudentUnlockedGameCategories}
               onOpenExistingLogin={() => setShowGamesLoginModal(true)}
               onOpenProfile={() => handleSelectMainTab('profil')}
+              onBackHome={() => handleSelectMainTab('accueil')}
+              onLaunchGame1={handleOpenGame1}
+            />
+          )}
+
+          {activeTab === 'game1' && (
+            <Game1View
+              student={activeStudent}
+              school={primarySchool}
+              firebaseUserUid={firebaseAuthUser?.uid ?? null}
+              onRecordGameResult={data.recordGameResult}
+              onBackToGames={handleOpenGames}
               onBackHome={() => handleSelectMainTab('accueil')}
             />
           )}

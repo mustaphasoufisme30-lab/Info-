@@ -83,6 +83,7 @@ interface GamesViewProps {
   onOpenExistingLogin: () => void;
   onOpenProfile: () => void;
   onBackHome: () => void;
+  onLaunchGame1?: () => void;
 }
 
 export function GamesView({
@@ -100,6 +101,7 @@ export function GamesView({
   onOpenExistingLogin,
   onOpenProfile,
   onBackHome,
+  onLaunchGame1,
 }: GamesViewProps) {
   const { lang } = useLanguage();
   const [selectedLevel, setSelectedLevel] = useState<NiveauClasse>(
@@ -258,6 +260,10 @@ export function GamesView({
   const handleOpenCard = (card: GameCardConfig) => {
     setLockedCardNotice(null);
     setLockedNotice(null);
+    if (card.id === 'culture' && onLaunchGame1) {
+      onLaunchGame1();
+      return;
+    }
     setSelectedCategory(card.id);
     if (typeof window !== 'undefined' && playerSectionRef.current) {
       playerSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });

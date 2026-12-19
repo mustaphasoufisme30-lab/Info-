@@ -10,6 +10,7 @@ export type ActiveTab =
   | 'lecons'
   | 'ateliers'
   | 'jeux'
+  | 'game1'
   | 'profil'
   | 'prof'
   | 'contact'

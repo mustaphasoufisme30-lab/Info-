@@ -53,7 +53,7 @@ export function resolveSeoRouteKey(input: ResolveSeoRouteInput): SeoRouteKey {
   }
 
   if (input.activeTab === 'contact') return 'contact';
-  if (input.activeTab === 'jeux') return 'jeux';
+  if (input.activeTab === 'jeux' || input.activeTab === 'game1') return 'jeux';
   if (input.activeTab === 'formation-word') return 'formation-word';
   if (input.activeTab === 'formation-excel') return 'formation-excel';
   if (input.activeTab === 'formation-web') return 'formation-web';
