@@ -13,6 +13,7 @@ export type ActiveTab =
   | 'game1'
   | 'game2'
   | 'game3'
+  | 'game4'
   | 'profil'
   | 'prof'
   | 'contact'

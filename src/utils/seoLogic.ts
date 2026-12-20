@@ -57,7 +57,8 @@ export function resolveSeoRouteKey(input: ResolveSeoRouteInput): SeoRouteKey {
     input.activeTab === 'jeux' ||
     input.activeTab === 'game1' ||
     input.activeTab === 'game2' ||
-    input.activeTab === 'game3'
+    input.activeTab === 'game3' ||
+    input.activeTab === 'game4'
   ) {
     return 'jeux';
   }

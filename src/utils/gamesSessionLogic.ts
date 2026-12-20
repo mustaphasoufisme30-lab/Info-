@@ -5,6 +5,7 @@ export const GAMES_PATH = '/jeux';
 export const GAME1_PATH = '/game1';
 export const GAME2_PATH = '/game2';
 export const GAME3_PATH = '/game3';
+export const GAME4_PATH = '/game4';
 
 export function getGamesPath(): string {
   return GAMES_PATH;
@@ -20,6 +21,10 @@ export function getGame2Path(): string {
 
 export function getGame3Path(): string {
   return GAME3_PATH;
+}
+
+export function getGame4Path(): string {
+  return GAME4_PATH;
 }
 
 export function isGamesRoute(pathname: string): boolean {
@@ -40,6 +45,11 @@ export function isGame2Route(pathname: string): boolean {
 export function isGame3Route(pathname: string): boolean {
   const clean = (pathname || '/').trim().toLowerCase().replace(/\/+$/, '') || '/';
   return clean === '/game3';
+}
+
+export function isGame4Route(pathname: string): boolean {
+  const clean = (pathname || '/').trim().toLowerCase().replace(/\/+$/, '') || '/';
+  return clean === '/game4';
 }
 
 export type StudentConnectionSource = 'firebase_uid' | 'session_cookie' | 'none';

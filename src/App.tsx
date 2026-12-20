@@ -24,10 +24,12 @@ import {
   getGame1Path,
   getGame2Path,
   getGame3Path,
+  getGame4Path,
   getGamesPath,
   isGame1Route,
   isGame2Route,
   isGame3Route,
+  isGame4Route,
   isGamesRoute,
   resolveConnectedStudent,
 } from './utils/gamesSessionLogic';
@@ -95,6 +97,9 @@ const Game2View = lazy(() =>
 const Game3View = lazy(() =>
   import('./components/Game3View').then((m) => ({ default: m.Game3View }))
 );
+const Game4View = lazy(() =>
+  import('./components/Game4View').then((m) => ({ default: m.Game4View }))
+);
 const StudentIdentificationModal = lazy(() =>
   import('./components/StudentIdentificationModal').then((m) => ({
     default: m.StudentIdentificationModal,
@@ -142,6 +147,7 @@ export default function App() {
     if (isGame1Route(window.location.pathname)) return 'game1';
     if (isGame2Route(window.location.pathname)) return 'game2';
     if (isGame3Route(window.location.pathname)) return 'game3';
+    if (isGame4Route(window.location.pathname)) return 'game4';
     if (isGamesRoute(window.location.pathname)) return 'jeux';
     const track = parseFormationRoute(window.location.pathname);
     if (track === 'word') return 'formation-word';
@@ -216,6 +222,10 @@ export default function App() {
         setActiveTab('game3');
         return;
       }
+      if (isGame4Route(window.location.pathname)) {
+        setActiveTab('game4');
+        return;
+      }
       if (isGamesRoute(window.location.pathname)) {
         setActiveTab('jeux');
         return;
@@ -236,6 +246,7 @@ export default function App() {
           prev === 'game1' ||
           prev === 'game2' ||
           prev === 'game3' ||
+          prev === 'game4' ||
           prev === 'formation-word' ||
           prev === 'formation-excel' ||
           prev === 'formation-web' ||
@@ -392,7 +403,8 @@ export default function App() {
       (isGamesRoute(window.location.pathname) ||
         isGame1Route(window.location.pathname) ||
         isGame2Route(window.location.pathname) ||
-        isGame3Route(window.location.pathname))
+        isGame3Route(window.location.pathname) ||
+        isGame4Route(window.location.pathname))
     ) {
       window.history.pushState(null, '', '/');
     }
@@ -484,6 +496,18 @@ export default function App() {
     }
   };
 
+  const handleOpenGame4 = () => {
+    setHomeLessonId(null);
+    setActiveTab('game4');
+    if (typeof window !== 'undefined') {
+      const targetPath = getGame4Path();
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   // Navigation interne uniquement : ne appelle jamais signOut(), ne réinitialise jamais les XP ni la progression
   const handleSelectMainTab = (tab: ActiveTab) => {
     if (tab === 'contact') {
@@ -504,6 +528,10 @@ export default function App() {
     }
     if (tab === 'game3') {
       handleOpenGame3();
+      return;
+    }
+    if (tab === 'game4') {
+      handleOpenGame4();
       return;
     }
     if (tab === 'formation-word') {
@@ -531,7 +559,8 @@ export default function App() {
         isGamesRoute(window.location.pathname) ||
         isGame1Route(window.location.pathname) ||
         isGame2Route(window.location.pathname) ||
-        isGame3Route(window.location.pathname))
+        isGame3Route(window.location.pathname) ||
+        isGame4Route(window.location.pathname))
     ) {
       window.history.pushState(null, '', '/');
     }
@@ -593,7 +622,8 @@ export default function App() {
     activeTab === 'jeux' ||
     activeTab === 'game1' ||
     activeTab === 'game2' ||
-    activeTab === 'game3';
+    activeTab === 'game3' ||
+    activeTab === 'game4';
   const isFormationTab =
     activeTab === 'formation-word' ||
     activeTab === 'formation-excel' ||
@@ -863,6 +893,7 @@ export default function App() {
               onLaunchGame1={handleOpenGame1}
               onLaunchGame2={handleOpenGame2}
               onLaunchGame3={handleOpenGame3}
+              onLaunchGame4={handleOpenGame4}
             />
           )}
 
@@ -890,6 +921,17 @@ export default function App() {
 
           {activeTab === 'game3' && (
             <Game3View
+              student={activeStudent}
+              school={primarySchool}
+              firebaseUserUid={firebaseAuthUser?.uid ?? null}
+              onRecordGameResult={data.recordGameResult}
+              onBackToGames={handleOpenGames}
+              onBackHome={() => handleSelectMainTab('accueil')}
+            />
+          )}
+
+          {activeTab === 'game4' && (
+            <Game4View
               student={activeStudent}
               school={primarySchool}
               firebaseUserUid={firebaseAuthUser?.uid ?? null}

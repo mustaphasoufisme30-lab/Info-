@@ -86,6 +86,7 @@ interface GamesViewProps {
   onLaunchGame1?: () => void;
   onLaunchGame2?: () => void;
   onLaunchGame3?: () => void;
+  onLaunchGame4?: () => void;
 }
 
 export function GamesView({
@@ -106,6 +107,7 @@ export function GamesView({
   onLaunchGame1,
   onLaunchGame2,
   onLaunchGame3,
+  onLaunchGame4,
 }: GamesViewProps) {
   const { lang } = useLanguage();
   const [selectedLevel, setSelectedLevel] = useState<NiveauClasse>(
@@ -274,6 +276,10 @@ export function GamesView({
     }
     if (card.id === 'scratch' && onLaunchGame3) {
       onLaunchGame3();
+      return;
+    }
+    if (card.id === 'python' && onLaunchGame4) {
+      onLaunchGame4();
       return;
     }
     setSelectedCategory(card.id);
