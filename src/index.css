@@ -85,3 +85,54 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body.printing-secret-codes {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body.printing-secret-codes > *:not(#print-secret-codes-portal) {
+    display: none !important;
+  }
+
+  body.printing-secret-codes #print-secret-codes-portal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+    backdrop-filter: none !important;
+  }
+
+  body.printing-secret-codes #print-secret-codes-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  body.printing-secret-codes .print-code-slip {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    border-radius: 0 !important;
+    border: 1.5px dashed #334155 !important;
+    background: #ffffff !important;
+  }
+}
+

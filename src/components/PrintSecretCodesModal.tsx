@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Printer, Scissors, ShieldCheck, X } from 'lucide-react';
 import type { Student } from '../types';
 import { formatProfStudentNames } from '../utils/robotixLogic';
@@ -20,6 +21,22 @@ export function PrintSecretCodesModal({
     filteredStudents.length > 0 && filteredStudents.length < students.length ? 'filtered' : 'all'
   );
 
+  // Mark <body> while modal is open so @media print hides #root (dashboard, headers, nav)
+  useEffect(() => {
+    document.body.classList.add('printing-secret-codes');
+    return () => {
+      document.body.classList.remove('printing-secret-codes');
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [onClose]);
+
   const visibleStudents = useMemo(() => {
     const list = scope === 'filtered' ? filteredStudents : students;
     return [...list].sort((a, b) => {
@@ -38,12 +55,16 @@ export function PrintSecretCodesModal({
 
   const handlePrint = () => {
     if (typeof window !== 'undefined') {
-      window.print();
+      document.body.classList.add('printing-secret-codes');
+      window.setTimeout(() => window.print(), 50);
     }
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
+      id="print-secret-codes-portal"
       className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 print:static print:inset-auto print:bg-white print:p-0 print:block"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -54,7 +75,7 @@ export function PrintSecretCodesModal({
         aria-modal="true"
         aria-labelledby="print-codes-title"
         data-testid="print-secret-codes-modal"
-        className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] print:max-w-none print:max-h-none print:rounded-none print:shadow-none print:border-0"
+        className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] print:max-w-none print:max-h-none print:rounded-none print:shadow-none print:border-0 print:block"
       >
         {/* Screen-only toolbar */}
         <div className="print:hidden bg-gradient-to-r from-[#0979F3] to-[#005DD6] px-5 py-4 text-white flex flex-wrap items-center justify-between gap-3">
@@ -132,7 +153,7 @@ export function PrintSecretCodesModal({
         </div>
 
         {/* Cut-out printable slips grid */}
-        <div className="p-5 overflow-y-auto bg-slate-50 print:bg-white print:p-2 print:overflow-visible">
+        <div className="p-5 overflow-y-auto bg-slate-50 print:bg-white print:p-0 print:overflow-visible">
           <div className="hidden print:block mb-3 pb-2 border-b border-slate-300 text-center">
             <p className="text-sm font-extrabold text-slate-900">
               {schoolName || 'Informatique Collège'} — Codes secrets élèves ({visibleStudents.length})
@@ -147,14 +168,17 @@ export function PrintSecretCodesModal({
               Aucun élève à afficher pour cette sélection.
             </p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3.5 print:gap-2.5">
+            <div
+              id="print-secret-codes-grid"
+              className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3.5 print:gap-2.5"
+            >
               {visibleStudents.map((st) => {
                 const { frenchFullName } = formatProfStudentNames(st);
                 return (
                   <article
                     key={st.id}
                     data-testid="print-secret-code-slip"
-                    className="relative bg-white rounded-xl border-2 border-dashed border-slate-400 px-4 py-3.5 break-inside-avoid print:rounded-none print:border-slate-700"
+                    className="print-code-slip relative bg-white rounded-xl border-2 border-dashed border-slate-400 px-4 py-3.5 break-inside-avoid print:rounded-none print:border-slate-700"
                   >
                     <Scissors
                       className="w-3.5 h-3.5 text-slate-400 absolute -top-2 right-3 bg-white px-0.5 print:text-slate-600"
@@ -162,7 +186,9 @@ export function PrintSecretCodesModal({
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
                       <div className="min-w-0">
-                        <p className="font-extrabold text-slate-900 truncate">{frenchFullName}</p>
+                        <p className="font-extrabold text-slate-900 truncate print:whitespace-normal print:overflow-visible">
+                          {frenchFullName}
+                        </p>
                         <p className="text-[11px] font-semibold text-slate-600">
                           {st.classe} · {st.groupe}
                         </p>
@@ -183,6 +209,7 @@ export function PrintSecretCodesModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
