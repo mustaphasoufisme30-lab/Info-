@@ -9,25 +9,20 @@ import {
 } from './studentAuthLogic';
 import {
   handleStudentLoginByCode,
-  handleSyncStudentAuthCode,
-  hashSecretCode,
   verifyStudentSessionToken,
-  type StudentAuthFailedLogEntry,
+  type StudentAuthLogEntry,
 } from './studentAuthServer';
 
-describe('Student secret-code auth logic & server API', () => {
+describe('Student login via students / CodeEleve', () => {
   it('generates unique codes and regenerates automatically on duplicate collision', () => {
-    const firstHash = hashSecretCode('AYA-1APIC-1234');
     const generated = generateUniqueSecretCode({
-      prenom: 'Aya',
+      prenom: 'Amir',
       classe: '1APIC',
-      existingCodes: ['AYA-1APIC-1234'],
-      existingHashes: [firstHash],
-      hashFn: hashSecretCode,
-      forcedFourDigitNumber: 1234,
+      existingCodes: ['AMIR-1APIC-2764'],
+      forcedFourDigitNumber: 2764,
     });
-    assert.notEqual(normalizeSecretCode(generated), 'AYA-1APIC-1234');
-    assert.match(generated, /^AYA-1APIC-\d{4,6}$/);
+    assert.notEqual(normalizeSecretCode(generated), 'AMIR-1APIC-2764');
+    assert.match(generated, /^AMIR-1APIC-\d{4,6}$/);
   });
 
   it('blocks login for 5 minutes after 3 consecutive failed attempts and resets after expiry', () => {
@@ -36,35 +31,42 @@ describe('Student secret-code auth logic & server API', () => {
 
     assert.equal(limiter.recordFailure('ip:1.1.1.1', t0).locked, false);
     assert.equal(limiter.recordFailure('ip:1.1.1.1', t0 + 1000).locked, false);
-    const third = limiter.recordFailure('ip:1.1.1.1', t0 + 2000);
-    assert.equal(third.locked, true);
+    assert.equal(limiter.recordFailure('ip:1.1.1.1', t0 + 2000).locked, true);
     assert.equal(limiter.isLocked('ip:1.1.1.1', t0 + 60_000).locked, true);
-    // Automatically unlocks after 5 minutes
     assert.equal(
       limiter.isLocked('ip:1.1.1.1', t0 + 2000 + LOGIN_LOCKOUT_DURATION_MS + 1).locked,
       false
     );
   });
 
-  it('authenticates via student_auth hash, sets signed SESSION_SECRET cookie, and never returns code list', async () => {
-    const secret = 'HIBA-2APIC-5678';
-    const expectedHash = hashSecretCode(secret);
-    const logs: StudentAuthFailedLogEntry[] = [];
+  it('queries collection students / CodeEleve directly without hashing and sets signed HttpOnly cookie', async () => {
+    const logs: Array<{ message: string; entry: StudentAuthLogEntry }> = [];
+    const seenCollections: string[] = [];
+    const seenFields: string[] = [];
 
     const mockFetch: typeof fetch = async (input, init) => {
       const url = String(input);
       if (url.includes(':runQuery')) {
         const body = JSON.parse(String(init?.body ?? '{}'));
+        const col = body?.structuredQuery?.from?.[0]?.collectionId;
+        const fieldPath = body?.structuredQuery?.where?.fieldFilter?.field?.fieldPath;
         const filterVal = body?.structuredQuery?.where?.fieldFilter?.value?.stringValue;
-        if (filterVal === expectedHash) {
+        seenCollections.push(col);
+        seenFields.push(fieldPath);
+
+        if (col === 'students' && fieldPath === 'CodeEleve' && filterVal === 'AMIR-1APIC-2764') {
           return new Response(
             JSON.stringify([
               {
                 document: {
-                  name: 'projects/info-f6979/databases/(default)/documents/student_auth/stu-42',
+                  name: 'projects/info-f6979/databases/(default)/documents/students/amir-1',
                   fields: {
-                    eleveId: { stringValue: 'stu-42' },
-                    codeSecretHash: { stringValue: expectedHash },
+                    nom: { stringValue: 'EL AMIRI' },
+                    prenom: { stringValue: 'AMIR' },
+                    classe: { stringValue: '1APIC' },
+                    groupe: { stringValue: 'Groupe A' },
+                    avatar: { stringValue: 'garcon' },
+                    CodeEleve: { stringValue: 'AMIR-1APIC-2764' },
                   },
                 },
               },
@@ -74,107 +76,44 @@ describe('Student secret-code auth logic & server API', () => {
         }
         return new Response(JSON.stringify([]), { status: 200 });
       }
-      if (url.includes('/students/stu-42')) {
-        return new Response(
-          JSON.stringify({
-            name: 'projects/info-f6979/databases/(default)/documents/students/stu-42',
-            fields: {
-              nom: { stringValue: 'MAHFOUD' },
-              prenom: { stringValue: 'HIBA' },
-              classe: { stringValue: '2APIC' },
-              groupe: { stringValue: 'Groupe A' },
-              avatar: { stringValue: 'fille' },
-            },
-          }),
-          { status: 200 }
-        );
-      }
       return new Response('', { status: 404 });
     };
 
     const env = { SESSION_SECRET: 'test-session-secret-xyz' };
     const res = await handleStudentLoginByCode(
-      { codeSecret: ' hiba-2apic-5678 ' },
+      { codeSecret: ' amir-1apic-2764 ' },
       env,
       { 'x-requested-with': 'fetch', host: 'localhost:3000' },
       '10.0.0.5',
       {
         fetchFn: mockFetch,
         rateLimiter: createLoginRateLimiter(),
-        logFailureFn: (e) => logs.push(e),
-        getServiceAccountTokenFn: async () => 'fake-sa-token',
+        logFn: (message, entry) => logs.push({ message, entry }),
+        getServiceAccountTokenFn: async () => null,
       }
     );
 
     assert.equal(res.status, 200);
     assert.equal(res.body.ok, true);
+    assert.deepEqual(seenCollections, ['students']);
+    assert.deepEqual(seenFields, ['CodeEleve']);
     const student = res.body.student as Record<string, unknown>;
-    assert.equal(student.id, 'stu-42');
-    assert.equal(student.nom, 'MAHFOUD');
-    assert.equal(student.prenom, 'HIBA');
-    assert.equal(student.classe, '2APIC');
-    assert.equal('codeEleve' in student, false);
+    assert.equal(student.id, 'amir-1');
+    assert.equal(student.prenom, 'AMIR');
+    assert.equal(student.classe, '1APIC');
     assert.equal('codes' in res.body, false);
-    assert.equal(logs.length, 0);
+    assert.match(logs[0].message, /Recherche dans students \/ CodeEleve : trouvé/);
+    assert.equal(logs[0].message.includes('2764'), false);
 
     const sessionCookie = res.setCookies?.find((c) => c.startsWith('robotix_student_session='));
     assert.ok(sessionCookie);
     assert.ok(sessionCookie!.includes('HttpOnly'));
     const rawToken = decodeURIComponent(sessionCookie!.split(';')[0].split('=')[1]);
-    const verified = verifyStudentSessionToken(rawToken, env);
-    assert.equal(verified?.eleveId, 'stu-42');
+    assert.equal(verifyStudentSessionToken(rawToken, env)?.eleveId, 'amir-1');
   });
 
-  it('logs failed attempts without plaintext secret and locks out on 3rd wrong code', async () => {
-    const logs: StudentAuthFailedLogEntry[] = [];
-    const limiter = createLoginRateLimiter();
-    const emptyFetch: typeof fetch = async () => new Response(JSON.stringify([]), { status: 200 });
-    const deps = {
-      fetchFn: emptyFetch,
-      rateLimiter: limiter,
-      logFailureFn: (e: StudentAuthFailedLogEntry) => logs.push(e),
-      getServiceAccountTokenFn: async () => 'fake-sa',
-    };
-    const env = { SESSION_SECRET: 'test-sec' };
-    const headers = { 'x-requested-with': 'fetch' };
-
-    const r1 = await handleStudentLoginByCode({ codeSecret: 'WRONG-1111' }, env, headers, '2.2.2.2', deps);
-    assert.equal(r1.status, 401);
-    assert.equal(r1.body.error, STUDENT_AUTH_MESSAGES.incorrect);
-
-    const r2 = await handleStudentLoginByCode({ codeSecret: 'WRONG-2222' }, env, headers, '2.2.2.2', deps);
-    assert.equal(r2.status, 401);
-    assert.equal(r2.body.error, STUDENT_AUTH_MESSAGES.incorrect);
-
-    const r3 = await handleStudentLoginByCode({ codeSecret: 'WRONG-3333' }, env, headers, '2.2.2.2', deps);
-    assert.equal(r3.status, 429);
-    assert.equal(r3.body.error, STUDENT_AUTH_MESSAGES.locked);
-
-    assert.equal(logs.length, 3);
-    assert.equal(JSON.stringify(logs).includes('WRONG-'), false);
-    assert.equal(logs[2].locked, true);
-  });
-
-  it('rejects non-string injection payloads and unauthorized sync calls', async () => {
-    const res = await handleStudentLoginByCode(
-      { codeSecret: { $gt: '' } },
-      { SESSION_SECRET: 'sec' },
-      { 'x-requested-with': 'fetch' },
-      '3.3.3.3',
-      { rateLimiter: createLoginRateLimiter(), logFailureFn: () => {} }
-    );
-    assert.equal(res.status, 400);
-
-    const syncRes = await handleSyncStudentAuthCode(
-      { eleveId: 's1', codeSecret: 'ABC-1APIC-1234' },
-      {},
-      {}
-    );
-    assert.equal(syncRes.status, 401);
-  });
-
-  it('authenticates existing database codeEleve records seamlessly even with spaces or lowercase', async () => {
-    const legacyFetch: typeof fetch = async (input, init) => {
+  it('matches existing live students.codeEleve field and compact code without dashes or spaces', async () => {
+    const mockFetch: typeof fetch = async (input, init) => {
       const url = String(input);
       if (url.includes(':runQuery')) {
         return new Response(JSON.stringify([]), { status: 200 });
@@ -191,7 +130,7 @@ describe('Student secret-code auth logic & server API', () => {
                   classe: { stringValue: '3APIC' },
                   groupe: { stringValue: 'Groupe B' },
                   avatar: { stringValue: 'fille' },
-                  codeEleve: { stringValue: 'salma 3apic 7788' },
+                  codeEleve: { stringValue: 'SALMA-3APIC-7788' },
                 },
               },
             ],
@@ -203,14 +142,14 @@ describe('Student secret-code auth logic & server API', () => {
     };
 
     const res = await handleStudentLoginByCode(
-      { codeSecret: 'SALMA3APIC7788' },
+      { codeSecret: 'salma 3apic 7788' },
       { SESSION_SECRET: 'test-sec-existing' },
       { 'x-requested-with': 'fetch' },
       '5.5.5.5',
       {
-        fetchFn: legacyFetch,
+        fetchFn: mockFetch,
         rateLimiter: createLoginRateLimiter(),
-        logFailureFn: () => {},
+        logFn: () => {},
         getServiceAccountTokenFn: async () => null,
       }
     );
@@ -219,40 +158,43 @@ describe('Student secret-code auth logic & server API', () => {
     assert.equal((res.body.student as Record<string, unknown>).id, 'legacy-7');
   });
 
-  it('batch-syncs existing codes with studentId/eleveId aliases and reports duplicates without aborting', async () => {
-    const upserted: string[] = [];
-    const mockFetch: typeof fetch = async (input, init) => {
-      const url = String(input);
-      if (url.includes(':runQuery')) {
-        return new Response(JSON.stringify([]), { status: 200 });
-      }
-      if (init?.method === 'PATCH' && url.includes('/student_auth/')) {
-        upserted.push(url.split('/student_auth/')[1].split('?')[0]);
-        return new Response('{}', { status: 200 });
-      }
-      return new Response('', { status: 404 });
+  it('logs masked non trouvé attempts and locks out on 3rd wrong code', async () => {
+    const logs: Array<{ message: string; entry: StudentAuthLogEntry }> = [];
+    const emptyFetch: typeof fetch = async () => new Response(JSON.stringify([]), { status: 200 });
+    const deps = {
+      fetchFn: emptyFetch,
+      rateLimiter: createLoginRateLimiter(),
+      logFn: (message: string, entry: StudentAuthLogEntry) => logs.push({ message, entry }),
+      getServiceAccountTokenFn: async () => null,
     };
+    const env = { SESSION_SECRET: 'test-sec' };
+    const headers = { 'x-requested-with': 'fetch' };
 
-    const res = await handleSyncStudentAuthCode(
-      {
-        items: [
-          { eleveId: 'e1', codeSecret: 'AYA-1APIC-1001' },
-          { studentId: 'e2', codeSecret: 'OMAR-2APIC-2002' },
-          { studentId: 'e3', codeSecret: 'aya-1apic-1001' }, // duplicate of e1
-        ],
-      },
-      { PROF_ALLOWED_EMAILS: 'prof@ecole.ma' },
-      { authorization: 'Bearer valid-prof-token' },
-      {
-        fetchFn: mockFetch,
-        verifyIdTokenFn: async () => ({ uid: 'prof-1', email: 'prof@ecole.ma' }),
-        getServiceAccountTokenFn: async () => 'fake-sa-token',
-      }
+    const r1 = await handleStudentLoginByCode({ codeSecret: 'WRONG-1APIC-1111' }, env, headers, '2.2.2.2', deps);
+    assert.equal(r1.status, 401);
+    assert.equal(r1.body.error, STUDENT_AUTH_MESSAGES.incorrect);
+
+    const r2 = await handleStudentLoginByCode({ codeSecret: 'WRONG-1APIC-2222' }, env, headers, '2.2.2.2', deps);
+    assert.equal(r2.status, 401);
+
+    const r3 = await handleStudentLoginByCode({ codeSecret: 'WRONG-1APIC-3333' }, env, headers, '2.2.2.2', deps);
+    assert.equal(r3.status, 429);
+    assert.equal(r3.body.error, STUDENT_AUTH_MESSAGES.locked);
+
+    assert.equal(logs.length, 3);
+    assert.match(logs[0].message, /Recherche dans students \/ CodeEleve : non trouvé/);
+    assert.equal(logs.some((l) => l.message.includes('1111') || l.message.includes('2222') || l.message.includes('3333')), false);
+    assert.equal(logs[2].entry.locked, true);
+  });
+
+  it('rejects non-string injection payloads', async () => {
+    const res = await handleStudentLoginByCode(
+      { codeSecret: { $gt: '' } },
+      { SESSION_SECRET: 'sec' },
+      { 'x-requested-with': 'fetch' },
+      '3.3.3.3',
+      { rateLimiter: createLoginRateLimiter(), logFn: () => {} }
     );
-
-    assert.equal(res.status, 200);
-    assert.equal(res.body.syncedCount, 2);
-    assert.equal(res.body.skippedDuplicates, 1);
-    assert.deepEqual(upserted, ['e1', 'e2']);
+    assert.equal(res.status, 400);
   });
 });

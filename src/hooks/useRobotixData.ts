@@ -257,10 +257,10 @@ export function useRobotixData() {
             classe: toValidClasse(data.classe),
             groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
             codeEcole: String(data.codeEcole ?? ''),
-            codeEleve:
-              typeof data.codeEleve === 'string' && data.codeEleve.trim()
-                ? data.codeEleve.trim().toUpperCase()
-                : undefined,
+            codeEleve: (() => {
+              const raw = data.CodeEleve ?? data.codeEleve;
+              return typeof raw === 'string' && raw.trim() ? raw.trim().toUpperCase() : undefined;
+            })(),
             parentId:
               typeof data.parentId === 'string' && data.parentId.trim()
                 ? data.parentId.trim()
@@ -960,23 +960,6 @@ export function useRobotixData() {
           derniereActivite: new Date().toISOString(),
         });
         await deleteDoc(doc(db, 'requests', request.id));
-        const profUser = auth?.currentUser;
-        if (profUser) {
-          profUser
-            .getIdToken()
-            .then((idToken) =>
-              fetch('/api/auth/eleve/sync-code', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'X-Requested-With': 'fetch',
-                  Authorization: `Bearer ${idToken}`,
-                },
-                body: JSON.stringify({ eleveId: request.id, codeSecret: codeEleve }),
-              })
-            )
-            .catch(() => {});
-        }
       } catch (error) {
         reportWriteError(
           error,
@@ -1034,23 +1017,6 @@ export function useRobotixData() {
           await updateDoc(doc(db, 'parents', student.parentId), {
             codeEleve: nextCode,
           }).catch(() => {});
-        }
-        const profUser = auth?.currentUser;
-        if (profUser) {
-          profUser
-            .getIdToken()
-            .then((idToken) =>
-              fetch('/api/auth/eleve/sync-code', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'X-Requested-With': 'fetch',
-                  Authorization: `Bearer ${idToken}`,
-                },
-                body: JSON.stringify({ eleveId: student.id, codeSecret: nextCode }),
-              })
-            )
-            .catch(() => {});
         }
         return nextCode;
       } catch (error) {

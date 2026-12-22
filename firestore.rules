@@ -136,11 +136,6 @@ service cloud.firestore {
       allow delete: if isProf();
     }
 
-    // Authentification élève par hash de code secret : strictement réservé au serveur (Service Account)
-    match /student_auth/{studentId} {
-      allow read, write: if false;
-    }
-
     // Diagnostic de connexion
     match /test/{docId} {
       allow read: if true;

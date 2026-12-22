@@ -9,7 +9,6 @@ import { handleGamesUnlockRequest } from './src/utils/gamesUnlockServer';
 import {
   handleStudentLoginByCode,
   handleStudentLogoutCookie,
-  handleSyncStudentAuthCode,
 } from './src/utils/studentAuthServer';
 import type { AppLang } from './src/utils/i18n';
 
@@ -129,11 +128,6 @@ async function startServer() {
     if (result.setCookies?.length) {
       res.setHeader('Set-Cookie', result.setCookies);
     }
-    res.status(result.status).json(result.body);
-  });
-
-  app.post('/api/auth/eleve/sync-code', async (req, res) => {
-    const result = await handleSyncStudentAuthCode(req.body, process.env, req.headers);
     res.status(result.status).json(result.body);
   });
 

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Printer, RefreshCw, Scissors, ShieldCheck, X } from 'lucide-react';
-import { auth } from '../firebase';
+import { Printer, Scissors, ShieldCheck, X } from 'lucide-react';
 import type { Student } from '../types';
 import { formatProfStudentNames } from '../utils/robotixLogic';
 
@@ -19,10 +18,6 @@ export function PrintSecretCodesModal({
 }: PrintSecretCodesModalProps) {
   const [scope, setScope] = useState<'filtered' | 'all'>(
     filteredStudents.length > 0 && filteredStudents.length < students.length ? 'filtered' : 'all'
-  );
-  const [syncing, setSyncing] = useState(false);
-  const [syncNotice, setSyncNotice] = useState<{ kind: 'ok' | 'info' | 'err'; text: string } | null>(
-    null
   );
 
   const visibleStudents = useMemo(() => {
@@ -44,74 +39,6 @@ export function PrintSecretCodesModal({
   const handlePrint = () => {
     if (typeof window !== 'undefined') {
       window.print();
-    }
-  };
-
-  const handleSyncExistingCodes = async () => {
-    const items = students
-      .filter((s) => typeof s.codeEleve === 'string' && s.codeEleve.trim().length > 0)
-      .map((s) => ({ eleveId: s.id, codeSecret: s.codeEleve!.trim() }));
-    if (items.length === 0) {
-      setSyncNotice({ kind: 'info', text: 'Aucun code existant à synchroniser.' });
-      return;
-    }
-    const profUser = auth?.currentUser;
-    if (!profUser) {
-      setSyncNotice({
-        kind: 'err',
-        text: 'Connexion professeur requise pour synchroniser les codes existants.',
-      });
-      return;
-    }
-    setSyncing(true);
-    setSyncNotice(null);
-    try {
-      const idToken = await profUser.getIdToken();
-      const resp = await fetch('/api/auth/eleve/sync-code', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'fetch',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({ items }),
-      });
-      const json = (await resp.json().catch(() => ({}))) as {
-        ok?: boolean;
-        syncedCount?: number;
-        skippedDuplicates?: number;
-        error?: string;
-      };
-      if (resp.status === 503) {
-        setSyncNotice({
-          kind: 'info',
-          text: 'Les codes existants fonctionnent déjà directement pour la connexion. Configure FIREBASE_SERVICE_ACCOUNT_JSON dans Settings → Secrets pour activer leur indexation hachée dans student_auth.',
-        });
-        return;
-      }
-      if (!resp.ok || !json.ok) {
-        setSyncNotice({
-          kind: 'err',
-          text: json.error || 'Impossible de synchroniser les codes existants.',
-        });
-        return;
-      }
-      const count = json.syncedCount ?? 0;
-      const dupes = json.skippedDuplicates ?? 0;
-      setSyncNotice({
-        kind: dupes > 0 ? 'info' : 'ok',
-        text:
-          dupes > 0
-            ? `${count} code(s) existant(s) synchronisé(s). ${dupes} doublon(s) ignoré(s) : utilise « Réinitialiser code » pour ces élèves.`
-            : `${count} code(s) existant(s) synchronisé(s) sans aucun changement.`,
-      });
-    } catch {
-      setSyncNotice({
-        kind: 'err',
-        text: 'Erreur réseau lors de la synchronisation des codes.',
-      });
-    } finally {
-      setSyncing(false);
     }
   };
 
@@ -193,44 +120,16 @@ export function PrintSecretCodesModal({
 
         {/* Security info bar (screen only) */}
         <div className="print:hidden px-5 py-2.5 bg-blue-50 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-900">
-          <div className="space-y-0.5 min-w-0">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <ShieldCheck className="w-4 h-4 text-blue-700 shrink-0" aria-hidden="true" />
-              Les codes existants de la base sont conservés tels quels et utilisables immédiatement pour la connexion élève.
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <ShieldCheck className="w-4 h-4 text-blue-700 shrink-0" aria-hidden="true" />
+            Codes lus directement depuis la collection students (CodeEleve / codeEleve) — ne distribue chaque papier découpé qu&apos;à l&apos;élève concerné.
+          </span>
+          {missingCodesCount > 0 && (
+            <span className="font-bold text-amber-800">
+              {missingCodesCount} élève(s) sans code : clique sur « Générer le code » dans la liste.
             </span>
-            {missingCodesCount > 0 && (
-              <p className="font-bold text-amber-800">
-                {missingCodesCount} élève(s) sans code : clique sur « Générer le code » dans la liste.
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            data-testid="sync-existing-codes-btn"
-            onClick={handleSyncExistingCodes}
-            disabled={syncing || students.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-blue-100 border border-blue-300 text-blue-800 disabled:opacity-50 font-bold whitespace-nowrap transition-colors"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>{syncing ? 'Synchronisation…' : 'Synchroniser les codes existants'}</span>
-          </button>
+          )}
         </div>
-
-        {syncNotice && (
-          <div
-            role="status"
-            data-testid="sync-existing-codes-status"
-            className={`print:hidden px-5 py-2 text-xs font-bold border-b ${
-              syncNotice.kind === 'ok'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                : syncNotice.kind === 'err'
-                ? 'bg-rose-50 border-rose-200 text-rose-800'
-                : 'bg-amber-50 border-amber-200 text-amber-900'
-            }`}
-          >
-            {syncNotice.text}
-          </div>
-        )}
 
         {/* Cut-out printable slips grid */}
         <div className="p-5 overflow-y-auto bg-slate-50 print:bg-white print:p-2 print:overflow-visible">
