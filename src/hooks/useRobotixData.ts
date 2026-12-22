@@ -972,7 +972,7 @@ export function useRobotixData() {
                   'X-Requested-With': 'fetch',
                   Authorization: `Bearer ${idToken}`,
                 },
-                body: JSON.stringify({ studentId: request.id, codeSecret: codeEleve }),
+                body: JSON.stringify({ eleveId: request.id, codeSecret: codeEleve }),
               })
             )
             .catch(() => {});
@@ -1047,7 +1047,7 @@ export function useRobotixData() {
                   'X-Requested-With': 'fetch',
                   Authorization: `Bearer ${idToken}`,
                 },
-                body: JSON.stringify({ studentId: student.id, codeSecret: nextCode }),
+                body: JSON.stringify({ eleveId: student.id, codeSecret: nextCode }),
               })
             )
             .catch(() => {});

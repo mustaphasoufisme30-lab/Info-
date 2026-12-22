@@ -172,4 +172,87 @@ describe('Student secret-code auth logic & server API', () => {
     );
     assert.equal(syncRes.status, 401);
   });
+
+  it('authenticates existing database codeEleve records seamlessly even with spaces or lowercase', async () => {
+    const legacyFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes(':runQuery')) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.includes('/students?pageSize=300') && (!init?.method || init.method === 'GET')) {
+        return new Response(
+          JSON.stringify({
+            documents: [
+              {
+                name: 'projects/info-f6979/databases/(default)/documents/students/legacy-7',
+                fields: {
+                  nom: { stringValue: 'BERRADA' },
+                  prenom: { stringValue: 'SALMA' },
+                  classe: { stringValue: '3APIC' },
+                  groupe: { stringValue: 'Groupe B' },
+                  avatar: { stringValue: 'fille' },
+                  codeEleve: { stringValue: 'salma 3apic 7788' },
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ documents: [] }), { status: 200 });
+    };
+
+    const res = await handleStudentLoginByCode(
+      { codeSecret: 'SALMA3APIC7788' },
+      { SESSION_SECRET: 'test-sec-existing' },
+      { 'x-requested-with': 'fetch' },
+      '5.5.5.5',
+      {
+        fetchFn: legacyFetch,
+        rateLimiter: createLoginRateLimiter(),
+        logFailureFn: () => {},
+        getServiceAccountTokenFn: async () => null,
+      }
+    );
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, true);
+    assert.equal((res.body.student as Record<string, unknown>).id, 'legacy-7');
+  });
+
+  it('batch-syncs existing codes with studentId/eleveId aliases and reports duplicates without aborting', async () => {
+    const upserted: string[] = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes(':runQuery')) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (init?.method === 'PATCH' && url.includes('/student_auth/')) {
+        upserted.push(url.split('/student_auth/')[1].split('?')[0]);
+        return new Response('{}', { status: 200 });
+      }
+      return new Response('', { status: 404 });
+    };
+
+    const res = await handleSyncStudentAuthCode(
+      {
+        items: [
+          { eleveId: 'e1', codeSecret: 'AYA-1APIC-1001' },
+          { studentId: 'e2', codeSecret: 'OMAR-2APIC-2002' },
+          { studentId: 'e3', codeSecret: 'aya-1apic-1001' }, // duplicate of e1
+        ],
+      },
+      { PROF_ALLOWED_EMAILS: 'prof@ecole.ma' },
+      { authorization: 'Bearer valid-prof-token' },
+      {
+        fetchFn: mockFetch,
+        verifyIdTokenFn: async () => ({ uid: 'prof-1', email: 'prof@ecole.ma' }),
+        getServiceAccountTokenFn: async () => 'fake-sa-token',
+      }
+    );
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.syncedCount, 2);
+    assert.equal(res.body.skippedDuplicates, 1);
+    assert.deepEqual(upserted, ['e1', 'e2']);
+  });
 });

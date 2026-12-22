@@ -340,6 +340,7 @@ async function queryStudentAuthByHash(
 
 async function queryLegacyStudentByCode(
   projectId: string,
+  rawCode: string,
   normalizedCode: string,
   saToken: string | null,
   fetchFn: typeof fetch
@@ -347,32 +348,76 @@ async function queryLegacyStudentByCode(
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (saToken) headers.Authorization = `Bearer ${saToken}`;
 
+  const rawTrimmed = rawCode.trim();
+  const candidates = Array.from(
+    new Set([normalizedCode, rawTrimmed, rawTrimmed.toUpperCase(), rawTrimmed.toLowerCase()].filter(Boolean))
+  );
+
+  // Fast indexed equality lookup against existing collections/fields
   for (const collectionId of ['students', 'eleves'] as const) {
-    const res = await fetchFn(`${firestoreDocBase(projectId)}:runQuery`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        structuredQuery: {
-          from: [{ collectionId }],
-          where: {
-            fieldFilter: {
-              field: { fieldPath: 'codeEleve' },
-              op: 'EQUAL',
-              value: { stringValue: normalizedCode },
+    for (const fieldPath of ['codeEleve', 'codeSecret'] as const) {
+      for (const candidate of candidates) {
+        const res = await fetchFn(`${firestoreDocBase(projectId)}:runQuery`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            structuredQuery: {
+              from: [{ collectionId }],
+              where: {
+                fieldFilter: {
+                  field: { fieldPath },
+                  op: 'EQUAL',
+                  value: { stringValue: candidate },
+                },
+              },
+              limit: 1,
             },
-          },
-          limit: 1,
-        },
-      }),
-    });
-    if (!res.ok) continue;
-    const rows = (await res.json().catch(() => [])) as Array<{ document?: FirestoreDocRaw }>;
-    const doc = rows.find((r) => r.document)?.document;
-    if (doc?.fields) {
-      const eleveId = extractDocId(doc.name);
-      if (eleveId) return { eleveId, fields: doc.fields };
+          }),
+        });
+        if (!res.ok) continue;
+        const rows = (await res.json().catch(() => [])) as Array<{ document?: FirestoreDocRaw }>;
+        const doc = rows.find((r) => r.document)?.document;
+        if (doc?.fields) {
+          const eleveId = extractDocId(doc.name);
+          if (eleveId) return { eleveId, fields: doc.fields };
+        }
+      }
     }
   }
+
+  // Fallback server-side normalized scan for existing codes that may contain spaces or mixed case
+  const getHeaders: Record<string, string> = {};
+  if (saToken) getHeaders.Authorization = `Bearer ${saToken}`;
+  for (const collectionId of ['students', 'eleves'] as const) {
+    let pageToken = '';
+    for (let page = 0; page < 5; page++) {
+      const qs = pageToken
+        ? `?pageSize=300&pageToken=${encodeURIComponent(pageToken)}`
+        : '?pageSize=300';
+      const res = await fetchFn(`${firestoreDocBase(projectId)}/${collectionId}${qs}`, {
+        method: 'GET',
+        headers: getHeaders,
+      });
+      if (!res.ok) break;
+      const json = (await res.json().catch(() => ({}))) as {
+        documents?: FirestoreDocRaw[];
+        nextPageToken?: string;
+      };
+      const docs = Array.isArray(json.documents) ? json.documents : [];
+      for (const doc of docs) {
+        if (!doc.fields) continue;
+        const storedCode =
+          readStr(doc.fields, 'codeEleve') || readStr(doc.fields, 'codeSecret');
+        if (storedCode && normalizeSecretCode(storedCode) === normalizedCode) {
+          const eleveId = extractDocId(doc.name);
+          if (eleveId) return { eleveId, fields: doc.fields };
+        }
+      }
+      if (!json.nextPageToken) break;
+      pageToken = json.nextPageToken;
+    }
+  }
+
   return null;
 }
 
@@ -560,7 +605,7 @@ export async function handleStudentLoginByCode(
 
     // Legacy fallback: match existing students.codeEleve on the server & sync student_auth hash
     if (!profile) {
-      const legacy = await queryLegacyStudentByCode(projectId, normalized, saToken, fetchFn);
+      const legacy = await queryLegacyStudentByCode(projectId, rawCode, normalized, saToken, fetchFn);
       if (legacy) {
         matchedEleveId = legacy.eleveId;
         profile = {
@@ -696,25 +741,45 @@ export async function handleSyncStudentAuthCode(
     rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
       ? (rawBody as Record<string, unknown>)
       : {};
-  const rawItems = Array.isArray(body.items)
-    ? body.items
-    : [{ eleveId: body.eleveId, codeSecret: body.codeSecret }];
+  const isBatch = Array.isArray(body.items);
+  const rawItems = isBatch
+    ? (body.items as unknown[])
+    : [{ eleveId: body.eleveId ?? body.studentId, codeSecret: body.codeSecret }];
 
   const synced: string[] = [];
+  const skippedDuplicates: string[] = [];
+  const seenHashes = new Map<string, string>();
   for (const item of rawItems) {
     if (!item || typeof item !== 'object') continue;
     const rec = item as Record<string, unknown>;
-    const eleveId = typeof rec.eleveId === 'string' ? rec.eleveId.trim() : '';
+    const rawId = rec.eleveId ?? rec.studentId;
+    const eleveId = typeof rawId === 'string' ? rawId.trim() : '';
     const normalized = normalizeSecretCode(rec.codeSecret);
     if (!eleveId || !/^[a-zA-Z0-9_-]{1,128}$/.test(eleveId) || !normalized) continue;
 
     const codeHash = hashSecretCode(normalized);
+    const localOwner = seenHashes.get(codeHash);
+    if (localOwner && localOwner !== eleveId) {
+      if (!isBatch) {
+        return {
+          status: 409,
+          body: { ok: false, error: 'Doublon détecté : ce code secret est déjà attribué à un autre élève.' },
+        };
+      }
+      skippedDuplicates.push(eleveId);
+      continue;
+    }
+
     const existing = await queryStudentAuthByHash(projectId, codeHash, saToken, fetchFn);
     if (existing && existing.eleveId !== eleveId) {
-      return {
-        status: 409,
-        body: { ok: false, error: 'Doublon détecté : ce code secret est déjà attribué à un autre élève.' },
-      };
+      if (!isBatch) {
+        return {
+          status: 409,
+          body: { ok: false, error: 'Doublon détecté : ce code secret est déjà attribué à un autre élève.' },
+        };
+      }
+      skippedDuplicates.push(eleveId);
+      continue;
     }
 
     const ok = await upsertStudentAuthDoc(
@@ -725,10 +790,20 @@ export async function handleSyncStudentAuthCode(
       now.toISOString(),
       fetchFn
     );
-    if (ok) synced.push(eleveId);
+    if (ok) {
+      seenHashes.set(codeHash, eleveId);
+      synced.push(eleveId);
+    }
   }
 
-  return { status: 200, body: { ok: true, syncedCount: synced.length } };
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      syncedCount: synced.length,
+      ...(skippedDuplicates.length > 0 ? { skippedDuplicates: skippedDuplicates.length } : {}),
+    },
+  };
 }
 
 /**
