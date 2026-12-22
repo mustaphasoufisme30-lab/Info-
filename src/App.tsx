@@ -12,6 +12,10 @@ import {
   savePendingRequestId,
   saveStudentId,
 } from './firebase';
+import {
+  clearEleveFromLocalStorage,
+  loadEleveFromLocalStorage,
+} from './utils/studentAuthLogic';
 import { useRobotixData } from './hooks/useRobotixData';
 import type { ActiveTab, FormationTrack, Lesson } from './types';
 import {
@@ -124,7 +128,9 @@ export default function App() {
   const { lang, t } = useLanguage();
   const data = useRobotixData();
 
-  const [studentId, setStudentId] = useState<string | null>(() => getSavedStudentId());
+  const [studentId, setStudentId] = useState<string | null>(
+    () => loadEleveFromLocalStorage()?.id ?? getSavedStudentId()
+  );
   const [parentId, setParentId] = useState<string | null>(() => getSavedParentId());
   const [pendingRequestId, setPendingRequestId] = useState<string | null>(() =>
     getPendingRequestId()
@@ -389,14 +395,10 @@ export default function App() {
       credentials: 'same-origin',
       body: JSON.stringify({ action: 'logout' }),
     }).catch(() => {});
-    fetch('/api/auth/eleve/logout', {
-      method: 'POST',
-      headers: { 'X-Requested-With': 'fetch' },
-      credentials: 'same-origin',
-    }).catch(() => {});
     if (auth && matchedUidStudent) {
       void signOut(auth).catch(() => {});
     }
+    clearEleveFromLocalStorage();
     clearStudentSession();
     setStudentId(null);
     setPendingRequestId(null);
@@ -707,7 +709,7 @@ export default function App() {
             setStudentId(existingId);
             setPendingRequestId(null);
             setWasRefused(false);
-            setActiveTab('accueil');
+            setActiveTab('profil');
             const matched = data.students.find((s) => s.id === existingId);
             if (matched && !matched.codeEleve && !generatedCodeGuardRef.current.has(matched.id)) {
               generatedCodeGuardRef.current.add(matched.id);

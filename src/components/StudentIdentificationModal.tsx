@@ -30,8 +30,15 @@ import {
   validateAvatarOrPhotoSelection,
   verifySchoolCode,
 } from '../utils/robotixLogic';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '../firebase';
 import { compressImageToBase64 } from '../utils/mediaAndPdf';
-import { STUDENT_AUTH_MESSAGES } from '../utils/studentAuthLogic';
+import {
+  STUDENT_AUTH_MESSAGES,
+  buildStoredEleveFromDoc,
+  compactSecretCode,
+  saveEleveToLocalStorage,
+} from '../utils/studentAuthLogic';
 import { useLanguage } from '../context/LanguageContext';
 import { formatLevelForLang, formatTargetGroupForLang } from '../utils/i18n';
 import { StudentAvatar } from './StudentAvatar';
@@ -112,29 +119,51 @@ export function StudentIdentificationModal({
 
     setConnecting(true);
     try {
-      const resp = await fetch('/api/auth/eleve/login-by-code', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'fetch',
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify({ codeSecret: cleanedCode }),
-      });
+      const codeNormalise = cleanedCode.toUpperCase();
+      const compactCode = compactSecretCode(codeNormalise);
+      const studentsRef = collection(db, 'students');
 
-      const payload = (await resp.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        student?: { id?: string };
-      };
+      // Direct Firestore query on students / CodeEleve (plus codeEleve for existing docs)
+      let matchedDoc: { id: string; data: Record<string, unknown> } | null = null;
+      const queries = [
+        query(studentsRef, where('CodeEleve', '==', codeNormalise)),
+        query(studentsRef, where('codeEleve', '==', codeNormalise)),
+      ];
+      if (compactCode && compactCode !== codeNormalise) {
+        queries.push(query(studentsRef, where('CodeEleve', '==', compactCode)));
+        queries.push(query(studentsRef, where('codeEleve', '==', compactCode)));
+      }
 
-      if (!resp.ok || !payload.ok || !payload.student?.id) {
-        setConnexionError(payload.error || STUDENT_AUTH_MESSAGES.incorrect);
+      for (const q of queries) {
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          const first = snap.docs[0];
+          matchedDoc = { id: first.id, data: first.data() as Record<string, unknown> };
+          break;
+        }
+      }
+
+      // Final fallback comparing without spaces or dashes inside students
+      if (!matchedDoc) {
+        const allSnap = await getDocs(studentsRef);
+        const found = allSnap.docs.find((d) => {
+          const raw = (d.data().CodeEleve ?? d.data().codeEleve ?? '') as string;
+          return typeof raw === 'string' && compactSecretCode(raw) === compactCode;
+        });
+        if (found) {
+          matchedDoc = { id: found.id, data: found.data() as Record<string, unknown> };
+        }
+      }
+
+      if (!matchedDoc) {
+        setConnexionError(STUDENT_AUTH_MESSAGES.incorrect);
         return;
       }
 
+      const storedEleve = buildStoredEleveFromDoc(matchedDoc.id, matchedDoc.data);
+      saveEleveToLocalStorage(storedEleve);
       setCodeSecret('');
-      onReconnectValidatedStudent(payload.student.id);
+      onReconnectValidatedStudent(matchedDoc.id);
     } catch {
       setConnexionError(STUDENT_AUTH_MESSAGES.serviceUnavailable);
     } finally {

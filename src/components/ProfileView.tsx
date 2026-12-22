@@ -59,6 +59,7 @@ import {
 } from '../utils/i18n';
 import { StudentAvatar } from './StudentAvatar';
 import { GameRewardsPanel } from './GameRewardsPanel';
+import { formatEleveWelcome, loadEleveFromLocalStorage } from '../utils/studentAuthLogic';
 
 interface ProfileViewProps {
   student: Student | null;
@@ -239,8 +240,16 @@ export function ProfileView({
               <p className="text-xs font-semibold text-blue-600 mb-1">
                 {formatLevelForLang(student.classe, lang)} · {student.groupe}
               </p>
-              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-                {student.prenom} {student.nom}
+              <h1
+                data-testid="student-welcome-heading"
+                className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900"
+              >
+                {(() => {
+                  const localEleve = loadEleveFromLocalStorage();
+                  return formatEleveWelcome(
+                    localEleve && localEleve.id === student.id ? localEleve : student
+                  );
+                })()}
               </h1>
               <p className="text-sm font-bold text-slate-700 mt-1">
                 {levelInfo.emoji} {translateRobotixLevelName(levelInfo.nom, lang)}

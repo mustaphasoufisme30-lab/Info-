@@ -6,10 +6,6 @@ import { handleAssistantChatRequest } from './src/utils/assistantServer';
 import { handleContactPostRequest } from './src/utils/contactServer';
 import { handleXpAwardRequest } from './src/utils/xpServer';
 import { handleGamesUnlockRequest } from './src/utils/gamesUnlockServer';
-import {
-  handleStudentLoginByCode,
-  handleStudentLogoutCookie,
-} from './src/utils/studentAuthServer';
 import type { AppLang } from './src/utils/i18n';
 
 dotenv.config();
@@ -115,27 +111,6 @@ async function startServer() {
 
   app.post('/api/games-unlock', async (req, res) => {
     const result = await handleGamesUnlockRequest(req.body, process.env, req.headers);
-    res.status(result.status).json(result.body);
-  });
-
-  app.post('/api/auth/eleve/login-by-code', async (req, res) => {
-    const result = await handleStudentLoginByCode(
-      req.body,
-      process.env,
-      req.headers,
-      req.socket?.remoteAddress
-    );
-    if (result.setCookies?.length) {
-      res.setHeader('Set-Cookie', result.setCookies);
-    }
-    res.status(result.status).json(result.body);
-  });
-
-  app.post('/api/auth/eleve/logout', (req, res) => {
-    const result = handleStudentLogoutCookie(req.headers, process.env);
-    if (result.setCookies?.length) {
-      res.setHeader('Set-Cookie', result.setCookies);
-    }
     res.status(result.status).json(result.body);
   });
 
