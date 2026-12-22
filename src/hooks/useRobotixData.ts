@@ -72,11 +72,11 @@ import {
   canStudentDeleteRechercheWork,
   findUnvalidatedExerciseResultsForSubmission,
   formatFirestoreWriteError,
-  generateStudentCode,
   isValidNiveauClasse,
   normalizeTargetGroup,
   validateRechercheDocxFile,
 } from '../utils/robotixLogic';
+import { generateUniqueSecretCode } from '../utils/studentAuthLogic';
 import {
   getCasablancaDateKey,
   parseOptionalDailyQuotaLimit,
@@ -892,7 +892,11 @@ export function useRobotixData() {
         const cleanPrenom = payload.prenom.trim().toUpperCase();
         const cleanNomArabe = payload.nomArabe?.trim() || '';
         const cleanPrenomArabe = payload.prenomArabe?.trim() || '';
-        const autoCode = generateStudentCode(cleanPrenom, validClasse);
+        const autoCode = generateUniqueSecretCode({
+          prenom: cleanPrenom,
+          classe: validClasse,
+          existingCodes: [],
+        });
         const ref = await addDoc(collection(db, 'requests'), {
           ...payload,
           classe: validClasse,
@@ -926,9 +930,16 @@ export function useRobotixData() {
         const validClasse = assertValidClasse(request.classe);
         const cleanNom = request.nom.trim().toUpperCase();
         const cleanPrenom = request.prenom.trim().toUpperCase();
+        const requestedCode = request.codeEleve?.trim().toUpperCase() || '';
+        const existingSet = new Set(existingCodes.map((c) => c.trim().toUpperCase()));
         const codeEleve =
-          request.codeEleve?.trim().toUpperCase() ||
-          generateStudentCode(cleanPrenom, validClasse, existingCodes);
+          requestedCode && !existingSet.has(requestedCode)
+            ? requestedCode
+            : generateUniqueSecretCode({
+                prenom: cleanPrenom,
+                classe: validClasse,
+                existingCodes,
+              });
         // On réutilise l'ID de la demande comme studentId pour la bascule instantanée côté élève
         await setDoc(doc(db, 'students', request.id), {
           nom: cleanNom,
@@ -949,6 +960,23 @@ export function useRobotixData() {
           derniereActivite: new Date().toISOString(),
         });
         await deleteDoc(doc(db, 'requests', request.id));
+        const profUser = auth?.currentUser;
+        if (profUser) {
+          profUser
+            .getIdToken()
+            .then((idToken) =>
+              fetch('/api/auth/eleve/sync-code', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-Requested-With': 'fetch',
+                  Authorization: `Bearer ${idToken}`,
+                },
+                body: JSON.stringify({ studentId: request.id, codeSecret: codeEleve }),
+              })
+            )
+            .catch(() => {});
+        }
       } catch (error) {
         reportWriteError(
           error,
@@ -966,7 +994,11 @@ export function useRobotixData() {
       if (student.codeEleve && student.codeEleve.trim()) {
         return student.codeEleve.trim().toUpperCase();
       }
-      const nextCode = generateStudentCode(student.prenom, student.classe, existingCodes);
+      const nextCode = generateUniqueSecretCode({
+        prenom: student.prenom,
+        classe: student.classe,
+        existingCodes,
+      });
       try {
         await updateDoc(doc(db, 'students', student.id), {
           codeEleve: nextCode,
@@ -989,7 +1021,11 @@ export function useRobotixData() {
       requireProfAuthForWrite('régénérer le code de l’élève');
       setFirestoreError(null);
       const taken = [...existingCodes, student.codeEleve ?? ''].filter(Boolean);
-      const nextCode = generateStudentCode(student.prenom, student.classe, taken);
+      const nextCode = generateUniqueSecretCode({
+        prenom: student.prenom,
+        classe: student.classe,
+        existingCodes: taken,
+      });
       try {
         await updateDoc(doc(db, 'students', student.id), {
           codeEleve: nextCode,
@@ -998,6 +1034,23 @@ export function useRobotixData() {
           await updateDoc(doc(db, 'parents', student.parentId), {
             codeEleve: nextCode,
           }).catch(() => {});
+        }
+        const profUser = auth?.currentUser;
+        if (profUser) {
+          profUser
+            .getIdToken()
+            .then((idToken) =>
+              fetch('/api/auth/eleve/sync-code', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-Requested-With': 'fetch',
+                  Authorization: `Bearer ${idToken}`,
+                },
+                body: JSON.stringify({ studentId: student.id, codeSecret: nextCode }),
+              })
+            )
+            .catch(() => {});
         }
         return nextCode;
       } catch (error) {

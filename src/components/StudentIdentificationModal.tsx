@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react';
-import { collection, getDocs } from 'firebase/firestore';
 import {
   ArrowRight,
   CheckCircle2,
   Clock,
   GraduationCap,
   ImagePlus,
+  KeyRound,
   LogIn,
   RotateCcw,
   Sparkles,
   UserPlus,
   X,
 } from 'lucide-react';
-import { db } from '../firebase';
 import type {
   AvatarKey,
   GroupeClasse,
@@ -32,6 +31,7 @@ import {
   verifySchoolCode,
 } from '../utils/robotixLogic';
 import { compressImageToBase64 } from '../utils/mediaAndPdf';
+import { STUDENT_AUTH_MESSAGES } from '../utils/studentAuthLogic';
 import { useLanguage } from '../context/LanguageContext';
 import { formatLevelForLang, formatTargetGroupForLang } from '../utils/i18n';
 import { StudentAvatar } from './StudentAvatar';
@@ -83,8 +83,7 @@ export function StudentIdentificationModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const [loginNom, setLoginNom] = useState('');
-  const [loginPrenom, setLoginPrenom] = useState('');
+  const [codeSecret, setCodeSecret] = useState('');
   const [connexionError, setConnexionError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [activeAuthTab, setActiveAuthTab] = useState<'inscrire' | 'connexion'>(initialAuthTab);
@@ -105,42 +104,39 @@ export function StudentIdentificationModal({
     e.preventDefault();
     setConnexionError(null);
 
-    if (!loginNom.trim() || !loginPrenom.trim()) {
-      setConnexionError('Entre ton Nom et ton Prénom pour te connecter.');
-      return;
-    }
-
-    const localMatch = findStudentByNomPrenom(loginNom, loginPrenom, students);
-    if (localMatch) {
-      onReconnectValidatedStudent(localMatch.id);
+    const cleanedCode = codeSecret.trim();
+    if (!cleanedCode) {
+      setConnexionError(STUDENT_AUTH_MESSAGES.empty);
       return;
     }
 
     setConnecting(true);
     try {
-      const snap = await getDocs(collection(db, 'students'));
-      const freshStudents: Student[] = snap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          nom: String(data.nom ?? ''),
-          prenom: String(data.prenom ?? ''),
-          classe: isValidNiveauClasse(data.classe) ? data.classe : '1APIC',
-          groupe: (data.groupe as GroupeClasse) ?? 'Groupe A',
-          avatar: (data.avatar === 'fille' ? 'fille' : 'garcon') as AvatarKey,
-          points: Number(data.points ?? 0),
-          badges: Array.isArray(data.badges) ? data.badges.map(String) : [],
-          derniereActivite: String(data.derniereActivite ?? ''),
-        };
+      const resp = await fetch('/api/auth/eleve/login-by-code', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'fetch',
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({ codeSecret: cleanedCode }),
       });
-      const freshMatch = findStudentByNomPrenom(loginNom, loginPrenom, freshStudents);
-      if (freshMatch) {
-        onReconnectValidatedStudent(freshMatch.id);
+
+      const payload = (await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        student?: { id?: string };
+      };
+
+      if (!resp.ok || !payload.ok || !payload.student?.id) {
+        setConnexionError(payload.error || STUDENT_AUTH_MESSAGES.incorrect);
         return;
       }
-      setConnexionError("Faire ta demande d'accès d'abord pour ton prof Mahfoud");
+
+      setCodeSecret('');
+      onReconnectValidatedStudent(payload.student.id);
     } catch {
-      setConnexionError("Faire ta demande d'accès d'abord pour ton prof Mahfoud");
+      setConnexionError(STUDENT_AUTH_MESSAGES.serviceUnavailable);
     } finally {
       setConnecting(false);
     }
@@ -659,75 +655,62 @@ export function StudentIdentificationModal({
                   aria-labelledby="tab-connexion"
                   className="animate-card-enter"
                 >
-                  <div className="rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50/60 to-white border border-emerald-200 p-5">
-                    <div className="mb-4">
-                      <h3 className="font-display text-xl font-extrabold flex items-center gap-2">
-                        <span aria-hidden="true">🔓</span>
-                        <span className="bg-gradient-to-r from-emerald-600 via-teal-600 to-blue-600 bg-clip-text text-transparent">
-                          {t.idQuickLoginTitle}
-                        </span>
+                  <div className="rounded-2xl bg-gradient-to-br from-blue-50 via-sky-50/70 to-white border border-blue-200 p-5 sm:p-6">
+                    <div className="mb-5">
+                      <h3 className="font-display text-xl font-extrabold flex items-center gap-2 text-[#112A5C]">
+                        <KeyRound className="w-5 h-5 text-blue-600 shrink-0" aria-hidden="true" />
+                        <span>Connexion élève</span>
                       </h3>
-                      <p className="text-xs text-slate-600 mt-1">{t.idQuickLoginSubtitle}</p>
+                      <p className="text-xs text-slate-600 mt-1">
+                        Saisis uniquement ton code secret personnel pour accéder à ton tableau de bord.
+                      </p>
                     </div>
 
                     {connexionError && (
                       <div
                         role="alert"
-                        className="mb-4 rounded-xl bg-red-50 border border-red-300 px-4 py-3 text-sm font-bold text-red-600"
+                        data-testid="login-code-error"
+                        className="mb-4 rounded-xl bg-rose-50 border border-rose-300 px-4 py-3 text-sm font-bold text-rose-700"
                       >
-                        ⚠️ {connexionError}
+                        {connexionError}
                       </div>
                     )}
 
-                    <form onSubmit={handleConnexion} className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div>
-                          <label
-                            htmlFor="connexion-nom"
-                            className="block text-sm font-semibold text-slate-700 mb-1.5"
-                          >
-                            {t.idQuickLoginLastName}
-                          </label>
-                          <input
-                            id="connexion-nom"
-                            type="text"
-                            value={loginNom}
-                            onChange={(e) => {
-                              setLoginNom(e.target.value);
-                              if (connexionError) setConnexionError(null);
-                            }}
-                            placeholder="El Amrani"
-                            className="w-full px-4 py-2.5 rounded-xl border border-emerald-200 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-slate-900"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="connexion-prenom"
-                            className="block text-sm font-semibold text-slate-700 mb-1.5"
-                          >
-                            {t.idFirstNameLabel}
-                          </label>
-                          <input
-                            id="connexion-prenom"
-                            type="text"
-                            value={loginPrenom}
-                            onChange={(e) => {
-                              setLoginPrenom(e.target.value);
-                              if (connexionError) setConnexionError(null);
-                            }}
-                            placeholder="Youssef"
-                            className="w-full px-4 py-2.5 rounded-xl border border-emerald-200 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-slate-900"
-                          />
-                        </div>
+                    <form onSubmit={handleConnexion} noValidate className="space-y-4">
+                      <div>
+                        <label
+                          htmlFor="connexion-code-secret"
+                          className="block text-sm font-bold text-slate-800 mb-1.5"
+                        >
+                          Code secret
+                        </label>
+                        <input
+                          id="connexion-code-secret"
+                          data-testid="login-code-secret-input"
+                          type="text"
+                          autoComplete="off"
+                          spellCheck={false}
+                          value={codeSecret}
+                          onChange={(e) => {
+                            setCodeSecret(e.target.value);
+                            if (connexionError) setConnexionError(null);
+                          }}
+                          placeholder="Ex : AYA-1APIC-4821"
+                          className="w-full px-4 py-3.5 rounded-xl border border-blue-300 bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-200 outline-none font-mono text-base font-extrabold uppercase tracking-wider text-center text-slate-900"
+                        />
+                        <p className="text-xs text-slate-600 mt-2 text-center">
+                          {STUDENT_AUTH_MESSAGES.forgotHint}
+                        </p>
                       </div>
 
                       <button
                         type="submit"
+                        data-testid="login-code-submit-btn"
                         disabled={connecting}
-                        className="w-full py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-base transition-colors flex items-center justify-center gap-2 shadow-sm"
+                        className="w-full py-3.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-base transition-colors flex items-center justify-center gap-2 shadow-sm"
                       >
                         <LogIn className="w-5 h-5" aria-hidden="true" />
-                        <span>{connecting ? t.idQuickLoginChecking : t.idQuickLoginBtn}</span>
+                        <span>{connecting ? 'Vérification…' : 'Se connecter'}</span>
                       </button>
                     </form>
                   </div>

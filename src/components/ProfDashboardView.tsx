@@ -47,6 +47,7 @@ import type {
   StudentRequest,
 } from '../types';
 import { ProfGamesManagementSection } from './ProfGamesManagementSection';
+import { PrintSecretCodesModal } from './PrintSecretCodesModal';
 import { GAME_CATEGORIES } from '../utils/gamesSessionLogic';
 import {
   DEFAULT_GAME_UNLOCK_THRESHOLDS,
@@ -253,6 +254,7 @@ export function ProfDashboardView({
     'tous'
   );
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [showPrintCodesModal, setShowPrintCodesModal] = useState(false);
   const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
   const [deletingStudent, setDeletingStudent] = useState(false);
   const [resultToDelete, setResultToDelete] = useState<Result | null>(null);
@@ -920,6 +922,16 @@ export function ProfDashboardView({
                   : t.profValidatedCount(students.length)}
               </span>
             </div>
+            <button
+              type="button"
+              data-testid="print-secret-codes-btn"
+              onClick={() => setShowPrintCodesModal(true)}
+              disabled={students.length === 0}
+              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+            >
+              <Printer className="w-4 h-4" aria-hidden="true" />
+              <span>Imprimer les codes secrets</span>
+            </button>
           </div>
 
           {/* Barre de recherche instantanée + filtre par classe [ Tous ] [ 1APIC ] [ 2APIC ] [ 3APIC ] + groupe + bouton Effacer */}
@@ -1178,7 +1190,7 @@ export function ProfDashboardView({
                                 aria-hidden="true"
                               />
                               <span>
-                                {st.codeEleve ? 'Régénérer le code' : 'Générer le code'}
+                                {st.codeEleve ? 'Réinitialiser code' : 'Générer le code'}
                               </span>
                             </button>
                             <button
@@ -3414,6 +3426,15 @@ export function ProfDashboardView({
             </div>
           </div>
         </div>
+      )}
+
+      {showPrintCodesModal && (
+        <PrintSecretCodesModal
+          students={students}
+          filteredStudents={filteredStudents}
+          schoolName={currentSchool?.nomEcole}
+          onClose={() => setShowPrintCodesModal(false)}
+        />
       )}
     </div>
   );

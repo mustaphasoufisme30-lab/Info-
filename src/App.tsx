@@ -389,6 +389,11 @@ export default function App() {
       credentials: 'same-origin',
       body: JSON.stringify({ action: 'logout' }),
     }).catch(() => {});
+    fetch('/api/auth/eleve/logout', {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'fetch' },
+      credentials: 'same-origin',
+    }).catch(() => {});
     if (auth && matchedUidStudent) {
       void signOut(auth).catch(() => {});
     }
