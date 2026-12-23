@@ -175,18 +175,27 @@ test('teacher open/locked overrides take immediate effect for students while aut
   assert.equal(openRes.statuses.python, 'open');
   assert.equal(openRes.statuses.culture, 'locked'); // no student connected -> auto stays locked
 
-  // Teacher locks Culture -> immediately locked even for Hiba (47 XP >= 40 XP)
+  // Teacher sets Culture to 'locked' -> student who reached XP threshold (47 >= 40 XP) STAYS automatically open!
   const withCultureLocked = setSingleCategoryOverride(withPythonOpen, 'culture', 'locked');
   const lockedRes = resolveEffectiveCategoryStatuses({
     hasStudent: true,
     unlockById,
     teacherOverrides: withCultureLocked,
   });
-  assert.equal(lockedRes.statuses.culture, 'locked');
+  assert.equal(lockedRes.statuses.culture, 'open');
   assert.equal(lockedRes.statuses.python, 'open');
   assert.equal(lockedRes.statuses.html_css, 'locked');
 
-  // Teacher returns Culture back to auto -> Hiba (47 XP) gets Culture unlocked again immediately
+  // Visitor (no student connected) still sees Culture locked when no 'open' override is set
+  const guestLockedRes = resolveEffectiveCategoryStatuses({
+    hasStudent: false,
+    unlockById,
+    teacherOverrides: withCultureLocked,
+  });
+  assert.equal(guestLockedRes.statuses.culture, 'locked');
+  assert.equal(guestLockedRes.statuses.python, 'open');
+
+  // Teacher returns Culture back to auto -> Hiba (47 XP) keeps Culture unlocked immediately
   const backToAuto = setSingleCategoryOverride(withCultureLocked, 'culture', 'auto');
   assert.equal('culture' in sanitizeGameCategoryOverrides(backToAuto), false);
   const restoredRes = resolveEffectiveCategoryStatuses({

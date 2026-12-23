@@ -825,10 +825,11 @@ export function ProfGamesManagementSection({
                 Contrôle immédiat d&apos;accès des 8 catégories (élèves &amp; tests)
               </h3>
               <p className="text-sm text-slate-600 max-w-2xl">
-                <strong>Ouvrir</strong> rend immédiatement la catégorie accessible chez tous les
-                élèves (idéal pour tester les jeux). <strong>Verrouiller</strong> la bloque
-                immédiatement chez tous les élèves. <strong>Auto (XP)</strong> applique le
-                déverrouillage automatique selon les seuils XP officiels.
+                Tout élève qui atteint ou dépasse le seuil XP d&apos;une catégorie est{' '}
+                <strong>débloqué automatiquement</strong>. <strong>Ouvrir</strong> rend la catégorie
+                accessible immédiatement même avant le seuil (idéal pour tester les jeux).{' '}
+                <strong>Verrouiller / Auto (XP)</strong> la maintient verrouillée tant que le seuil
+                XP officiel n&apos;est pas atteint.
               </p>
             </div>
 

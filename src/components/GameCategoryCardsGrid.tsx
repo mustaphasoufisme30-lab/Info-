@@ -241,15 +241,10 @@ export function GameCategoryCardsGrid({
                           {catProgress.earnedXp} / {cardMaxXp} XP obtenus
                         </span>
                         <span className="text-slate-600">
-                          {teacherOverrides?.[card.id] === 'open'
+                          {!unlockInfo?.unlocked && teacherOverrides?.[card.id] === 'open'
                             ? 'Ouverte par le prof'
                             : `${catProgress.remainingXp} XP restants`}
                         </span>
-                      </>
-                    ) : teacherOverrides?.[card.id] === 'locked' ? (
-                      <>
-                        <span className="text-slate-600">Verrouillée par le professeur</span>
-                        <span className="text-slate-500">Seuil : {cardMaxXp} XP</span>
                       </>
                     ) : hasStudent && unlockInfo ? (
                       <>

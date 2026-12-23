@@ -180,10 +180,10 @@ export function GamesView({
     return map;
   }, [unlockState.categories]);
 
-  // Teacher overrides take immediate precedence over automatic XP unlocking:
-  // - 'open'   => accessible immediately for students & game tests (even if XP < threshold)
-  // - 'locked' => locked immediately for students (even if XP >= threshold)
-  // - unset    => automatic XP unlocking (e.g. Hiba Mahfoud with 47 XP auto-unlocks Culture 40 XP)
+  // Automatic XP unlocking always takes priority for connected students:
+  // - Student meets/exceeds category threshold (in sequential order) => ALWAYS 'open' automatically
+  // - Teacher override 'open' => accessible immediately even before reaching the threshold (tests)
+  // - Otherwise => 'locked' until the student reaches the threshold
   const { statuses: categoryStatuses, overrides: teacherOverrides } = useMemo(
     () =>
       resolveEffectiveCategoryStatuses({

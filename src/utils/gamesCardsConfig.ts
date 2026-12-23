@@ -268,9 +268,9 @@ export function sanitizeGameCategoryOverrides(raw: unknown): GameCategoryOverrid
 
 /**
  * Resolves the effective live access status ('open' | 'locked') for all 8 categories:
- * 1. Explicit teacher override 'open' -> ALWAYS 'open' (accessible immediately, even for testing).
- * 2. Explicit teacher override 'locked' -> ALWAYS 'locked' (blocked immediately for students, even if XP >= threshold).
- * 3. No override ('auto') -> follows automatic XP unlock for logged-in students (else 'locked').
+ * 1. Automatic XP unlock (student logged in & officialXp >= threshold in sequential order) -> ALWAYS 'open'.
+ * 2. Explicit teacher override 'open' -> ALWAYS 'open' (accessible immediately, even for testing).
+ * 3. Otherwise -> 'locked' until the student reaches the XP threshold.
  */
 export function resolveEffectiveCategoryStatuses(input: {
   hasStudent: boolean;
@@ -285,12 +285,14 @@ export function resolveEffectiveCategoryStatuses(input: {
 
   for (const cfg of GAME_CARDS_CONFIG) {
     const override = overrides[cfg.id];
-    if (override === 'open') {
+    const unlockedByXp = Boolean(input.hasStudent && input.unlockById[cfg.id]?.unlocked);
+
+    if (unlockedByXp) {
       statuses[cfg.id] = 'open';
-    } else if (override === 'locked') {
-      statuses[cfg.id] = 'locked';
+    } else if (override === 'open') {
+      statuses[cfg.id] = 'open';
     } else {
-      statuses[cfg.id] = input.hasStudent && input.unlockById[cfg.id]?.unlocked ? 'open' : 'locked';
+      statuses[cfg.id] = 'locked';
     }
   }
 
