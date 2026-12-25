@@ -437,6 +437,150 @@ export function revokeXpActivity(params: {
   };
 }
 
+/**
+ * Révoque plusieurs activités XP en une seule passe atomique afin d'éviter
+ * toute condition de course qui réécrirait une clé déjà supprimée.
+ */
+export function revokeMultipleXpActivities(params: {
+  studentId: string;
+  results: Result[];
+  existingXpActivities?: Record<string, XpActivityEntry> | null;
+  items: Array<{ type: XpActivityType; sourceId: string }>;
+}): {
+  removed: boolean;
+  removedKeys: string[];
+  nextTotalXp: number;
+  nextXpActivities: Record<string, XpActivityEntry>;
+} {
+  const existingMap = sanitizeXpActivitiesMap(params.existingXpActivities);
+  const nextXpActivities = { ...existingMap };
+  const removedKeys: string[] = [];
+
+  for (const item of params.items) {
+    if (!item.sourceId || !item.sourceId.trim()) continue;
+    const key = buildXpActivityKey(item.type, item.sourceId);
+    if (nextXpActivities[key]) {
+      delete nextXpActivities[key];
+      removedKeys.push(key);
+    }
+  }
+
+  const nextBreakdown = computeOfficialXpBreakdown({
+    studentId: params.studentId,
+    results: params.results,
+    xpActivities: nextXpActivities,
+  });
+
+  return {
+    removed: removedKeys.length > 0,
+    removedKeys,
+    nextTotalXp: nextBreakdown.totalXp,
+    nextXpActivities,
+  };
+}
+
+/**
+ * Nettoie les entrées `xpActivities` orphelines (travail supprimé) ou non validées
+ * (statut différent de validé/publié) par rapport aux collections Firestore autoritatives.
+ * Ne touche jamais aux entrées `lesson`, `exercice`, `evaluation` ni `prof_activity`.
+ */
+export function pruneInvalidXpActivities(params: {
+  studentId: string;
+  results: Result[];
+  existingXpActivities?: Record<string, XpActivityEntry> | null;
+  exerciseSubmissions: StudentExerciseSubmission[];
+  recherches: StudentRechercheWork[];
+  ateliers: Atelier[];
+  scratchProjects: ScratchProject[];
+}): {
+  changed: boolean;
+  removedKeys: string[];
+  nextTotalXp: number;
+  nextXpActivities: Record<string, XpActivityEntry>;
+} {
+  const existingMap = sanitizeXpActivitiesMap(params.existingXpActivities);
+  const nextXpActivities = { ...existingMap };
+  const removedKeys: string[] = [];
+
+  const subById = new Map<string, StudentExerciseSubmission>();
+  for (const sub of params.exerciseSubmissions) {
+    subById.set(sanitizeActivityIdPart(sub.id), sub);
+  }
+  const recById = new Map<string, StudentRechercheWork>();
+  for (const rec of params.recherches) {
+    recById.set(sanitizeActivityIdPart(rec.id), rec);
+  }
+  const atelierById = new Map<string, Atelier>();
+  for (const at of params.ateliers) {
+    atelierById.set(sanitizeActivityIdPart(at.id), at);
+  }
+  const scratchById = new Map<string, ScratchProject>();
+  for (const sp of params.scratchProjects) {
+    scratchById.set(sanitizeActivityIdPart(sp.id), sp);
+  }
+
+  for (const [key, entry] of Object.entries(existingMap)) {
+    const safeSourceId = sanitizeActivityIdPart(entry.sourceId);
+    let stillValid = true;
+
+    switch (entry.type) {
+      case 'submission_bravo': {
+        const sub = subById.get(safeSourceId);
+        stillValid = Boolean(
+          sub &&
+            sub.studentId === params.studentId &&
+            sub.statutValidation === 'valide' &&
+            sub.appreciationProf === 'bravo'
+        );
+        break;
+      }
+      case 'recherche': {
+        const rec = recById.get(safeSourceId);
+        stillValid = Boolean(rec && rec.eleveId === params.studentId && rec.statut === 'valide');
+        break;
+      }
+      case 'atelier': {
+        const at = atelierById.get(safeSourceId);
+        stillValid = Boolean(at && at.studentId === params.studentId && at.statut === 'publie');
+        break;
+      }
+      case 'atelier_semaine': {
+        const at = atelierById.get(safeSourceId);
+        stillValid = Boolean(
+          at && at.studentId === params.studentId && at.statut === 'publie' && at.projetSemaine
+        );
+        break;
+      }
+      case 'scratch': {
+        const sp = scratchById.get(safeSourceId);
+        stillValid = Boolean(sp && sp.studentId === params.studentId && sp.statut === 'valide');
+        break;
+      }
+      default:
+        stillValid = true;
+        break;
+    }
+
+    if (!stillValid) {
+      delete nextXpActivities[key];
+      removedKeys.push(key);
+    }
+  }
+
+  const nextBreakdown = computeOfficialXpBreakdown({
+    studentId: params.studentId,
+    results: params.results,
+    xpActivities: nextXpActivities,
+  });
+
+  return {
+    changed: removedKeys.length > 0,
+    removedKeys,
+    nextTotalXp: nextBreakdown.totalXp,
+    nextXpActivities,
+  };
+}
+
 export interface XpMigrationPreview {
   totalStudents: number;
   studentsMissingRealAuthUid: number;

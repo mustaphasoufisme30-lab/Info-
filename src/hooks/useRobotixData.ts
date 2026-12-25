@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
 import {
   addDoc,
   collection,
@@ -46,7 +47,11 @@ import type {
 } from '../types';
 import {
   applyXpActivityAward,
+  computeOfficialXpBreakdown,
+  pruneInvalidXpActivities,
+  revokeMultipleXpActivities,
   revokeXpActivity,
+  roundXp,
   sanitizeXpActivitiesMap,
 } from '../utils/xpLogic';
 import {
@@ -133,6 +138,19 @@ export function useRobotixData() {
     students: false,
     requests: false,
   });
+  const [loadedXpFlags, setLoadedXpFlags] = useState({
+    students: false,
+    results: false,
+    exerciseSubmissions: false,
+    recherches: false,
+    ateliers: false,
+    scratchProjects: false,
+  });
+  const [authUserUid, setAuthUserUid] = useState<string | null>(() => auth?.currentUser?.uid ?? null);
+  const [authUserIsAnon, setAuthUserIsAnon] = useState<boolean>(() =>
+    Boolean(auth?.currentUser?.isAnonymous)
+  );
+  const reconciledXpSignatureRef = useRef<string>('');
   const [firestoreWarning, setFirestoreWarning] = useState<string | null>(null);
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
   const clearFirestoreError = useCallback(() => setFirestoreError(null), []);
@@ -153,6 +171,14 @@ export function useRobotixData() {
   scratchProjectsRef.current = scratchProjects;
   gameResultsRef.current = gameResults;
   schoolsRef.current = schools;
+
+  useEffect(() => {
+    if (!auth) return;
+    return onAuthStateChanged(auth, (user) => {
+      setAuthUserUid(user?.uid ?? null);
+      setAuthUserIsAnon(Boolean(user?.isAnonymous));
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -310,6 +336,7 @@ export function useRobotixData() {
         list.sort((a, b) => b.points - a.points);
         setStudents(list);
         setLoadedFlags((prev) => ({ ...prev, students: true }));
+        setLoadedXpFlags((prev) => ({ ...prev, students: true }));
       },
       handleSnapError('students')
     );
@@ -425,6 +452,7 @@ export function useRobotixData() {
         });
         list.sort((a, b) => b.date.localeCompare(a.date));
         setResults(list);
+        setLoadedXpFlags((prev) => ({ ...prev, results: true }));
       },
       handleSnapError('results')
     );
@@ -460,6 +488,7 @@ export function useRobotixData() {
           return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
         });
         setAteliers(list);
+        setLoadedXpFlags((prev) => ({ ...prev, ateliers: true }));
       },
       handleSnapError('ateliers')
     );
@@ -503,6 +532,7 @@ export function useRobotixData() {
         });
         list.sort((a, b) => (b.dateEnvoi ?? '').localeCompare(a.dateEnvoi ?? ''));
         setExerciseSubmissions(list);
+        setLoadedXpFlags((prev) => ({ ...prev, exerciseSubmissions: true }));
       },
       handleSnapError('exercise_submissions')
     );
@@ -544,6 +574,7 @@ export function useRobotixData() {
         });
         list.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
         setRecherches(list);
+        setLoadedXpFlags((prev) => ({ ...prev, recherches: true }));
       },
       handleSnapError('recherches')
     );
@@ -577,6 +608,7 @@ export function useRobotixData() {
         });
         list.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
         setScratchProjects(list);
+        setLoadedXpFlags((prev) => ({ ...prev, scratchProjects: true }));
       },
       handleSnapError('scratch_projects')
     );
@@ -664,17 +696,33 @@ export function useRobotixData() {
         existingEarnedDates: existingStudent?.badgeEarnedDates,
       });
 
+      const nowIso = new Date().toISOString();
       const patch: Record<string, unknown> = {
         points: synced.points,
         badges: synced.badges,
         badgeEarnedDates: synced.badgeEarnedDates,
-        derniereActivite: new Date().toISOString(),
+        derniereActivite: nowIso,
       };
       if (overrides?.xpActivities !== undefined) {
         patch.xpActivities = effectiveXpActivities;
       }
 
       await updateDoc(doc(db, 'students', studentId), patch);
+      // Mise à jour optimiste du ref afin d'éviter toute écriture concurrente avec une carte xpActivities périmée
+      studentsRef.current = studentsRef.current.map((s) =>
+        s.id === studentId
+          ? {
+              ...s,
+              points: synced.points,
+              badges: synced.badges,
+              badgeEarnedDates: synced.badgeEarnedDates,
+              derniereActivite: nowIso,
+              ...(overrides?.xpActivities !== undefined
+                ? { xpActivities: effectiveXpActivities }
+                : {}),
+            }
+          : s
+      );
     },
     []
   );
@@ -833,6 +881,133 @@ export function useRobotixData() {
     },
     [syncStudentComputedStats]
   );
+
+  const revokeMultipleValidatedActivityXp = useCallback(
+    async (params: {
+      studentId: string;
+      items: Array<{ type: XpActivityType; sourceId: string }>;
+      overrides?: {
+        ateliers?: Atelier[];
+        scratchProjects?: ScratchProject[];
+      };
+    }) => {
+      const { studentId, items, overrides } = params;
+      if (!studentId || items.length === 0) return;
+      const existingStudent = studentsRef.current.find((s) => s.id === studentId);
+      const currentUser = auth?.currentUser;
+      if (!currentUser) return;
+
+      for (const item of items) {
+        if (!item.sourceId) continue;
+        try {
+          const idToken = await currentUser.getIdToken();
+          const resp = await fetch('/api/xp-award', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              action: 'revoke',
+              studentId,
+              type: item.type,
+              sourceId: item.sourceId,
+            }),
+          });
+          if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+            return;
+          }
+        } catch {
+          // Fallback prof authentifié ci-dessous
+        }
+      }
+
+      const rev = revokeMultipleXpActivities({
+        studentId,
+        results: resultsRef.current,
+        existingXpActivities: existingStudent?.xpActivities,
+        items,
+      });
+      await syncStudentComputedStats(studentId, {
+        ...overrides,
+        xpActivities: rev.nextXpActivities,
+      });
+    },
+    [syncStudentComputedStats]
+  );
+
+  // Réconciliation automatique côté professeur : nettoie les entrées XP orphelines
+  // (travail supprimé) ou non validées dès que les 6 collections autoritatives sont chargées.
+  useEffect(() => {
+    if (!authUserUid || authUserIsAnon) return;
+    const allLoaded =
+      loadedXpFlags.students &&
+      loadedXpFlags.results &&
+      loadedXpFlags.exerciseSubmissions &&
+      loadedXpFlags.recherches &&
+      loadedXpFlags.ateliers &&
+      loadedXpFlags.scratchProjects;
+    if (!allLoaded) return;
+    // Ne jamais lancer la réconciliation depuis un compte élève lié à Firebase Auth
+    if (students.some((s) => s.firebaseUid && s.firebaseUid === authUserUid)) return;
+
+    const pendingFixes: Array<{
+      studentId: string;
+      nextXpActivities: Record<string, XpActivityEntry>;
+      sig: string;
+    }> = [];
+
+    for (const st of students) {
+      const pruned = pruneInvalidXpActivities({
+        studentId: st.id,
+        results,
+        existingXpActivities: st.xpActivities,
+        exerciseSubmissions,
+        recherches,
+        ateliers,
+        scratchProjects,
+      });
+      const expectedTotal = computeOfficialXpBreakdown({
+        studentId: st.id,
+        results,
+        xpActivities: pruned.nextXpActivities,
+      }).totalXp;
+      const pointsMismatch = roundXp(st.points) !== expectedTotal;
+      if (pruned.changed || pointsMismatch) {
+        pendingFixes.push({
+          studentId: st.id,
+          nextXpActivities: pruned.nextXpActivities,
+          sig: `${st.id}:${expectedTotal}:${pruned.removedKeys.sort().join(',')}`,
+        });
+      }
+    }
+
+    if (pendingFixes.length === 0) return;
+    const batchSig = pendingFixes.map((f) => f.sig).join('|');
+    if (reconciledXpSignatureRef.current === batchSig) return;
+    reconciledXpSignatureRef.current = batchSig;
+
+    void Promise.all(
+      pendingFixes.map((fix) =>
+        syncStudentComputedStats(fix.studentId, {
+          xpActivities: fix.nextXpActivities,
+        }).catch(() => {
+          // Non bloquant : sera retenté à la prochaine mise à jour si nécessaire
+        })
+      )
+    );
+  }, [
+    authUserUid,
+    authUserIsAnon,
+    loadedXpFlags,
+    students,
+    results,
+    exerciseSubmissions,
+    recherches,
+    ateliers,
+    scratchProjects,
+    syncStudentComputedStats,
+  ]);
 
   const reportWriteError = useCallback(
     (error: unknown, operationType: OperationType, path: string, actionLabel: string): never => {
@@ -1414,16 +1589,12 @@ export function useRobotixData() {
         await deleteDoc(doc(db, 'ateliers', atelierId));
         if (ownerId) {
           const remainingAteliers = ateliersRef.current.filter((a) => a.id !== atelierId);
-          await revokeValidatedActivityXp({
+          await revokeMultipleValidatedActivityXp({
             studentId: ownerId,
-            type: 'atelier_semaine',
-            sourceId: atelierId,
-            overrides: { ateliers: remainingAteliers },
-          });
-          await revokeValidatedActivityXp({
-            studentId: ownerId,
-            type: 'atelier',
-            sourceId: atelierId,
+            items: [
+              { type: 'atelier_semaine', sourceId: atelierId },
+              { type: 'atelier', sourceId: atelierId },
+            ],
             overrides: { ateliers: remainingAteliers },
           });
         }
@@ -1436,7 +1607,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError, revokeValidatedActivityXp]
+    [requireProfAuthForWrite, reportWriteError, revokeMultipleValidatedActivityXp]
   );
 
   const toggleAtelierLike = useCallback(
@@ -1558,7 +1729,22 @@ export function useRobotixData() {
       requireProfAuthForWrite('supprimer un exercice envoyé');
       setFirestoreError(null);
       try {
+        let ownerId =
+          exerciseSubmissionsRef.current.find((s) => s.id === submissionId)?.studentId ?? '';
+        if (!ownerId) {
+          const snap = await getDoc(doc(db, 'exercise_submissions', submissionId));
+          if (snap.exists()) {
+            ownerId = String(snap.data().studentId ?? '');
+          }
+        }
         await deleteDoc(doc(db, 'exercise_submissions', submissionId));
+        if (ownerId) {
+          await revokeValidatedActivityXp({
+            studentId: ownerId,
+            type: 'submission_bravo',
+            sourceId: submissionId,
+          });
+        }
       } catch (error) {
         reportWriteError(
           error,
@@ -1568,7 +1754,7 @@ export function useRobotixData() {
         );
       }
     },
-    [requireProfAuthForWrite, reportWriteError]
+    [requireProfAuthForWrite, reportWriteError, revokeValidatedActivityXp]
   );
 
   const validateExerciseSubmission = useCallback(
@@ -1590,26 +1776,38 @@ export function useRobotixData() {
             : 'a_refaire';
       const remarqueProf = (options?.remarqueProf ?? '').trim().slice(0, 600);
       try {
+        let sub = exerciseSubmissionsRef.current.find((s) => s.id === submissionId);
+        let ownerId = sub?.studentId ?? '';
+        let title = sub?.lessonTitre || sub?.fichier_nom || 'Exercice déposé (Bravo)';
+        let lessonId = sub?.lessonId;
+        if (!ownerId) {
+          const snap = await getDoc(doc(db, 'exercise_submissions', submissionId));
+          if (snap.exists()) {
+            const data = snap.data();
+            ownerId = String(data.studentId ?? '');
+            title = String(data.lessonTitre || data.fichier_nom || title);
+            lessonId = typeof data.lessonId === 'string' ? data.lessonId : lessonId;
+          }
+        }
         await updateDoc(doc(db, 'exercise_submissions', submissionId), {
           statutValidation,
           appreciationProf,
           remarqueProf,
           validatedAt: new Date().toISOString(),
         });
-        const sub = exerciseSubmissionsRef.current.find((s) => s.id === submissionId);
-        if (sub?.studentId) {
+        if (ownerId) {
           if (statutValidation === 'valide' && appreciationProf === 'bravo') {
             await awardValidatedActivityXp({
-              studentId: sub.studentId,
+              studentId: ownerId,
               type: 'submission_bravo',
               sourceId: submissionId,
-              title: sub.lessonTitre || sub.fichier_nom,
-              lessonId: sub.lessonId,
+              title,
+              lessonId,
               appreciationProf: 'bravo',
             });
           } else {
             await revokeValidatedActivityXp({
-              studentId: sub.studentId,
+              studentId: ownerId,
               type: 'submission_bravo',
               sourceId: submissionId,
             });
@@ -1924,20 +2122,32 @@ export function useRobotixData() {
       );
       setFirestoreError(null);
       try {
-        await updateDoc(doc(db, 'recherches', workId), { statut });
         const work = recherchesRef.current.find((w) => w.id === workId);
-        if (work?.eleveId) {
+        let ownerId = work?.eleveId ?? '';
+        let title = work?.lessonTitre || 'Recherche pédagogique validée';
+        let lessonId = work?.lessonId;
+        if (!ownerId) {
+          const snap = await getDoc(doc(db, 'recherches', workId));
+          if (snap.exists()) {
+            const data = snap.data();
+            ownerId = String(data.eleveId ?? '');
+            title = String(data.lessonTitre || title);
+            lessonId = typeof data.lessonId === 'string' ? data.lessonId : lessonId;
+          }
+        }
+        await updateDoc(doc(db, 'recherches', workId), { statut });
+        if (ownerId) {
           if (statut === 'valide') {
             await awardValidatedActivityXp({
-              studentId: work.eleveId,
+              studentId: ownerId,
               type: 'recherche',
               sourceId: workId,
-              title: work.lessonTitre || 'Recherche pédagogique validée',
-              lessonId: work.lessonId,
+              title,
+              lessonId,
             });
           } else {
             await revokeValidatedActivityXp({
-              studentId: work.eleveId,
+              studentId: ownerId,
               type: 'recherche',
               sourceId: workId,
             });
@@ -1960,11 +2170,17 @@ export function useRobotixData() {
       requireProfAuthForWrite('supprimer un travail de recherche');
       setFirestoreError(null);
       try {
-        const work = recherchesRef.current.find((w) => w.id === workId);
+        let ownerId = recherchesRef.current.find((w) => w.id === workId)?.eleveId ?? '';
+        if (!ownerId) {
+          const snap = await getDoc(doc(db, 'recherches', workId));
+          if (snap.exists()) {
+            ownerId = String(snap.data().eleveId ?? '');
+          }
+        }
         await deleteDoc(doc(db, 'recherches', workId));
-        if (work?.eleveId) {
+        if (ownerId) {
           await revokeValidatedActivityXp({
-            studentId: work.eleveId,
+            studentId: ownerId,
             type: 'recherche',
             sourceId: workId,
           });

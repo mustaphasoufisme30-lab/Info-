@@ -15,7 +15,9 @@ import {
   computeOfficialXpBreakdown,
   isRealFirebaseAuthUid,
   planXpMigration,
+  pruneInvalidXpActivities,
   resolveCanonicalXpForActivity,
+  revokeMultipleXpActivities,
   revokeXpActivity,
 } from './xpLogic';
 import { computeStudentAverage, evaluateStudentBadges } from './robotixLogic';
@@ -424,4 +426,210 @@ test('handleXpAwardRequest rejects unauthenticated calls, prevents student self-
   assert.equal(profAward2.body.alreadyAwarded, true);
   assert.equal(profAward2.body.totalXp, 45);
   assert.equal(commitCount, 1);
+});
+
+test('deleting a validated 20 XP work drops Adil total XP from 50 to 30 and updates badges', () => {
+  const adilResults: Result[] = [
+    {
+      id: 'res-adil-1',
+      studentId: 'adil-1',
+      lessonId: 'l1',
+      titre: 'Exercice 1',
+      type: 'exercice',
+      score: 15,
+      date: '2026-12-10T10:00:00Z',
+    },
+    {
+      id: 'res-adil-2',
+      studentId: 'adil-1',
+      lessonId: 'l2',
+      titre: 'Exercice 2',
+      type: 'exercice',
+      score: 15,
+      date: '2026-12-11T10:00:00Z',
+    },
+  ];
+  const afterAtelier = applyXpActivityAward({
+    studentId: 'adil-1',
+    results: adilResults,
+    existingXpActivities: {},
+    type: 'atelier',
+    sourceId: 'at-adil-1',
+    title: 'Robot suiveur',
+    awardedBy: 'prof',
+    nowIso: '2026-12-12T10:00:00Z',
+  });
+  assert.equal(afterAtelier.nextTotalXp, 50);
+
+  // Le prof supprime l'atelier (20 XP) -> Adil passe immédiatement de 50 XP à 30 XP
+  const afterDelete = revokeXpActivity({
+    studentId: 'adil-1',
+    results: adilResults,
+    existingXpActivities: afterAtelier.nextXpActivities,
+    type: 'atelier',
+    sourceId: 'at-adil-1',
+  });
+  assert.equal(afterDelete.removed, true);
+  assert.equal(afterDelete.nextTotalXp, 30);
+
+  const summary = evaluateStudentBadges({
+    studentId: 'adil-1',
+    results: adilResults,
+    ateliers: [],
+    xpActivities: afterDelete.nextXpActivities,
+  });
+  assert.equal(summary.realPoints, 30);
+  assert.equal(summary.unlockedIds.includes('constructeur'), false);
+});
+
+test('revokeMultipleXpActivities removes both atelier and atelier_semaine atomically without resurrection', () => {
+  const baseResults: Result[] = [
+    {
+      id: 'res-1',
+      studentId: 'st-at',
+      lessonId: 'l1',
+      titre: 'Quiz',
+      type: 'exercice',
+      score: 20,
+      date: '2026-12-10T10:00:00Z',
+    },
+  ];
+  const withAtelier = applyXpActivityAward({
+    studentId: 'st-at',
+    results: baseResults,
+    existingXpActivities: {},
+    type: 'atelier',
+    sourceId: 'at-42',
+    title: 'Atelier Robot',
+    awardedBy: 'prof',
+    nowIso: '2026-12-11T10:00:00Z',
+  });
+  const withSemaine = applyXpActivityAward({
+    studentId: 'st-at',
+    results: baseResults,
+    existingXpActivities: withAtelier.nextXpActivities,
+    type: 'atelier_semaine',
+    sourceId: 'at-42',
+    title: 'Projet de la semaine : Atelier Robot',
+    awardedBy: 'prof',
+    nowIso: '2026-12-11T10:05:00Z',
+  });
+  assert.equal(withSemaine.nextTotalXp, 50);
+
+  const revoked = revokeMultipleXpActivities({
+    studentId: 'st-at',
+    results: baseResults,
+    existingXpActivities: withSemaine.nextXpActivities,
+    items: [
+      { type: 'atelier_semaine', sourceId: 'at-42' },
+      { type: 'atelier', sourceId: 'at-42' },
+    ],
+  });
+  assert.equal(revoked.removed, true);
+  assert.deepEqual(revoked.removedKeys.sort(), ['atelier:at-42', 'atelier_semaine:at-42']);
+  assert.equal(revoked.nextTotalXp, 20);
+  assert.equal(Object.keys(revoked.nextXpActivities).length, 0);
+});
+
+test('pruneInvalidXpActivities strips deleted or unvalidated works while keeping valid works and quiz/prof activities', () => {
+  const results: Result[] = [
+    {
+      id: 'r1',
+      studentId: 'st-p',
+      lessonId: 'l1',
+      titre: 'Quiz',
+      type: 'exercice',
+      score: 16,
+      date: '2026-12-10T10:00:00Z',
+    },
+  ];
+  const validSub: StudentExerciseSubmission = {
+    id: 'sub-valid',
+    studentId: 'st-p',
+    eleveNom: 'Test',
+    elevePrenom: 'User',
+    classe: '1APIC',
+    groupe: 'Groupe A',
+    codeEcole: 'ECO1',
+    lessonId: 'l1',
+    lessonTitre: 'TP Validé',
+    natureFichier: 'pdf',
+    fichier_nom: 'ok.pdf',
+    fichier_data: '',
+    fichier_taille_ko: 10,
+    statutValidation: 'valide',
+    appreciationProf: 'bravo',
+    dateEnvoi: '2026-12-11T10:00:00Z',
+  };
+  const pendingRec: StudentRechercheWork = {
+    id: 'rec-pending',
+    eleveId: 'st-p',
+    nomEleve: 'Test User',
+    classe: '1APIC',
+    groupe: 'Groupe A',
+    prof: 'Prof',
+    type: 'texte',
+    contenu: 'Brouillon',
+    date: '2026-12-12T10:00:00Z',
+    statut: 'en_attente',
+  };
+
+  let xpMap = applyXpActivityAward({
+    studentId: 'st-p',
+    results,
+    existingXpActivities: {},
+    type: 'submission_bravo',
+    sourceId: 'sub-valid',
+    title: 'TP Validé',
+    appreciationProf: 'bravo',
+    awardedBy: 'prof',
+  }).nextXpActivities;
+  xpMap = applyXpActivityAward({
+    studentId: 'st-p',
+    results,
+    existingXpActivities: xpMap,
+    type: 'submission_bravo',
+    sourceId: 'sub-deleted',
+    title: 'TP Supprimé',
+    appreciationProf: 'bravo',
+    awardedBy: 'prof',
+  }).nextXpActivities;
+  xpMap = applyXpActivityAward({
+    studentId: 'st-p',
+    results,
+    existingXpActivities: xpMap,
+    type: 'recherche',
+    sourceId: 'rec-pending',
+    title: 'Recherche non validée',
+    awardedBy: 'prof',
+  }).nextXpActivities;
+  xpMap = applyXpActivityAward({
+    studentId: 'st-p',
+    results,
+    existingXpActivities: xpMap,
+    type: 'prof_activity',
+    sourceId: 'bonus-1',
+    title: 'Bonus participation',
+    customXp: 5,
+    awardedBy: 'prof',
+  }).nextXpActivities;
+
+  const pruned = pruneInvalidXpActivities({
+    studentId: 'st-p',
+    results,
+    existingXpActivities: xpMap,
+    exerciseSubmissions: [validSub],
+    recherches: [pendingRec],
+    ateliers: [],
+    scratchProjects: [],
+  });
+  assert.equal(pruned.changed, true);
+  assert.deepEqual(pruned.removedKeys.sort(), [
+    'recherche:rec-pending',
+    'submission_bravo:sub-deleted',
+  ]);
+  // 16 (quiz) + 15 (sub-valid) + 5 (prof_activity) = 36 XP
+  assert.equal(pruned.nextTotalXp, 36);
+  assert.ok(pruned.nextXpActivities['submission_bravo:sub-valid']);
+  assert.ok(pruned.nextXpActivities['prof_activity:bonus-1']);
 });
