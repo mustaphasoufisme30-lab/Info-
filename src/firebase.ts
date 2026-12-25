@@ -3,64 +3,65 @@ import { browserLocalPersistence, getAuth, setPersistence, type Auth } from 'fir
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
-const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
-
 export const EXPECTED_FIREBASE_PROJECT_ID = 'info-f6979';
 
-function readEnvValue(...keys: string[]): string {
-  for (const key of keys) {
-    const val = env[key];
-    if (typeof val === 'string' && val.trim()) {
-      return val.trim();
-    }
+function cleanEnvValue(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/^['"]+|['"]+$/g, '').trim();
+}
+
+function firstNonEmpty(...values: unknown[]): string {
+  for (const val of values) {
+    const cleaned = cleanEnvValue(val);
+    if (cleaned) return cleaned;
   }
   return '';
 }
 
-// Configuration Firebase unique (projet info-f6979) — compatible VITE_FIREBASE_*, NEXT_PUBLIC_FIREBASE_* et FIREBASE_*
+// Configuration Firebase unique (projet info-f6979) — accès directs statiques requis par Vite en production (Vercel & AI Studio)
 export const firebaseConfig = {
-  apiKey: readEnvValue(
-    'VITE_FIREBASE_API_KEY',
-    'NEXT_PUBLIC_FIREBASE_API_KEY',
-    'FIREBASE_API_KEY'
+  apiKey: firstNonEmpty(
+    import.meta.env.VITE_FIREBASE_API_KEY,
+    import.meta.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    import.meta.env.FIREBASE_API_KEY
   ),
   authDomain:
-    readEnvValue(
-      'VITE_FIREBASE_AUTH_DOMAIN',
-      'NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN',
-      'FIREBASE_AUTH_DOMAIN'
+    firstNonEmpty(
+      import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+      import.meta.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+      import.meta.env.FIREBASE_AUTH_DOMAIN
     ) || `${EXPECTED_FIREBASE_PROJECT_ID}.firebaseapp.com`,
   projectId:
-    readEnvValue(
-      'VITE_FIREBASE_PROJECT_ID',
-      'NEXT_PUBLIC_FIREBASE_PROJECT_ID',
-      'FIREBASE_PROJECT_ID'
+    firstNonEmpty(
+      import.meta.env.VITE_FIREBASE_PROJECT_ID,
+      import.meta.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+      import.meta.env.FIREBASE_PROJECT_ID
     ) || EXPECTED_FIREBASE_PROJECT_ID,
   storageBucket:
-    readEnvValue(
-      'VITE_FIREBASE_STORAGE_BUCKET',
-      'NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET',
-      'FIREBASE_STORAGE_BUCKET'
+    firstNonEmpty(
+      import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+      import.meta.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+      import.meta.env.FIREBASE_STORAGE_BUCKET
     ) || `${EXPECTED_FIREBASE_PROJECT_ID}.firebasestorage.app`,
-  messagingSenderId: readEnvValue(
-    'VITE_FIREBASE_MESSAGING_SENDER_ID',
-    'NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID',
-    'FIREBASE_MESSAGING_SENDER_ID'
+  messagingSenderId: firstNonEmpty(
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    import.meta.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    import.meta.env.FIREBASE_MESSAGING_SENDER_ID
   ),
-  appId: readEnvValue(
-    'VITE_FIREBASE_APP_ID',
-    'NEXT_PUBLIC_FIREBASE_APP_ID',
-    'FIREBASE_APP_ID'
+  appId: firstNonEmpty(
+    import.meta.env.VITE_FIREBASE_APP_ID,
+    import.meta.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    import.meta.env.FIREBASE_APP_ID
   ),
-  measurementId: readEnvValue(
-    'VITE_FIREBASE_MEASUREMENT_ID',
-    'NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID',
-    'FIREBASE_MEASUREMENT_ID'
+  measurementId: firstNonEmpty(
+    import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
+    import.meta.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
+    import.meta.env.FIREBASE_MEASUREMENT_ID
   ),
 };
 
 export const isExpectedFirebaseProject =
-  firebaseConfig.projectId === EXPECTED_FIREBASE_PROJECT_ID;
+  firebaseConfig.projectId.toLowerCase() === EXPECTED_FIREBASE_PROJECT_ID;
 
 export const app = initializeApp(firebaseConfig);
 

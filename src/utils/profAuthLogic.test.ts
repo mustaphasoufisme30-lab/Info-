@@ -6,6 +6,7 @@ import {
   PROF_WRONG_CREDENTIALS_MESSAGE,
   extractClaimedProf,
   formatProfPasswordAuthError,
+  getProfFirebaseConfigError,
   hasClaimedProfAccount,
   isAuthorizedProfUser,
   resolvePrimarySchool,
@@ -157,5 +158,18 @@ test('assertAuthenticatedProfUser blocks unauthenticated, anonymous, and wrong-a
   );
   assert.doesNotThrow(() =>
     assertAuthenticatedProfUser({ uid: 'uid-prof-1', email: 'prof@ecole.ma' }, 'modifier les points', claimed)
+  );
+});
+
+test('getProfFirebaseConfigError identifies missing auth or wrong project without hiding details', () => {
+  assert.equal(getProfFirebaseConfigError({ hasAuth: true, projectId: 'info-f6979' }), null);
+  assert.equal(getProfFirebaseConfigError({ hasAuth: true, projectId: 'INFO-F6979' }), null);
+  assert.match(
+    getProfFirebaseConfigError({ hasAuth: false, projectId: 'info-f6979' }) ?? '',
+    /VITE_FIREBASE_API_KEY/
+  );
+  assert.match(
+    getProfFirebaseConfigError({ hasAuth: true, projectId: 'autre-projet' }) ?? '',
+    /autre-projet/
   );
 });

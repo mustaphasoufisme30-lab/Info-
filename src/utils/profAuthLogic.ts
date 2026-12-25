@@ -144,3 +144,19 @@ export function formatProfPasswordAuthError(error: unknown): string {
       return PROF_WRONG_CREDENTIALS_MESSAGE;
   }
 }
+
+export function getProfFirebaseConfigError(params: {
+  hasAuth: boolean;
+  projectId?: string | null;
+  expectedProjectId?: string;
+}): string | null {
+  const expected = String(params.expectedProjectId ?? 'info-f6979').trim().toLowerCase();
+  const actual = String(params.projectId ?? '').trim().toLowerCase();
+  if (!params.hasAuth) {
+    return `Firebase Auth n’est pas initialisé pour ${expected}. Vérifie la variable VITE_FIREBASE_API_KEY ou NEXT_PUBLIC_FIREBASE_API_KEY puis redéploie.`;
+  }
+  if (actual && actual !== expected) {
+    return `Mauvais projet Firebase configuré (${actual}). Le projet attendu est ${expected}.`;
+  }
+  return null;
+}

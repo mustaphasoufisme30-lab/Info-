@@ -6,10 +6,16 @@ import {
   signOut,
 } from 'firebase/auth';
 import { Eye, EyeOff, Lock, Mail, ShieldCheck, UserPlus, X } from 'lucide-react';
-import { auth, isExpectedFirebaseProject } from '../firebase';
+import {
+  EXPECTED_FIREBASE_PROJECT_ID,
+  auth,
+  firebaseConfig,
+  isExpectedFirebaseProject,
+} from '../firebase';
 import {
   PROF_WRONG_CREDENTIALS_MESSAGE,
   formatProfPasswordAuthError,
+  getProfFirebaseConfigError,
   hasClaimedProfAccount,
   isAuthorizedProfUser,
   isValidProfEmailFormat,
@@ -38,7 +44,11 @@ export function ProfAuthModal({
 }: ProfAuthModalProps) {
   const isAlreadyClaimed = hasClaimedProfAccount(claimedProf);
   const canCreateFirstProf = schoolsLoaded && !isAlreadyClaimed;
-  const firebaseAuthReady = auth !== null && isExpectedFirebaseProject;
+  const configError = getProfFirebaseConfigError({
+    hasAuth: auth !== null,
+    projectId: firebaseConfig.projectId,
+    expectedProjectId: EXPECTED_FIREBASE_PROJECT_ID,
+  });
 
   const [mode, setMode] = useState<'login' | 'setup'>('login');
   const [email, setEmail] = useState('');
@@ -64,7 +74,7 @@ export function ProfAuthModal({
     return () => document.removeEventListener('keydown', handleEsc);
   }, [onClose, submitting]);
 
-  const displayError = error || externalError;
+  const displayError = error || externalError || configError;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,7 +87,10 @@ export function ProfAuthModal({
       return;
     }
     if (!auth || !isExpectedFirebaseProject) {
-      setError("Configuration Firebase invalide pour le projet info-f6979. Vérifie les variables d'environnement.");
+      setError(
+        configError ||
+          `Configuration Firebase invalide pour le projet ${EXPECTED_FIREBASE_PROJECT_ID}.`
+      );
       return;
     }
 
@@ -117,7 +130,10 @@ export function ProfAuthModal({
       return;
     }
     if (!auth || !isExpectedFirebaseProject) {
-      setError("Configuration Firebase invalide pour le projet info-f6979. Vérifie les variables d'environnement.");
+      setError(
+        configError ||
+          `Configuration Firebase invalide pour le projet ${EXPECTED_FIREBASE_PROJECT_ID}.`
+      );
       return;
     }
     setSendingReset(true);
@@ -159,7 +175,10 @@ export function ProfAuthModal({
       return;
     }
     if (!auth || !isExpectedFirebaseProject) {
-      setError("Configuration Firebase invalide pour le projet info-f6979. Vérifie les variables d'environnement.");
+      setError(
+        configError ||
+          `Configuration Firebase invalide pour le projet ${EXPECTED_FIREBASE_PROJECT_ID}.`
+      );
       return;
     }
 
@@ -405,7 +424,7 @@ export function ProfAuthModal({
 
           <button
             type="submit"
-            disabled={submitting || sendingReset || (!isAlreadyClaimed && !schoolsLoaded) || !firebaseAuthReady}
+            disabled={submitting || sendingReset || (!isAlreadyClaimed && !schoolsLoaded)}
             data-testid="prof-auth-submit"
             className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors"
           >
