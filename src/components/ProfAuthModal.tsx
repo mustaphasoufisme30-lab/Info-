@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
@@ -11,6 +12,8 @@ import {
   formatProfPasswordAuthError,
   hasClaimedProfAccount,
   isAuthorizedProfUser,
+  isValidProfEmailFormat,
+  normalizeProfEmail,
   validateProfLoginInput,
   validateProfSetupInput,
   type ClaimedProfInfo,
@@ -42,6 +45,8 @@ export function ProfAuthModal({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -63,6 +68,7 @@ export function ProfAuthModal({
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setResetNotice(null);
 
     const validated = validateProfLoginInput({ email, password });
     if (!validated.ok) {
@@ -98,6 +104,41 @@ export function ProfAuthModal({
       setError(msg);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setError(null);
+    setResetNotice(null);
+    const normalizedEmail = normalizeProfEmail(email);
+    if (!isValidProfEmailFormat(normalizedEmail)) {
+      setError('Entre d’abord ton adresse email professeur pour réinitialiser le mot de passe.');
+      return;
+    }
+    if (!auth) {
+      setError("Firebase Authentication n'est pas configuré.");
+      return;
+    }
+    setSendingReset(true);
+    try {
+      await sendPasswordResetEmail(auth, normalizedEmail);
+      setResetNotice(
+        `Si un compte existe pour ${normalizedEmail}, un lien de réinitialisation a été envoyé par email.`
+      );
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      if (code === 'auth/operation-not-allowed' || code === 'auth/too-many-requests' || code === 'auth/network-request-failed') {
+        setError(formatProfPasswordAuthError(err));
+      } else {
+        setResetNotice(
+          `Si un compte existe pour ${normalizedEmail}, un lien de réinitialisation a été envoyé par email.`
+        );
+      }
+    } finally {
+      setSendingReset(false);
     }
   };
 
@@ -246,6 +287,16 @@ export function ProfAuthModal({
           </div>
         )}
 
+        {resetNotice && (
+          <div
+            role="status"
+            data-testid="prof-auth-reset-notice"
+            className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs font-bold text-emerald-800"
+          >
+            ✅ {resetNotice}
+          </div>
+        )}
+
         {displayError && (
           <div
             role="alert"
@@ -337,9 +388,23 @@ export function ProfAuthModal({
             </div>
           )}
 
+          {mode === 'login' && (
+            <div className="flex justify-end -mt-1">
+              <button
+                type="button"
+                disabled={submitting || sendingReset}
+                data-testid="prof-auth-forgot-password"
+                onClick={() => void handleForgotPassword()}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline disabled:opacity-60"
+              >
+                {sendingReset ? 'Envoi…' : 'Mot de passe oublié ?'}
+              </button>
+            </div>
+          )}
+
           <button
             type="submit"
-            disabled={submitting || !schoolsLoaded}
+            disabled={submitting || sendingReset || !schoolsLoaded}
             data-testid="prof-auth-submit"
             className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors"
           >

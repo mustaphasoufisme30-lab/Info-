@@ -393,7 +393,7 @@ export function StudentIdentificationModal({
                         >
                           {t.modeProf}
                         </button>{' '}
-                        pour te connecter avec Google, créer ton École et choisir ton Code École secret (ex : INFO-FEZ-2026).
+                        pour te connecter avec ton email et ton mot de passe, créer ton École et choisir ton Code École secret (ex : INFO-FEZ-2026).
                       </p>
                     </div>
                   )}

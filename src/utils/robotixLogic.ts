@@ -982,10 +982,10 @@ export function formatFirestoreWriteError(
     return message;
   }
   if (code === 'permission-denied' || message.toLowerCase().includes('permission')) {
-    return `Permission Firestore refusée pour ${actionLabel}. Vérifie que tu es connecté avec Google et que les règles Firestore de info-f6979 autorisent cet accès.`;
+    return `Permission Firestore refusée pour ${actionLabel}. Vérifie que tu es connecté avec ton compte professeur et que les règles Firestore de info-f6979 autorisent cet accès.`;
   }
   if (code === 'unauthenticated') {
-    return `Session expirée ou non authentifiée pour ${actionLabel}. Reconnecte-toi avec Google dans l’espace Professeur.`;
+    return `Session expirée ou non authentifiée pour ${actionLabel}. Reconnecte-toi avec ton email et mot de passe dans l’espace Professeur.`;
   }
   if (code === 'unavailable' || message.toLowerCase().includes('offline')) {
     return `Service Firestore temporairement indisponible pour ${actionLabel}. Vérifie ta connexion et réessaie.`;
