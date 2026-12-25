@@ -683,6 +683,19 @@ export function ProfDashboardView({
     }
   };
 
+  if (!profEmail) {
+    return (
+      <div className="max-w-lg mx-auto bg-white rounded-3xl border border-rose-200 p-8 text-center space-y-3">
+        <h1 className="font-display text-xl font-extrabold text-slate-900">
+          Accès réservé au professeur
+        </h1>
+        <p className="text-sm text-slate-600">
+          Connecte-toi avec ton email professeur et ton mot de passe pour accéder au tableau de bord.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* En-tête Espace Professeur */}
@@ -701,7 +714,7 @@ export function ProfDashboardView({
           </p>
           {profEmail && (
             <p className="text-xs font-bold text-slate-700 mt-1.5">
-              👤 Connecté avec Google :{' '}
+              👤 Connecté en tant que professeur :{' '}
               <span className="font-mono text-blue-700">{profEmail}</span>
             </p>
           )}

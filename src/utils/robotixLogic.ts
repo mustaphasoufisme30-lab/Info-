@@ -19,6 +19,11 @@ import type {
   XpActivityEntry,
 } from '../types';
 import { computeOfficialXpBreakdown } from './xpLogic';
+import {
+  hasClaimedProfAccount,
+  isAuthorizedProfUser,
+  type ClaimedProfInfo,
+} from './profAuthLogic';
 
 export const CLASSES: NiveauClasse[] = ['1APIC', '2APIC', '3APIC'];
 export const GROUPES: GroupeClasse[] = ['Groupe A', 'Groupe B'];
@@ -908,12 +913,18 @@ export function generateUid(prefix = 'id'): string {
 }
 
 export function assertAuthenticatedProfUser(
-  currentUser: { uid?: string; email?: string | null } | null | undefined,
-  actionLabel = 'effectuer cette opération dans Firestore'
+  currentUser: { uid?: string; email?: string | null; isAnonymous?: boolean | null } | null | undefined,
+  actionLabel = 'effectuer cette opération dans Firestore',
+  claimedProf?: ClaimedProfInfo | null
 ): void {
-  if (!currentUser) {
+  if (!currentUser || currentUser.isAnonymous) {
     throw new Error(
-      `Authentification Google Professeur requise pour ${actionLabel}. Connecte-toi avec Google dans « Mode Prof ».`
+      `Authentification Professeur requise pour ${actionLabel}. Connecte-toi avec ton email et mot de passe dans « Mode Prof ».`
+    );
+  }
+  if (hasClaimedProfAccount(claimedProf) && !isAuthorizedProfUser(currentUser, claimedProf)) {
+    throw new Error(
+      `Accès refusé pour ${actionLabel}. Seul le compte professeur autorisé peut modifier ces données.`
     );
   }
 }
@@ -963,7 +974,11 @@ export function formatFirestoreWriteError(
       : '';
   const message = error instanceof Error ? error.message : String(error ?? '');
 
-  if (message.includes('Authentification Google Professeur requise')) {
+  if (
+    message.includes('Authentification Google Professeur requise') ||
+    message.includes('Authentification Professeur requise') ||
+    message.includes('Accès refusé pour')
+  ) {
     return message;
   }
   if (code === 'permission-denied' || message.toLowerCase().includes('permission')) {

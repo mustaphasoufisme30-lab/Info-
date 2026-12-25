@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { getRedirectResult, onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { X } from 'lucide-react';
 import {
   auth,
@@ -23,6 +23,12 @@ import {
   formatFirebaseAuthError,
   splitExerciseSubmissionsByValidation,
 } from './utils/robotixLogic';
+import {
+  extractClaimedProf,
+  hasClaimedProfAccount,
+  isAuthorizedProfUser,
+  resolvePrimarySchool,
+} from './utils/profAuthLogic';
 import { getContactPath, isContactRoute } from './utils/contactLogic';
 import {
   getGame1Path,
@@ -180,8 +186,12 @@ export default function App() {
         isRealFirebaseAuthUid(s.firebaseUid, s.id) &&
         s.firebaseUid === firebaseAuthUser?.uid
     );
+  const primarySchool = resolvePrimarySchool(data.schools);
+  const claimedProf = extractClaimedProf(primarySchool);
+  const isAuthorizedProf =
+    data.schoolsLoaded && isAuthorizedProfUser(profUser, claimedProf);
   const isProfMode = Boolean(
-    profUser && (!matchedUidStudent || pendingProfNavRef.current || activeTab === 'prof')
+    isAuthorizedProf && (!matchedUidStudent || pendingProfNavRef.current || activeTab === 'prof')
   );
   const isAutostartPreview =
     typeof window !== 'undefined' &&
@@ -286,7 +296,6 @@ export default function App() {
 
   const pendingRequest =
     data.requests.find((r) => r.id === pendingRequestId) ?? null;
-  const primarySchool = data.schools[0] ?? null;
   const existingStudentCodes = data.students
     .map((s) => s.codeEleve ?? '')
     .filter(Boolean);
@@ -333,27 +342,14 @@ export default function App() {
     });
   }, [activeStudent, data.students, data.ensureStudentCode]);
 
-  // Écoute de l'authentification Google Professeur via onAuthStateChanged
+  // Écoute de l'authentification Professeur (Firebase Auth Email/Mot de passe) via onAuthStateChanged
   useEffect(() => {
     if (!auth) return;
-
-    getRedirectResult(auth).catch((err) => {
-      setProfAuthError(formatFirebaseAuthError(err));
-    });
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setFirebaseAuthUser(user);
       setProfUser(user);
-      if (user) {
-        setProfAuthError(null);
-        setShowProfAuthModal(false);
-        setShowParentModal(false);
-        setShowGamesLoginModal(false);
-        if (pendingProfNavRef.current) {
-          pendingProfNavRef.current = false;
-          setActiveTab('prof');
-        }
-      } else {
+      if (!user) {
         pendingProfNavRef.current = false;
         setActiveTab((prev) => (prev === 'prof' ? 'accueil' : prev));
       }
@@ -361,6 +357,25 @@ export default function App() {
 
     return () => unsubscribe();
   }, []);
+
+  // Déconnecte automatiquement toute session Firebase non autorisée si un compte prof unique est enregistré
+  useEffect(() => {
+    if (!auth || !data.schoolsLoaded || !profUser) return;
+    if (matchedUidStudent) return;
+    if (hasClaimedProfAccount(claimedProf) && !isAuthorizedProfUser(profUser, claimedProf)) {
+      pendingProfNavRef.current = false;
+      setActiveTab((prev) => (prev === 'prof' ? 'accueil' : prev));
+      void signOut(auth).catch(() => {});
+    }
+  }, [data.schoolsLoaded, profUser, claimedProf.profUid, claimedProf.profEmail, matchedUidStudent]);
+
+  // Ferme l'accès direct à l'onglet prof dès que la session n'est plus autorisée
+  useEffect(() => {
+    if (activeTab === 'prof' && data.schoolsLoaded && !isProfMode) {
+      setActiveTab('accueil');
+      setShowProfAuthModal(true);
+    }
+  }, [activeTab, data.schoolsLoaded, isProfMode]);
 
   const handleOpenModeProf = () => {
     if (isProfMode) {
@@ -732,7 +747,18 @@ export default function App() {
         <Suspense fallback={null}>
           {showProfAuthModal && (
             <ProfAuthModal
+              claimedProf={claimedProf}
+              schoolsLoaded={data.schoolsLoaded}
               externalError={profAuthError}
+              onClaimProfAccount={data.claimProfAccount}
+              onAuthenticated={() => {
+                pendingProfNavRef.current = false;
+                setProfAuthError(null);
+                setShowProfAuthModal(false);
+                setShowParentModal(false);
+                setShowGamesLoginModal(false);
+                setActiveTab('prof');
+              }}
               onClose={() => {
                 pendingProfNavRef.current = false;
                 setProfAuthError(null);
@@ -1090,7 +1116,18 @@ export default function App() {
       <Suspense fallback={null}>
         {showProfAuthModal && (
           <ProfAuthModal
+            claimedProf={claimedProf}
+            schoolsLoaded={data.schoolsLoaded}
             externalError={profAuthError}
+            onClaimProfAccount={data.claimProfAccount}
+            onAuthenticated={() => {
+              pendingProfNavRef.current = false;
+              setProfAuthError(null);
+              setShowProfAuthModal(false);
+              setShowParentModal(false);
+              setShowGamesLoginModal(false);
+              setActiveTab('prof');
+            }}
             onClose={() => {
               pendingProfNavRef.current = false;
               setProfAuthError(null);

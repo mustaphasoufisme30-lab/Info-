@@ -522,7 +522,7 @@ test('validateProjectFileSize enforces Firestore document size limits with and w
 test('Prof Google Auth guard and Firestore/Auth error helpers work accurately', () => {
   assert.throws(
     () => assertAuthenticatedProfUser(null, 'créer une leçon'),
-    /Authentification Google Professeur requise/
+    /Authentification Professeur requise/
   );
   assert.doesNotThrow(() =>
     assertAuthenticatedProfUser({ uid: 'prof-1', email: 'prof@ecole.ma' }, 'créer une leçon')

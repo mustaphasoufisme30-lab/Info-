@@ -83,6 +83,14 @@ import {
 } from '../utils/robotixLogic';
 import { generateUniqueSecretCode } from '../utils/studentAuthLogic';
 import {
+  PROF_ALREADY_CLAIMED_MESSAGE,
+  extractClaimedProf,
+  hasClaimedProfAccount,
+  isAuthorizedProfUser,
+  normalizeProfEmail,
+  resolvePrimarySchool,
+} from '../utils/profAuthLogic';
+import {
   getCasablancaDateKey,
   parseOptionalDailyQuotaLimit,
   sanitizeDailyQuotaLimit,
@@ -223,6 +231,18 @@ export function useRobotixData() {
             gameCategoryStatuses: d.data().gameCategoryStatuses
               ? sanitizeGameCategoryOverrides(d.data().gameCategoryStatuses)
               : undefined,
+            profUid:
+              typeof d.data().profUid === 'string' && d.data().profUid.trim()
+                ? d.data().profUid.trim()
+                : undefined,
+            profEmail:
+              typeof d.data().profEmail === 'string' && d.data().profEmail.trim()
+                ? normalizeProfEmail(d.data().profEmail)
+                : undefined,
+            profClaimedAt:
+              typeof d.data().profClaimedAt === 'string' && d.data().profClaimedAt.trim()
+                ? d.data().profClaimedAt.trim()
+                : undefined,
           }))
         );
         setLoadedFlags((prev) => ({ ...prev, schools: true }));
@@ -791,7 +811,8 @@ export function useRobotixData() {
       }
 
       // 2. Fallback rétrocompatible strictement réservé au professeur authentifié Firebase
-      if (!currentUser) return;
+      const claimedProf = extractClaimedProf(resolvePrimarySchool(schoolsRef.current));
+      if (!currentUser || !isAuthorizedProfUser(currentUser, claimedProf)) return;
       const decision = applyXpActivityAward({
         studentId,
         results: resultsRef.current,
@@ -866,7 +887,8 @@ export function useRobotixData() {
         }
       }
 
-      if (!currentUser) return;
+      const claimedProf = extractClaimedProf(resolvePrimarySchool(schoolsRef.current));
+      if (!currentUser || !isAuthorizedProfUser(currentUser, claimedProf)) return;
       const rev = revokeXpActivity({
         studentId,
         results: resultsRef.current,
@@ -895,7 +917,8 @@ export function useRobotixData() {
       if (!studentId || items.length === 0) return;
       const existingStudent = studentsRef.current.find((s) => s.id === studentId);
       const currentUser = auth?.currentUser;
-      if (!currentUser) return;
+      const claimedProf = extractClaimedProf(resolvePrimarySchool(schoolsRef.current));
+      if (!currentUser || !isAuthorizedProfUser(currentUser, claimedProf)) return;
 
       for (const item of items) {
         if (!item.sourceId) continue;
@@ -940,6 +963,16 @@ export function useRobotixData() {
   // (travail supprimé) ou non validées dès que les 6 collections autoritatives sont chargées.
   useEffect(() => {
     if (!authUserUid || authUserIsAnon) return;
+    if (!loadedFlags.schools) return;
+    const claimedProf = extractClaimedProf(resolvePrimarySchool(schools));
+    if (
+      !isAuthorizedProfUser(
+        { uid: authUserUid, email: auth?.currentUser?.email ?? null, isAnonymous: authUserIsAnon },
+        claimedProf
+      )
+    ) {
+      return;
+    }
     const allLoaded =
       loadedXpFlags.students &&
       loadedXpFlags.results &&
@@ -999,7 +1032,9 @@ export function useRobotixData() {
   }, [
     authUserUid,
     authUserIsAnon,
+    loadedFlags.schools,
     loadedXpFlags,
+    schools,
     students,
     results,
     exerciseSubmissions,
@@ -1022,11 +1057,77 @@ export function useRobotixData() {
   const requireProfAuthForWrite = useCallback(
     (actionLabel: string) => {
       try {
-        assertAuthenticatedProfUser(auth?.currentUser, actionLabel);
+        const claimedProf = extractClaimedProf(resolvePrimarySchool(schoolsRef.current));
+        assertAuthenticatedProfUser(auth?.currentUser, actionLabel, claimedProf);
       } catch (err) {
         const msg = formatFirestoreWriteError(err, actionLabel);
         setFirestoreError(msg);
         throw new Error(msg);
+      }
+    },
+    []
+  );
+
+  const claimProfAccount = useCallback(
+    async (params: { uid: string; email: string }) => {
+      const currentUser = auth?.currentUser;
+      if (!currentUser || currentUser.isAnonymous || currentUser.uid !== params.uid) {
+        throw new Error('Authentification Firebase requise pour enregistrer le compte professeur.');
+      }
+      const normalizedEmail = normalizeProfEmail(params.email || currentUser.email);
+      if (!normalizedEmail) {
+        throw new Error('Adresse email professeur invalide.');
+      }
+      const targetSchool = resolvePrimarySchool(schoolsRef.current);
+      const targetId = targetSchool?.id || 'ecole_principale';
+
+      // Vérifie côté Firestore qu'aucun autre compte prof n'est déjà enregistré
+      const snap = await getDoc(doc(db, 'schools', targetId));
+      if (snap.exists()) {
+        const data = snap.data();
+        const existingClaimed = {
+          profUid: typeof data.profUid === 'string' ? data.profUid : undefined,
+          profEmail: typeof data.profEmail === 'string' ? data.profEmail : undefined,
+        };
+        if (hasClaimedProfAccount(existingClaimed)) {
+          if (isAuthorizedProfUser(currentUser, existingClaimed)) {
+            return;
+          }
+          throw new Error(PROF_ALREADY_CLAIMED_MESSAGE);
+        }
+      }
+
+      const claimedAt = new Date().toISOString();
+      await setDoc(
+        doc(db, 'schools', targetId),
+        {
+          profUid: currentUser.uid,
+          profEmail: normalizedEmail,
+          profClaimedAt: claimedAt,
+        },
+        { merge: true }
+      );
+
+      // Mise à jour optimiste pour éviter toute latence avant l'écho onSnapshot
+      const nextSchools = schoolsRef.current.map((s) =>
+        s.id === targetId
+          ? { ...s, profUid: currentUser.uid, profEmail: normalizedEmail, profClaimedAt: claimedAt }
+          : s
+      );
+      if (nextSchools.some((s) => s.id === targetId)) {
+        schoolsRef.current = nextSchools;
+        setSchools(nextSchools);
+      } else {
+        const fallbackSchool: School = {
+          id: targetId,
+          nomEcole: '',
+          codeEcole: '',
+          profUid: currentUser.uid,
+          profEmail: normalizedEmail,
+          profClaimedAt: claimedAt,
+        };
+        schoolsRef.current = [...schoolsRef.current, fallbackSchool];
+        setSchools(schoolsRef.current);
       }
     },
     []
@@ -2707,9 +2808,11 @@ export function useRobotixData() {
     gameResults,
     customGameActivities,
     loading,
+    schoolsLoaded: loadedFlags.schools,
     firestoreWarning,
     firestoreError,
     clearFirestoreError,
+    claimProfAccount,
     saveSchool,
     createStudentRequest,
     acceptStudentRequest,

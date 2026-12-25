@@ -30,6 +30,9 @@ export interface School {
   assistantDailyLimit?: number;
   gameUnlockThresholds?: Record<string, number>;
   gameCategoryStatuses?: Record<string, 'open' | 'locked'>;
+  profUid?: string;
+  profEmail?: string;
+  profClaimedAt?: string;
 }
 
 export interface StudentRequest {
