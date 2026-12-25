@@ -284,6 +284,7 @@ function resolveFirebaseProjectId(): string {
   return (
     process.env.FIREBASE_PROJECT_ID ||
     process.env.VITE_FIREBASE_PROJECT_ID ||
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
     process.env.GCLOUD_PROJECT ||
     'info-f6979'
   ).trim();

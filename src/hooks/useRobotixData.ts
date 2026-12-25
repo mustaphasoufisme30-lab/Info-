@@ -1,5 +1,4 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
 import {
   addDoc,
   collection,
@@ -47,11 +46,8 @@ import type {
 } from '../types';
 import {
   applyXpActivityAward,
-  computeOfficialXpBreakdown,
-  pruneInvalidXpActivities,
   revokeMultipleXpActivities,
   revokeXpActivity,
-  roundXp,
   sanitizeXpActivitiesMap,
 } from '../utils/xpLogic';
 import {
@@ -85,7 +81,6 @@ import { generateUniqueSecretCode } from '../utils/studentAuthLogic';
 import {
   PROF_ALREADY_CLAIMED_MESSAGE,
   extractClaimedProf,
-  hasClaimedProfAccount,
   isAuthorizedProfUser,
   normalizeProfEmail,
   resolvePrimarySchool,
@@ -146,19 +141,6 @@ export function useRobotixData() {
     students: false,
     requests: false,
   });
-  const [loadedXpFlags, setLoadedXpFlags] = useState({
-    students: false,
-    results: false,
-    exerciseSubmissions: false,
-    recherches: false,
-    ateliers: false,
-    scratchProjects: false,
-  });
-  const [authUserUid, setAuthUserUid] = useState<string | null>(() => auth?.currentUser?.uid ?? null);
-  const [authUserIsAnon, setAuthUserIsAnon] = useState<boolean>(() =>
-    Boolean(auth?.currentUser?.isAnonymous)
-  );
-  const reconciledXpSignatureRef = useRef<string>('');
   const [firestoreWarning, setFirestoreWarning] = useState<string | null>(null);
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
   const clearFirestoreError = useCallback(() => setFirestoreError(null), []);
@@ -179,14 +161,6 @@ export function useRobotixData() {
   scratchProjectsRef.current = scratchProjects;
   gameResultsRef.current = gameResults;
   schoolsRef.current = schools;
-
-  useEffect(() => {
-    if (!auth) return;
-    return onAuthStateChanged(auth, (user) => {
-      setAuthUserUid(user?.uid ?? null);
-      setAuthUserIsAnon(Boolean(user?.isAnonymous));
-    });
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -356,7 +330,6 @@ export function useRobotixData() {
         list.sort((a, b) => b.points - a.points);
         setStudents(list);
         setLoadedFlags((prev) => ({ ...prev, students: true }));
-        setLoadedXpFlags((prev) => ({ ...prev, students: true }));
       },
       handleSnapError('students')
     );
@@ -472,7 +445,6 @@ export function useRobotixData() {
         });
         list.sort((a, b) => b.date.localeCompare(a.date));
         setResults(list);
-        setLoadedXpFlags((prev) => ({ ...prev, results: true }));
       },
       handleSnapError('results')
     );
@@ -508,7 +480,6 @@ export function useRobotixData() {
           return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
         });
         setAteliers(list);
-        setLoadedXpFlags((prev) => ({ ...prev, ateliers: true }));
       },
       handleSnapError('ateliers')
     );
@@ -552,7 +523,6 @@ export function useRobotixData() {
         });
         list.sort((a, b) => (b.dateEnvoi ?? '').localeCompare(a.dateEnvoi ?? ''));
         setExerciseSubmissions(list);
-        setLoadedXpFlags((prev) => ({ ...prev, exerciseSubmissions: true }));
       },
       handleSnapError('exercise_submissions')
     );
@@ -594,7 +564,6 @@ export function useRobotixData() {
         });
         list.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
         setRecherches(list);
-        setLoadedXpFlags((prev) => ({ ...prev, recherches: true }));
       },
       handleSnapError('recherches')
     );
@@ -628,7 +597,6 @@ export function useRobotixData() {
         });
         list.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
         setScratchProjects(list);
-        setLoadedXpFlags((prev) => ({ ...prev, scratchProjects: true }));
       },
       handleSnapError('scratch_projects')
     );
@@ -959,91 +927,6 @@ export function useRobotixData() {
     [syncStudentComputedStats]
   );
 
-  // Réconciliation automatique côté professeur : nettoie les entrées XP orphelines
-  // (travail supprimé) ou non validées dès que les 6 collections autoritatives sont chargées.
-  useEffect(() => {
-    if (!authUserUid || authUserIsAnon) return;
-    if (!loadedFlags.schools) return;
-    const claimedProf = extractClaimedProf(resolvePrimarySchool(schools));
-    if (
-      !isAuthorizedProfUser(
-        { uid: authUserUid, email: auth?.currentUser?.email ?? null, isAnonymous: authUserIsAnon },
-        claimedProf
-      )
-    ) {
-      return;
-    }
-    const allLoaded =
-      loadedXpFlags.students &&
-      loadedXpFlags.results &&
-      loadedXpFlags.exerciseSubmissions &&
-      loadedXpFlags.recherches &&
-      loadedXpFlags.ateliers &&
-      loadedXpFlags.scratchProjects;
-    if (!allLoaded) return;
-    // Ne jamais lancer la réconciliation depuis un compte élève lié à Firebase Auth
-    if (students.some((s) => s.firebaseUid && s.firebaseUid === authUserUid)) return;
-
-    const pendingFixes: Array<{
-      studentId: string;
-      nextXpActivities: Record<string, XpActivityEntry>;
-      sig: string;
-    }> = [];
-
-    for (const st of students) {
-      const pruned = pruneInvalidXpActivities({
-        studentId: st.id,
-        results,
-        existingXpActivities: st.xpActivities,
-        exerciseSubmissions,
-        recherches,
-        ateliers,
-        scratchProjects,
-      });
-      const expectedTotal = computeOfficialXpBreakdown({
-        studentId: st.id,
-        results,
-        xpActivities: pruned.nextXpActivities,
-      }).totalXp;
-      const pointsMismatch = roundXp(st.points) !== expectedTotal;
-      if (pruned.changed || pointsMismatch) {
-        pendingFixes.push({
-          studentId: st.id,
-          nextXpActivities: pruned.nextXpActivities,
-          sig: `${st.id}:${expectedTotal}:${pruned.removedKeys.sort().join(',')}`,
-        });
-      }
-    }
-
-    if (pendingFixes.length === 0) return;
-    const batchSig = pendingFixes.map((f) => f.sig).join('|');
-    if (reconciledXpSignatureRef.current === batchSig) return;
-    reconciledXpSignatureRef.current = batchSig;
-
-    void Promise.all(
-      pendingFixes.map((fix) =>
-        syncStudentComputedStats(fix.studentId, {
-          xpActivities: fix.nextXpActivities,
-        }).catch(() => {
-          // Non bloquant : sera retenté à la prochaine mise à jour si nécessaire
-        })
-      )
-    );
-  }, [
-    authUserUid,
-    authUserIsAnon,
-    loadedFlags.schools,
-    loadedXpFlags,
-    schools,
-    students,
-    results,
-    exerciseSubmissions,
-    recherches,
-    ateliers,
-    scratchProjects,
-    syncStudentComputedStats,
-  ]);
-
   const reportWriteError = useCallback(
     (error: unknown, operationType: OperationType, path: string, actionLabel: string): never => {
       handleFirestoreError(error, operationType, path);
@@ -1071,64 +954,15 @@ export function useRobotixData() {
   const claimProfAccount = useCallback(
     async (params: { uid: string; email: string }) => {
       const currentUser = auth?.currentUser;
+      const claimedProf = extractClaimedProf(resolvePrimarySchool(schoolsRef.current));
       if (!currentUser || currentUser.isAnonymous || currentUser.uid !== params.uid) {
-        throw new Error('Authentification Firebase requise pour enregistrer le compte professeur.');
+        throw new Error('Authentification Firebase requise pour accéder à l’espace professeur.');
       }
-      const normalizedEmail = normalizeProfEmail(params.email || currentUser.email);
-      if (!normalizedEmail) {
-        throw new Error('Adresse email professeur invalide.');
+      if (!isAuthorizedProfUser(currentUser, claimedProf)) {
+        throw new Error(PROF_ALREADY_CLAIMED_MESSAGE);
       }
-      const targetSchool = resolvePrimarySchool(schoolsRef.current);
-      const targetId = targetSchool?.id || 'ecole_principale';
-
-      // Vérifie côté Firestore qu'aucun autre compte prof n'est déjà enregistré
-      const snap = await getDoc(doc(db, 'schools', targetId));
-      if (snap.exists()) {
-        const data = snap.data();
-        const existingClaimed = {
-          profUid: typeof data.profUid === 'string' ? data.profUid : undefined,
-          profEmail: typeof data.profEmail === 'string' ? data.profEmail : undefined,
-        };
-        if (hasClaimedProfAccount(existingClaimed)) {
-          if (isAuthorizedProfUser(currentUser, existingClaimed)) {
-            return;
-          }
-          throw new Error(PROF_ALREADY_CLAIMED_MESSAGE);
-        }
-      }
-
-      const claimedAt = new Date().toISOString();
-      await setDoc(
-        doc(db, 'schools', targetId),
-        {
-          profUid: currentUser.uid,
-          profEmail: normalizedEmail,
-          profClaimedAt: claimedAt,
-        },
-        { merge: true }
-      );
-
-      // Mise à jour optimiste pour éviter toute latence avant l'écho onSnapshot
-      const nextSchools = schoolsRef.current.map((s) =>
-        s.id === targetId
-          ? { ...s, profUid: currentUser.uid, profEmail: normalizedEmail, profClaimedAt: claimedAt }
-          : s
-      );
-      if (nextSchools.some((s) => s.id === targetId)) {
-        schoolsRef.current = nextSchools;
-        setSchools(nextSchools);
-      } else {
-        const fallbackSchool: School = {
-          id: targetId,
-          nomEcole: '',
-          codeEcole: '',
-          profUid: currentUser.uid,
-          profEmail: normalizedEmail,
-          profClaimedAt: claimedAt,
-        };
-        schoolsRef.current = [...schoolsRef.current, fallbackSchool];
-        setSchools(schoolsRef.current);
-      }
+      // Le compte professeur autorisé est verrouillé dans le code : aucune écriture Firestore nécessaire.
+      return;
     },
     []
   );

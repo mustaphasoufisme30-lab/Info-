@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  LOCKED_PROF_EMAIL,
+  LOCKED_PROF_UID,
   PROF_WRONG_CREDENTIALS_MESSAGE,
   extractClaimedProf,
   formatProfPasswordAuthError,
@@ -11,6 +13,30 @@ import {
   validateProfSetupInput,
 } from './profAuthLogic';
 import { assertAuthenticatedProfUser } from './robotixLogic';
+
+test('single prof lock allows only mmJ71QKuFxOkf6m4wFNdWKFktSg1', () => {
+  assert.equal(LOCKED_PROF_UID, 'mmJ71QKuFxOkf6m4wFNdWKFktSg1');
+  assert.equal(LOCKED_PROF_EMAIL, 'mustaphasoufisme@gmail.com');
+  assert.deepEqual(extractClaimedProf(null), {
+    profUid: 'mmJ71QKuFxOkf6m4wFNdWKFktSg1',
+    profEmail: 'mustaphasoufisme@gmail.com',
+  });
+  assert.equal(hasClaimedProfAccount(extractClaimedProf(null)), true);
+  assert.equal(
+    isAuthorizedProfUser({ uid: 'mmJ71QKuFxOkf6m4wFNdWKFktSg1', email: 'mustaphasoufisme@gmail.com' }),
+    true
+  );
+  // Same email with a different UID must be strictly rejected
+  assert.equal(
+    isAuthorizedProfUser({ uid: 'other-attacker-uid', email: 'mustaphasoufisme@gmail.com' }),
+    false
+  );
+  assert.equal(isAuthorizedProfUser(null), false);
+  assert.equal(
+    isAuthorizedProfUser({ uid: 'mmJ71QKuFxOkf6m4wFNdWKFktSg1', isAnonymous: true }),
+    false
+  );
+});
 
 test('unauthenticated, anonymous, or unclaimed users are strictly blocked from Espace Prof', () => {
   const claimed = { profUid: 'uid-prof-1', profEmail: 'prof@ecole.ma' };
@@ -51,22 +77,22 @@ test('only the single claimed prof account UID or email can enter Espace Prof', 
   );
 });
 
-test('resolvePrimarySchool prioritizes ecole_principale and extracts claimed prof info', () => {
+test('resolvePrimarySchool prioritizes ecole_principale and extractClaimedProf returns immutable locked prof', () => {
   const schools = [
     { id: 'other', nomEcole: 'Other', codeEcole: 'O1', profUid: 'wrong' },
     {
       id: 'ecole_principale',
       nomEcole: 'Main',
       codeEcole: 'M1',
-      profUid: 'real-prof-uid',
-      profEmail: 'Prof@Main.MA',
+      profUid: 'tampered-uid',
+      profEmail: 'tampered@example.com',
     },
   ];
   const primary = resolvePrimarySchool(schools);
   assert.equal(primary?.id, 'ecole_principale');
   assert.deepEqual(extractClaimedProf(primary), {
-    profUid: 'real-prof-uid',
-    profEmail: 'prof@main.ma',
+    profUid: 'mmJ71QKuFxOkf6m4wFNdWKFktSg1',
+    profEmail: 'mustaphasoufisme@gmail.com',
   });
 });
 

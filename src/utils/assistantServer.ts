@@ -116,6 +116,7 @@ export function resolveFirebaseProjectId(
   return (
     env.FIREBASE_PROJECT_ID ||
     env.VITE_FIREBASE_PROJECT_ID ||
+    env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
     env.GCLOUD_PROJECT ||
     'info-f6979'
   ).trim();

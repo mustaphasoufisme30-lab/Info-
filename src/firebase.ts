@@ -5,34 +5,80 @@ import { getStorage } from 'firebase/storage';
 
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
 
-// Configuration Firebase unique (projet info-f6979) — clés chargées depuis Settings > Secrets (import.meta.env)
+export const EXPECTED_FIREBASE_PROJECT_ID = 'info-f6979';
+
+function readEnvValue(...keys: string[]): string {
+  for (const key of keys) {
+    const val = env[key];
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
+// Configuration Firebase unique (projet info-f6979) — compatible VITE_FIREBASE_*, NEXT_PUBLIC_FIREBASE_* et FIREBASE_*
 export const firebaseConfig = {
-  apiKey: env.VITE_FIREBASE_API_KEY || env.FIREBASE_API_KEY || '',
+  apiKey: readEnvValue(
+    'VITE_FIREBASE_API_KEY',
+    'NEXT_PUBLIC_FIREBASE_API_KEY',
+    'FIREBASE_API_KEY'
+  ),
   authDomain:
-    env.VITE_FIREBASE_AUTH_DOMAIN ||
-    env.FIREBASE_AUTH_DOMAIN ||
-    'info-f6979.firebaseapp.com',
+    readEnvValue(
+      'VITE_FIREBASE_AUTH_DOMAIN',
+      'NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN',
+      'FIREBASE_AUTH_DOMAIN'
+    ) || `${EXPECTED_FIREBASE_PROJECT_ID}.firebaseapp.com`,
   projectId:
-    env.VITE_FIREBASE_PROJECT_ID ||
-    env.FIREBASE_PROJECT_ID ||
-    'info-f6979',
+    readEnvValue(
+      'VITE_FIREBASE_PROJECT_ID',
+      'NEXT_PUBLIC_FIREBASE_PROJECT_ID',
+      'FIREBASE_PROJECT_ID'
+    ) || EXPECTED_FIREBASE_PROJECT_ID,
   storageBucket:
-    env.VITE_FIREBASE_STORAGE_BUCKET ||
-    env.FIREBASE_STORAGE_BUCKET ||
-    'info-f6979.firebasestorage.app',
-  messagingSenderId:
-    env.VITE_FIREBASE_MESSAGING_SENDER_ID ||
-    env.FIREBASE_MESSAGING_SENDER_ID ||
-    '',
-  appId: env.VITE_FIREBASE_APP_ID || env.FIREBASE_APP_ID || '',
-  measurementId:
-    env.VITE_FIREBASE_MEASUREMENT_ID ||
-    env.FIREBASE_MEASUREMENT_ID ||
-    '',
+    readEnvValue(
+      'VITE_FIREBASE_STORAGE_BUCKET',
+      'NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET',
+      'FIREBASE_STORAGE_BUCKET'
+    ) || `${EXPECTED_FIREBASE_PROJECT_ID}.firebasestorage.app`,
+  messagingSenderId: readEnvValue(
+    'VITE_FIREBASE_MESSAGING_SENDER_ID',
+    'NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID',
+    'FIREBASE_MESSAGING_SENDER_ID'
+  ),
+  appId: readEnvValue(
+    'VITE_FIREBASE_APP_ID',
+    'NEXT_PUBLIC_FIREBASE_APP_ID',
+    'FIREBASE_APP_ID'
+  ),
+  measurementId: readEnvValue(
+    'VITE_FIREBASE_MEASUREMENT_ID',
+    'NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID',
+    'FIREBASE_MEASUREMENT_ID'
+  ),
 };
 
+export const isExpectedFirebaseProject =
+  firebaseConfig.projectId === EXPECTED_FIREBASE_PROJECT_ID;
+
 export const app = initializeApp(firebaseConfig);
-export const auth: Auth | null = firebaseConfig.apiKey ? getAuth(app) : null;
+
+function initFirebaseAuth(): Auth | null {
+  if (!firebaseConfig.apiKey) {
+    return null;
+  }
+  try {
+    return getAuth(app);
+  } catch (err) {
+    console.error('Firebase Auth initialization failed:', err);
+    return null;
+  }
+}
+
+export const auth: Auth | null = initFirebaseAuth();
+export const isFirebaseAuthConfigured = auth !== null && isExpectedFirebaseProject;
+
 if (auth && typeof window !== 'undefined') {
   void setPersistence(auth, browserLocalPersistence).catch(() => {});
 }

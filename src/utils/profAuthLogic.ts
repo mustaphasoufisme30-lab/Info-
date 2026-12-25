@@ -15,6 +15,14 @@ export interface ProfAuthUserLike {
   isAnonymous?: boolean | null;
 }
 
+export const LOCKED_PROF_UID = 'mmJ71QKuFxOkf6m4wFNdWKFktSg1';
+export const LOCKED_PROF_EMAIL = 'mustaphasoufisme@gmail.com';
+
+export const LOCKED_PROF_CLAIM: Readonly<ClaimedProfInfo> = Object.freeze({
+  profUid: LOCKED_PROF_UID,
+  profEmail: LOCKED_PROF_EMAIL,
+});
+
 export function normalizeProfEmail(email?: string | null): string {
   return String(email ?? '').trim().toLowerCase();
 }
@@ -24,10 +32,10 @@ export function resolvePrimarySchool(schools: School[]): School | null {
   return schools.find((s) => s.id === 'ecole_principale') ?? schools[0] ?? null;
 }
 
-export function extractClaimedProf(school: School | null | undefined): ClaimedProfInfo {
+export function extractClaimedProf(_school?: School | null): ClaimedProfInfo {
   return {
-    profUid: school?.profUid?.trim() || undefined,
-    profEmail: school?.profEmail ? normalizeProfEmail(school.profEmail) : undefined,
+    profUid: LOCKED_PROF_UID,
+    profEmail: LOCKED_PROF_EMAIL,
   };
 }
 
@@ -40,13 +48,13 @@ export function hasClaimedProfAccount(claimed?: ClaimedProfInfo | null): boolean
  * Vérifie strictement qu'un utilisateur Firebase Auth est bien
  * le compte professeur unique autorisé.
  * - Refuse tout utilisateur absent ou anonyme.
- * - Refuse tout compte si aucun compte prof n'a encore été revendiqué (fail-closed).
- * - Si un UID prof est enregistré, exige une correspondance exacte sur l'UID.
- * - Sinon, si un email prof est enregistré, exige une correspondance exacte sur l'email.
+ * - Par défaut, verrouille l'accès au seul UID professeur autorisé (LOCKED_PROF_UID).
+ * - Si un UID prof est défini, exige une correspondance exacte sur l'UID.
+ * - Sinon, si un email prof est défini, exige une correspondance exacte sur l'email.
  */
 export function isAuthorizedProfUser(
   user: ProfAuthUserLike | null | undefined,
-  claimed?: ClaimedProfInfo | null
+  claimed: ClaimedProfInfo | null | undefined = LOCKED_PROF_CLAIM
 ): boolean {
   if (!user || user.isAnonymous) return false;
   const uid = String(user.uid ?? '').trim();

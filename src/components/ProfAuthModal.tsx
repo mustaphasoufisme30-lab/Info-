@@ -6,7 +6,7 @@ import {
   signOut,
 } from 'firebase/auth';
 import { Eye, EyeOff, Lock, Mail, ShieldCheck, UserPlus, X } from 'lucide-react';
-import { auth } from '../firebase';
+import { auth, isExpectedFirebaseProject } from '../firebase';
 import {
   PROF_WRONG_CREDENTIALS_MESSAGE,
   formatProfPasswordAuthError,
@@ -38,6 +38,7 @@ export function ProfAuthModal({
 }: ProfAuthModalProps) {
   const isAlreadyClaimed = hasClaimedProfAccount(claimedProf);
   const canCreateFirstProf = schoolsLoaded && !isAlreadyClaimed;
+  const firebaseAuthReady = auth !== null && isExpectedFirebaseProject;
 
   const [mode, setMode] = useState<'login' | 'setup'>('login');
   const [email, setEmail] = useState('');
@@ -75,8 +76,8 @@ export function ProfAuthModal({
       setError(validated.error);
       return;
     }
-    if (!auth) {
-      setError("Firebase Authentication n'est pas configuré.");
+    if (!auth || !isExpectedFirebaseProject) {
+      setError("Configuration Firebase invalide pour le projet info-f6979. Vérifie les variables d'environnement.");
       return;
     }
 
@@ -115,8 +116,8 @@ export function ProfAuthModal({
       setError('Entre d’abord ton adresse email professeur pour réinitialiser le mot de passe.');
       return;
     }
-    if (!auth) {
-      setError("Firebase Authentication n'est pas configuré.");
+    if (!auth || !isExpectedFirebaseProject) {
+      setError("Configuration Firebase invalide pour le projet info-f6979. Vérifie les variables d'environnement.");
       return;
     }
     setSendingReset(true);
@@ -157,8 +158,8 @@ export function ProfAuthModal({
       setError(validated.error);
       return;
     }
-    if (!auth) {
-      setError("Firebase Authentication n'est pas configuré.");
+    if (!auth || !isExpectedFirebaseProject) {
+      setError("Configuration Firebase invalide pour le projet info-f6979. Vérifie les variables d'environnement.");
       return;
     }
 
@@ -281,7 +282,7 @@ export function ProfAuthModal({
             : 'Entre ton email professeur et ton mot de passe pour ouvrir le tableau de bord.'}
         </p>
 
-        {!schoolsLoaded && (
+        {!isAlreadyClaimed && !schoolsLoaded && (
           <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs font-semibold text-blue-700">
             Vérification du compte professeur en cours…
           </div>
@@ -404,7 +405,7 @@ export function ProfAuthModal({
 
           <button
             type="submit"
-            disabled={submitting || sendingReset || !schoolsLoaded}
+            disabled={submitting || sendingReset || (!isAlreadyClaimed && !schoolsLoaded) || !firebaseAuthReady}
             data-testid="prof-auth-submit"
             className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors"
           >
