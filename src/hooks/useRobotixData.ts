@@ -6,6 +6,7 @@ import {
   deleteField,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   setDoc,
   updateDoc,
@@ -2574,6 +2575,80 @@ export function useRobotixData() {
     [requireProfAuthForWrite, reportWriteError]
   );
 
+  /**
+   * Deletes ALL isolated game history documents (`game_results`) across all students.
+   * STRICT SEPARATION: NEVER modifies students, results, notes_informatique, official XP, badges, exercises, lessons, or thresholds.
+   */
+  const deleteAllGameHistory = useCallback(async (): Promise<{
+    ok: boolean;
+    deletedCount: number;
+    viaServer: boolean;
+  }> => {
+    requireProfAuthForWrite("supprimer tout l'historique des jeux et défis");
+    let viaServer = false;
+    let deletedCount = gameResultsRef.current.length;
+
+    if (auth?.currentUser) {
+      try {
+        const token = await auth.currentUser.getIdToken();
+        if (token) {
+          const resp = await fetch('/api/games-unlock', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              action: 'delete_all_game_history',
+            }),
+          });
+          if (resp.ok) {
+            const json = (await resp.json().catch(() => ({}))) as { deletedCount?: number };
+            deletedCount = Number(json.deletedCount ?? gameResultsRef.current.length);
+            viaServer = true;
+          } else if (resp.status === 403 || resp.status === 401) {
+            const json = (await resp.json().catch(() => ({}))) as { error?: string };
+            throw new Error(json.error || 'Action réservée au professeur autorisé.');
+          }
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message.includes('professeur autorisé')) {
+          throw err;
+        }
+        // Fallback to authenticated professor Firestore delete strictly inside game_results
+      }
+    }
+
+    if (!viaServer) {
+      try {
+        const snap = await getDocs(collection(db, 'game_results'));
+        const idsToDelete = Array.from(
+          new Set([
+            ...snap.docs.map((d) => d.id),
+            ...gameResultsRef.current.map((r) => r.id),
+          ])
+        );
+        deletedCount = idsToDelete.length;
+        const BATCH_SIZE = 100;
+        for (let i = 0; i < idsToDelete.length; i += BATCH_SIZE) {
+          const chunk = idsToDelete.slice(i, i + BATCH_SIZE);
+          await Promise.all(chunk.map((id) => deleteDoc(doc(db, 'game_results', id))));
+        }
+      } catch (error) {
+        reportWriteError(
+          error,
+          OperationType.DELETE,
+          'game_results',
+          "supprimer tout l'historique des jeux et défis"
+        );
+      }
+    }
+
+    setGameResults([]);
+    return { ok: true, deletedCount, viaServer };
+  }, [requireProfAuthForWrite, reportWriteError]);
+
   const updateStudentAiQuotaSettings = useCallback(
     async (
       studentId: string,
@@ -2691,6 +2766,7 @@ export function useRobotixData() {
     saveCustomGameActivity,
     deleteCustomGameActivity,
     resetStudentGameProgress,
+    deleteAllGameHistory,
     updateStudentAiQuotaSettings,
   };
 }

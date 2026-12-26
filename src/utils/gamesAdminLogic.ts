@@ -374,3 +374,11 @@ export function buildStudentGamesAdminOverview(params: {
       );
     });
 }
+
+export const DELETE_HISTORY_CONFIRM_WORD = 'SUPPRIMER';
+export const DELETE_HISTORY_CONFIRM_MESSAGE =
+  "Tu es sûr ? Cette action est irréversible. L'historique des défis joués sera supprimé, mais les XP officiels et les notes ne seront PAS touchés.";
+
+export function isDeleteHistoryConfirmationValid(input: string): boolean {
+  return String(input ?? '').trim() === DELETE_HISTORY_CONFIRM_WORD;
+}

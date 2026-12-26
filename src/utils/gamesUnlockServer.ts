@@ -550,6 +550,73 @@ export async function handleGamesUnlockRequest(
     };
   }
 
+  if (action === 'delete_all_game_history') {
+    const isProf = isAllowedProf(caller, '', '', env);
+    if (!isProf) {
+      return {
+        status: 403,
+        body: {
+          error:
+            "Seul un professeur autorisé peut supprimer tout l'historique des jeux et défis.",
+        },
+      };
+    }
+
+    const queryRes = await fetchFn(`${firestoreDocBase(projectId)}:runQuery`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${saToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'game_results' }],
+        },
+      }),
+    });
+    if (!queryRes.ok) {
+      return {
+        status: 502,
+        body: { error: "Impossible de lire l'historique des jeux à supprimer." },
+      };
+    }
+
+    const rows = (await queryRes.json().catch(() => [])) as Array<{ document?: FirestoreDocRaw }>;
+    const docNames = rows
+      .map((row) => row.document?.name)
+      .filter(
+        (name): name is string =>
+          typeof name === 'string' && name.includes('/documents/game_results/')
+      );
+
+    // STRICT SEPARATION: Only delete documents inside game_results.
+    // Never touch students, results, notes_informatique, official XP, exercises, lessons, or thresholds.
+    if (docNames.length > 0) {
+      const BATCH_SIZE = 400;
+      for (let i = 0; i < docNames.length; i += BATCH_SIZE) {
+        const chunk = docNames.slice(i, i + BATCH_SIZE);
+        const delRes = await fetchFn(`${firestoreDocBase(projectId)}:commit`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${saToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            writes: chunk.map((docName) => ({ delete: docName })),
+          }),
+        });
+        if (!delRes.ok) {
+          return {
+            status: 502,
+            body: { error: "Échec partiel lors de la suppression de l'historique des jeux." },
+          };
+        }
+      }
+    }
+
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        deletedCount: docNames.length,
+      },
+    };
+  }
+
   // Default action: 'sync' — read official XP from Firestore and persist newly unlocked categories
   const studentId = typeof body.studentId === 'string' ? body.studentId.trim() : '';
   if (!studentId || !/^[a-zA-Z0-9_-]{1,128}$/.test(studentId)) {

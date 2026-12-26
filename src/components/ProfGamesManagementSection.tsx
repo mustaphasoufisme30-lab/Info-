@@ -35,7 +35,10 @@ import {
   validateGameUnlockThresholds,
 } from '../utils/gamesUnlockLogic';
 import {
+  DELETE_HISTORY_CONFIRM_MESSAGE,
+  DELETE_HISTORY_CONFIRM_WORD,
   buildStudentGamesAdminOverview,
+  isDeleteHistoryConfirmationValid,
   validateCustomGameActivityInput,
   type StudentGamesAdminRow,
 } from '../utils/gamesAdminLogic';
@@ -68,6 +71,11 @@ interface ProfGamesManagementSectionProps {
   onResetStudentGameProgress?: (
     studentId: string
   ) => Promise<{ ok: boolean; deletedCount: number; viaServer: boolean }>;
+  onDeleteAllGameHistory?: () => Promise<{
+    ok: boolean;
+    deletedCount: number;
+    viaServer: boolean;
+  }>;
 }
 
 type GamesAdminSubTab = 'students' | 'thresholds' | 'activities';
@@ -91,6 +99,7 @@ export function ProfGamesManagementSection({
   onSaveCustomGameActivity,
   onDeleteCustomGameActivity,
   onResetStudentGameProgress,
+  onDeleteAllGameHistory,
 }: ProfGamesManagementSectionProps) {
   const [subTab, setSubTab] = useState<GamesAdminSubTab>('students');
 
@@ -103,6 +112,13 @@ export function ProfGamesManagementSection({
   const [studentToReset, setStudentToReset] = useState<StudentGamesAdminRow | null>(null);
   const [resetting, setResetting] = useState(false);
   const [resetFeedback, setResetFeedback] = useState<string | null>(null);
+
+  // Delete game history confirmation modal (requires typing SUPPRIMER)
+  const [historyDeleteTarget, setHistoryDeleteTarget] = useState<
+    { scope: 'student'; student: StudentGamesAdminRow } | { scope: 'all' } | null
+  >(null);
+  const [deleteHistoryInput, setDeleteHistoryInput] = useState('');
+  const [deletingHistory, setDeletingHistory] = useState(false);
 
   // XP thresholds editor
   const [thresholdDrafts, setThresholdDrafts] = useState<Record<string, string>>(() => {
@@ -372,6 +388,36 @@ export function ProfGamesManagementSection({
     }
   };
 
+  const handleConfirmDeleteHistory = async () => {
+    if (!historyDeleteTarget) return;
+    if (!isDeleteHistoryConfirmationValid(deleteHistoryInput)) return;
+
+    setDeletingHistory(true);
+    setResetFeedback(null);
+    try {
+      if (historyDeleteTarget.scope === 'all') {
+        if (!onDeleteAllGameHistory) return;
+        await onDeleteAllGameHistory();
+      } else {
+        if (!onResetStudentGameProgress) return;
+        await onResetStudentGameProgress(historyDeleteTarget.student.student.id);
+      }
+      setHistoryDeleteTarget(null);
+      setDeleteHistoryInput('');
+      setResetFeedback('Historique supprimé');
+    } catch (err) {
+      setResetFeedback(
+        `⚠️ ${
+          err instanceof Error
+            ? err.message
+            : "Impossible de supprimer l'historique des jeux et défis."
+        }`
+      );
+    } finally {
+      setDeletingHistory(false);
+    }
+  };
+
   const totalStarsAll = useMemo(
     () => gameResults.reduce((acc, r) => acc + r.stars, 0),
     [gameResults]
@@ -623,19 +669,38 @@ export function ProfGamesManagementSection({
                           </button>
 
                           {onResetStudentGameProgress && (
-                            <button
-                              type="button"
-                              data-testid={`prof-games-reset-btn-${row.student.id}`}
-                              disabled={row.gameRecords.length === 0}
-                              onClick={() => {
-                                setResetFeedback(null);
-                                setStudentToReset(row);
-                              }}
-                              className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-45 disabled:cursor-not-allowed text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Réinitialiser jeux</span>
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                data-testid={`prof-games-reset-btn-${row.student.id}`}
+                                disabled={row.gameRecords.length === 0}
+                                onClick={() => {
+                                  setResetFeedback(null);
+                                  setStudentToReset(row);
+                                }}
+                                className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-45 disabled:cursor-not-allowed text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Réinitialiser jeux</span>
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`prof-games-delete-history-btn-${row.student.id}`}
+                                disabled={row.gameRecords.length === 0}
+                                onClick={() => {
+                                  setResetFeedback(null);
+                                  setDeleteHistoryInput('');
+                                  setHistoryDeleteTarget({
+                                    scope: 'student',
+                                    student: row,
+                                  });
+                                }}
+                                className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Supprimer l&apos;historique</span>
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>
@@ -759,10 +824,28 @@ export function ProfGamesManagementSection({
 
           {/* Global recent challenges history */}
           <section className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-3">
-            <h3 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
-              <Award className="w-5 h-5 text-amber-600" aria-hidden="true" />
-              <span>Derniers défis réalisés (tous élèves)</span>
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-display text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <Award className="w-5 h-5 text-amber-600" aria-hidden="true" />
+                <span>Derniers défis réalisés (tous élèves)</span>
+              </h3>
+              {onDeleteAllGameHistory && (
+                <button
+                  type="button"
+                  data-testid="prof-games-delete-all-history-btn"
+                  disabled={gameResults.length === 0}
+                  onClick={() => {
+                    setResetFeedback(null);
+                    setDeleteHistoryInput('');
+                    setHistoryDeleteTarget({ scope: 'all' });
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Supprimer tout l&apos;historique</span>
+                </button>
+              )}
+            </div>
             {recentGlobalHistory.length === 0 ? (
               <p className="text-sm text-slate-500">Aucun résultat de jeu enregistré pour le moment.</p>
             ) : (
@@ -1489,6 +1572,90 @@ export function ProfGamesManagementSection({
                 className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-bold"
               >
                 {resetting ? 'Réinitialisation…' : 'Confirmer la réinitialisation'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONFIRMATION MODAL : SUPPRESSION HISTORIQUE DES JEUX / DÉFIS */}
+      {historyDeleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-history-title"
+          data-testid="prof-games-delete-history-modal"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3
+              id="confirm-delete-history-title"
+              className="font-display text-lg font-extrabold text-slate-900"
+            >
+              {historyDeleteTarget.scope === 'all'
+                ? "Supprimer tout l'historique ?"
+                : "Supprimer l'historique ?"}
+            </h3>
+            <p className="text-sm text-slate-700 leading-relaxed">
+              {DELETE_HISTORY_CONFIRM_MESSAGE}
+            </p>
+            <p className="text-xs font-semibold text-slate-600">
+              {historyDeleteTarget.scope === 'all' ? (
+                <>
+                  Cible : <strong>tous les élèves ({gameResults.length} défi{gameResults.length > 1 ? 's' : ''})</strong>
+                </>
+              ) : (
+                <>
+                  Élève :{' '}
+                  <strong>
+                    {historyDeleteTarget.student.student.prenom}{' '}
+                    {historyDeleteTarget.student.student.nom}
+                  </strong>{' '}
+                  ({historyDeleteTarget.student.gameRecords.length} défi
+                  {historyDeleteTarget.student.gameRecords.length > 1 ? 's' : ''})
+                </>
+              )}
+            </p>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="delete-history-confirm-input"
+                className="block text-xs font-bold text-slate-700"
+              >
+                Tape <span className="font-mono text-rose-700">{DELETE_HISTORY_CONFIRM_WORD}</span> pour valider :
+              </label>
+              <input
+                id="delete-history-confirm-input"
+                type="text"
+                autoComplete="off"
+                data-testid="prof-games-delete-history-input"
+                disabled={deletingHistory}
+                value={deleteHistoryInput}
+                onChange={(e) => setDeleteHistoryInput(e.target.value)}
+                placeholder={DELETE_HISTORY_CONFIRM_WORD}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-200 text-sm font-mono text-slate-900"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                data-testid="prof-games-delete-history-cancel-btn"
+                disabled={deletingHistory}
+                onClick={() => {
+                  setHistoryDeleteTarget(null);
+                  setDeleteHistoryInput('');
+                }}
+                className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                data-testid="prof-games-delete-history-confirm-btn"
+                disabled={deletingHistory || !isDeleteHistoryConfirmationValid(deleteHistoryInput)}
+                onClick={() => void handleConfirmDeleteHistory()}
+                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-bold"
+              >
+                {deletingHistory ? 'Suppression…' : 'Supprimer'}
               </button>
             </div>
           </div>

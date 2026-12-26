@@ -325,3 +325,63 @@ test('allows authorized teacher to reset ONLY game_results docs for a student', 
   ]);
 });
 
+test('delete_all_game_history rejects non-prof and deletes ONLY game_results docs for authorized prof', async () => {
+  const deletedDocs: string[] = [];
+  const fetchFn: typeof fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input.toString();
+    if (url.endsWith(':runQuery')) {
+      const parsed = JSON.parse(String(init?.body ?? '{}'));
+      assert.equal(parsed?.structuredQuery?.from?.[0]?.collectionId, 'game_results');
+      assert.equal(parsed?.structuredQuery?.where, undefined);
+      return new Response(
+        JSON.stringify([
+          { document: { name: 'projects/info-f6979/databases/(default)/documents/game_results/gr_1' } },
+          { document: { name: 'projects/info-f6979/databases/(default)/documents/game_results/gr_2' } },
+          { document: { name: 'projects/info-f6979/databases/(default)/documents/students/stu_1' } },
+          { document: { name: 'projects/info-f6979/databases/(default)/documents/results/res_1' } },
+          { document: { name: 'projects/info-f6979/databases/(default)/documents/notes_informatique/n_1' } },
+        ]),
+        { status: 200 }
+      );
+    }
+    if (url.endsWith(':commit')) {
+      const parsed = JSON.parse(String(init?.body ?? '{}'));
+      for (const write of parsed.writes as Array<{ delete?: string }>) {
+        if (write.delete) deletedDocs.push(write.delete);
+      }
+      return new Response(JSON.stringify({ writeResults: [{}, {}] }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const denied = await handleGamesUnlockRequest(
+    { action: 'delete_all_game_history' },
+    baseEnv,
+    { authorization: 'Bearer stu-token' },
+    {
+      fetchFn,
+      verifyIdTokenFn: async () => ({ uid: 'stu-uid', email: 'student@example.com' }),
+      getServiceAccountTokenFn: async () => 'sa-token',
+    }
+  );
+  assert.equal(denied.status, 403);
+  assert.equal(deletedDocs.length, 0);
+
+  const ok = await handleGamesUnlockRequest(
+    { action: 'delete_all_game_history' },
+    baseEnv,
+    { authorization: 'Bearer prof-token' },
+    {
+      fetchFn,
+      verifyIdTokenFn: async () => ({ uid: 'prof-uid', email: PROF_EMAIL }),
+      getServiceAccountTokenFn: async () => 'sa-token',
+    }
+  );
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.deletedCount, 2);
+  assert.deepEqual(deletedDocs, [
+    'projects/info-f6979/databases/(default)/documents/game_results/gr_1',
+    'projects/info-f6979/databases/(default)/documents/game_results/gr_2',
+  ]);
+});
+

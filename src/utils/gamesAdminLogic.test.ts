@@ -4,7 +4,10 @@ import type { GameResultRecord, Result, Student } from '../types';
 import { ALL_GAME_ACTIVITIES } from './gamesCatalog';
 import { buildGameRound } from './gamesLogic';
 import {
+  DELETE_HISTORY_CONFIRM_MESSAGE,
+  DELETE_HISTORY_CONFIRM_WORD,
   buildStudentGamesAdminOverview,
+  isDeleteHistoryConfirmationValid,
   mergeGameActivitiesWithCustom,
   validateCustomGameActivityInput,
 } from './gamesAdminLogic';
@@ -216,4 +219,17 @@ test('validates custom MCQ and fill_code activities and merges them ahead of bui
   });
   assert.equal(round[0].id, 'custom_test_1');
   assert.equal(round.length, 3);
+});
+
+test('delete history confirmation requires exact SUPPRIMER keyword and expected warning text', () => {
+  assert.equal(DELETE_HISTORY_CONFIRM_WORD, 'SUPPRIMER');
+  assert.equal(
+    DELETE_HISTORY_CONFIRM_MESSAGE,
+    "Tu es sûr ? Cette action est irréversible. L'historique des défis joués sera supprimé, mais les XP officiels et les notes ne seront PAS touchés."
+  );
+  assert.equal(isDeleteHistoryConfirmationValid(''), false);
+  assert.equal(isDeleteHistoryConfirmationValid('supprimer'), false);
+  assert.equal(isDeleteHistoryConfirmationValid('SUPPRIME'), false);
+  assert.equal(isDeleteHistoryConfirmationValid('SUPPRIMER'), true);
+  assert.equal(isDeleteHistoryConfirmationValid('  SUPPRIMER  '), true);
 });

@@ -1081,6 +1081,7 @@ export default function App() {
               onSaveCustomGameActivity={data.saveCustomGameActivity}
               onDeleteCustomGameActivity={data.deleteCustomGameActivity}
               onResetStudentGameProgress={data.resetStudentGameProgress}
+              onDeleteAllGameHistory={data.deleteAllGameHistory}
               profEmail={profUser?.email ?? null}
               onLogoutProf={handleLogoutProf}
             />

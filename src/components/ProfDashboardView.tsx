@@ -188,6 +188,11 @@ interface ProfDashboardViewProps {
   onResetStudentGameProgress?: (
     studentId: string
   ) => Promise<{ ok: boolean; deletedCount: number; viaServer: boolean }>;
+  onDeleteAllGameHistory?: () => Promise<{
+    ok: boolean;
+    deletedCount: number;
+    viaServer: boolean;
+  }>;
   profEmail: string | null;
   onLogoutProf: () => Promise<void> | void;
 }
@@ -240,6 +245,7 @@ export function ProfDashboardView({
   onSaveCustomGameActivity,
   onDeleteCustomGameActivity,
   onResetStudentGameProgress,
+  onDeleteAllGameHistory,
   profEmail,
   onLogoutProf,
 }: ProfDashboardViewProps) {
@@ -2316,6 +2322,7 @@ export function ProfDashboardView({
           onSaveCustomGameActivity={onSaveCustomGameActivity}
           onDeleteCustomGameActivity={onDeleteCustomGameActivity}
           onResetStudentGameProgress={onResetStudentGameProgress}
+          onDeleteAllGameHistory={onDeleteAllGameHistory}
         />
       )}
 
