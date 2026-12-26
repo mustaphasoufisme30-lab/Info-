@@ -6,9 +6,11 @@ import { buildGameRound } from './gamesLogic';
 import {
   DELETE_HISTORY_CONFIRM_MESSAGE,
   DELETE_HISTORY_CONFIRM_WORD,
+  STUDENTS_PER_GAMES_PAGE,
   buildStudentGamesAdminOverview,
   isDeleteHistoryConfirmationValid,
   mergeGameActivitiesWithCustom,
+  paginateGamesList,
   validateCustomGameActivityInput,
 } from './gamesAdminLogic';
 
@@ -232,4 +234,36 @@ test('delete history confirmation requires exact SUPPRIMER keyword and expected 
   assert.equal(isDeleteHistoryConfirmationValid('SUPPRIME'), false);
   assert.equal(isDeleteHistoryConfirmationValid('SUPPRIMER'), true);
   assert.equal(isDeleteHistoryConfirmationValid('  SUPPRIMER  '), true);
+});
+
+test('paginateGamesList slices students 5 per page and clamps out-of-range pages', () => {
+  assert.equal(STUDENTS_PER_GAMES_PAGE, 5);
+  const items = Array.from({ length: 12 }, (_, idx) => `stu_${idx + 1}`);
+
+  const p1 = paginateGamesList(items, 1);
+  assert.equal(p1.currentPage, 1);
+  assert.equal(p1.totalPages, 3);
+  assert.deepEqual(p1.pageItems, ['stu_1', 'stu_2', 'stu_3', 'stu_4', 'stu_5']);
+
+  const p2 = paginateGamesList(items, 2);
+  assert.equal(p2.currentPage, 2);
+  assert.deepEqual(p2.pageItems, ['stu_6', 'stu_7', 'stu_8', 'stu_9', 'stu_10']);
+
+  const p3 = paginateGamesList(items, 3);
+  assert.equal(p3.currentPage, 3);
+  assert.deepEqual(p3.pageItems, ['stu_11', 'stu_12']);
+
+  // Clamping behavior when filter shrinks total items or invalid page requested
+  const clampedHigh = paginateGamesList(items.slice(0, 4), 5);
+  assert.equal(clampedHigh.currentPage, 1);
+  assert.equal(clampedHigh.totalPages, 1);
+  assert.equal(clampedHigh.pageItems.length, 4);
+
+  const clampedLow = paginateGamesList(items, 0);
+  assert.equal(clampedLow.currentPage, 1);
+
+  const empty = paginateGamesList([], 2);
+  assert.equal(empty.currentPage, 1);
+  assert.equal(empty.totalPages, 1);
+  assert.deepEqual(empty.pageItems, []);
 });

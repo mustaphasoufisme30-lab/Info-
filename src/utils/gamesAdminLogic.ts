@@ -382,3 +382,29 @@ export const DELETE_HISTORY_CONFIRM_MESSAGE =
 export function isDeleteHistoryConfirmationValid(input: string): boolean {
   return String(input ?? '').trim() === DELETE_HISTORY_CONFIRM_WORD;
 }
+
+export const STUDENTS_PER_GAMES_PAGE = 5;
+
+export function paginateGamesList<T>(
+  items: T[],
+  requestedPage: number,
+  pageSize: number = STUDENTS_PER_GAMES_PAGE
+): {
+  pageItems: T[];
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+} {
+  const safePageSize = Math.max(1, Math.floor(pageSize));
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / safePageSize));
+  const numericPage = Number.isFinite(requestedPage) ? Math.floor(requestedPage) : 1;
+  const currentPage = Math.min(totalPages, Math.max(1, numericPage));
+  const start = (currentPage - 1) * safePageSize;
+  return {
+    pageItems: items.slice(start, start + safePageSize),
+    currentPage,
+    totalPages,
+    totalItems,
+  };
+}

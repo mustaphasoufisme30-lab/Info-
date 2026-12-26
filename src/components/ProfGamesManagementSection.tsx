@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   CheckCircle2,
@@ -37,8 +37,10 @@ import {
 import {
   DELETE_HISTORY_CONFIRM_MESSAGE,
   DELETE_HISTORY_CONFIRM_WORD,
+  STUDENTS_PER_GAMES_PAGE,
   buildStudentGamesAdminOverview,
   isDeleteHistoryConfirmationValid,
+  paginateGamesList,
   validateCustomGameActivityInput,
   type StudentGamesAdminRow,
 } from '../utils/gamesAdminLogic';
@@ -103,10 +105,12 @@ export function ProfGamesManagementSection({
 }: ProfGamesManagementSectionProps) {
   const [subTab, setSubTab] = useState<GamesAdminSubTab>('students');
 
-  // Student list search & filter
+  // Student list search, filter & pagination (5 par page)
   const [searchQuery, setSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<'Toutes' | NiveauClasse>('Toutes');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const studentsListTopRef = useRef<HTMLElement | null>(null);
 
   // Reset progress confirmation modal (never uses window.confirm)
   const [studentToReset, setStudentToReset] = useState<StudentGamesAdminRow | null>(null);
@@ -213,6 +217,27 @@ export function ProfGamesManagementSection({
       }),
     [students, results, gameResults, school?.gameUnlockThresholds, searchQuery, levelFilter]
   );
+
+  const pagination = useMemo(
+    () => paginateGamesList(overviewRows, currentPage, STUDENTS_PER_GAMES_PAGE),
+    [overviewRows, currentPage]
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, levelFilter]);
+
+  useEffect(() => {
+    if (currentPage > pagination.totalPages) {
+      setCurrentPage(pagination.totalPages);
+    }
+  }, [currentPage, pagination.totalPages]);
+
+  const handlePageChange = (nextPage: number) => {
+    const target = Math.min(pagination.totalPages, Math.max(1, nextPage));
+    setCurrentPage(target);
+    studentsListTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const selectedRow = useMemo(() => {
     if (!selectedStudentId) return null;
@@ -537,7 +562,10 @@ export function ProfGamesManagementSection({
           )}
 
           {/* Filters */}
-          <section className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4">
+          <section
+            ref={studentsListTopRef}
+            className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4 scroll-mt-4"
+          >
             <div className="flex flex-col md:flex-row md:items-center gap-3">
               <div className="relative flex-1 min-w-0">
                 <Search
@@ -588,7 +616,7 @@ export function ProfGamesManagementSection({
               </div>
             ) : (
               <div className="space-y-3" data-testid="prof-games-students-list">
-                {overviewRows.map((row) => {
+                {pagination.pageItems.map((row) => {
                   const isSelected = selectedStudentId === row.student.id;
                   return (
                     <article
@@ -819,6 +847,39 @@ export function ProfGamesManagementSection({
                   );
                 })}
               </div>
+            )}
+
+            {overviewRows.length > 0 && (
+              <nav
+                aria-label="Pagination des élèves"
+                data-testid="prof-games-pagination"
+                className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-center gap-3"
+              >
+                <button
+                  type="button"
+                  data-testid="prof-games-page-prev"
+                  disabled={pagination.currentPage <= 1}
+                  onClick={() => handlePageChange(pagination.currentPage - 1)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm font-bold text-slate-800 transition-colors whitespace-nowrap"
+                >
+                  ◀ Précédent
+                </button>
+                <span
+                  data-testid="prof-games-page-indicator"
+                  className="text-xs sm:text-sm font-bold text-slate-700 tabular-nums px-2"
+                >
+                  Page {pagination.currentPage} sur {pagination.totalPages}
+                </span>
+                <button
+                  type="button"
+                  data-testid="prof-games-page-next"
+                  disabled={pagination.currentPage >= pagination.totalPages}
+                  onClick={() => handlePageChange(pagination.currentPage + 1)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm font-bold text-slate-800 transition-colors whitespace-nowrap"
+                >
+                  Suivant ▶
+                </button>
+              </nav>
             )}
           </section>
 
